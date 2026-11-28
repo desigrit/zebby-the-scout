@@ -6,7 +6,7 @@ import { BoardBrowser } from "../desktop/board-browser.ts";
 import { scanBoard } from "../desktop/boards-scan.ts";
 
 const output = path.resolve("qa-output/board-layers"), reports = [];
-const html = (title, body) => new Response('<!doctype html><html><head><title>' + title + '</title></head><body style="margin:20px;font:18px system-ui">' + body + '</body></html>', { headers: { "content-type": "text/html; charset=utf-8" } });
+const html = (title, body, head = "") => new Response('<!doctype html><html><head><title>' + title + '</title>' + head + '</head><body style="margin:20px;font:18px system-ui">' + body + '</body></html>', { headers: { "content-type": "text/html; charset=utf-8" } });
 async function browser(handler) {
   const controller = new AbortController(), reader = new BoardBrowser(controller.signal);
   await reader.window.webContents.session.protocol.handle("https", handler);
@@ -86,6 +86,25 @@ async function feedFailureFixture() {
   } finally { fixture.reader.close(); }
 }
 
+async function googleRelativeLinksFixture() {
+  const base = "https://www.google.com/about/careers/applications/";
+  const links = ["jobs/results/100321672476664518-product-manager-ii?q=Product&page=3", "jobs/results/100321672476664519-design"];
+  const search = base + "jobs/results/?q=Product&page=3";
+  const fixture = await browser(() => html("Google Careers", `<p>2 open jobs</p><article><h3>Product Manager II</h3>
+    <a href="${links[0]}">Learn more</a></article><div role="link" data-url="${links[1]}">Design</div>`, `<base href="${base}">`));
+  try {
+    await fixture.reader.open(search);
+    const regular = await fixture.reader.read();
+    assert.equal(regular.candidates[0].title, "Product Manager II");
+    await fixture.reader.thorough.open(search);
+    const thorough = await fixture.reader.thorough.observe();
+    for (const page of [regular, thorough.page]) {
+      assert.deepEqual(page.candidates.map(job => job.url), links.map(link => new URL(link, base).href));
+    }
+    reports.push({ name: "normal and thorough checks resolve Google Careers links against the document base", checked: 2 });
+  } finally { fixture.reader.close(); }
+}
+
 async function jobTitleFixture() {
   const workday = "https://salesforce.wd12.myworkdayjobs.com/en-US/Slack/job/Seattle/";
   const fixture = await browser(() => html("Product careers", `<h2>Product</h2><section>
@@ -151,7 +170,7 @@ async function run() {
   const timeout = setTimeout(() => { console.error("Layered reader checks timed out"); app.exit(1); }, 240000); timeout.unref();
   await mkdir(path.join(output, "profile"), { recursive: true }); app.setPath("userData", path.join(output, "profile"));
   app.on("window-all-closed", () => {}); await app.whenReady();
-  await scrollingFixture(); await feedFailureFixture(); await jobTitleFixture(); await visualFixture(); await filterAndControlFixture(); await graphicNavigationFixture();
+  await scrollingFixture(); await feedFailureFixture(); await googleRelativeLinksFixture(); await jobTitleFixture(); await visualFixture(); await filterAndControlFixture(); await graphicNavigationFixture();
   await writeFile(path.join(output, "report.json"), JSON.stringify(reports, null, 2));
   console.log(JSON.stringify({ status: "passed", reports })); clearTimeout(timeout); app.exit(0);
 }

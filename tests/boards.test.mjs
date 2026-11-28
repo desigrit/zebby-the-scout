@@ -64,6 +64,61 @@ const jobs = (...ids) => ids.map(id => boardJobIdentity(`https://jobs.uber.com/e
 const scan = (...ids) => ({ jobs: jobs(...ids).map(job => ({ ...job, matches: true })), pages: 1, provider: "openai", model: "selected-model" });
 const complete = (store, id, ...ids) => store.complete(id, store.get(id).revision, store.generation, scan(...ids));
 
+const googleResults = "https://www.google.com/about/careers/applications/jobs/results/";
+const googleRole = "100321672476664518-product-manager-ii-google-play-monetization";
+
+test("Google job identity follows the full numeric ID while board searches retain their filters", () => {
+  const url = googleResults + googleRole, job = boardJobIdentity(url);
+  assert.equal(job.url, url);
+  assert.deepEqual(boardJobIdentity(googleResults + "jobs/results/jobs/results/" + googleRole + "?q=Product&location=US&hl=en&page=3"), job);
+  assert.equal(boardJobIdentity(googleResults + "100321672476664518-new-title#apply").key, job.key);
+  assert.notEqual(boardJobIdentity(googleResults + "100321672476664519-new-title").key, job.key);
+  assert.notEqual(boardSearchKey(googleResults + "?q=Product"), boardSearchKey(googleResults + "?q=Design"));
+  for (const other of [googleResults + "?q=Product", url + "/apply", url.replace("www.google.com", "jobs.example.org")]) {
+    assert.notEqual(boardJobIdentity(other).key, job.key);
+  }
+});
+
+test("opening and importing pre-fix Google boards repairs saved links and merges duplicates without new alerts", () => fixture(async ({ store, file, folder }) => {
+  const [id] = await store.add([{ company: "Google", url: googleResults + "?q=Product" }]);
+  await complete(store, id, 1);
+  await complete(store, id, 1, 2, 3, 4);
+  const check = store.get(id).lastCheckId;
+  await store.close();
+  const correct = googleResults + googleRole, adjacent = googleResults + "100321672476664519-product-design";
+  const legacyUrls = [googleResults + "jobs/results/" + googleRole + "?q=Product&page=3", correct + "?page=2", adjacent + "?hl=en"];
+  const titles = ["Product Manager", "Product Manager II, Google Play Monetization", "Product Design"];
+  const db = new DatabaseSync(file);
+  try {
+    for (const [index, url] of legacyUrls.entries()) {
+      const old = jobs(index + 1)[0].key;
+      db.prepare("UPDATE board_jobs SET identity=?,url=? WHERE identity=?").run(url, url, old);
+      db.prepare("UPDATE board_job_details SET identity=?,title=?,location='United States' WHERE identity=?").run(url, titles[index], old);
+    }
+  } finally { db.close(); }
+  function verify(saved) {
+    assert.equal(saved.get(id).totalCount, 3);
+    assert.equal(saved.get(id).checkedCount, 3);
+    assert.equal(saved.get(id).newCount, 2);
+    const [existing] = saved.listings(id, check, "existing").listings;
+    assert.equal(existing.url, correct); assert.equal(existing.title, titles[1]); assert.equal(existing.location, "United States");
+    assert.deepEqual(new Set(saved.listings(id, check, "new").listings.map(item => item.url)), new Set([adjacent, jobs(4)[0].url]));
+    assert.ok(saved.knownMatches(id, 1).has(boardJobIdentity(correct).key));
+  }
+  const imported = new BoardsStore(path.join(folder, "import-profile"));
+  try {
+    await imported.create(path.join(folder, "import.sqlite")); await imported.importHistory(file); verify(imported);
+  } finally { await imported.close(); }
+  await store.open(file); verify(store);
+  await store.reviewed(id, check);
+  const replay = scan(4);
+  for (const url of legacyUrls) replay.jobs.push({ key: url, url, matches: true });
+  await store.complete(id, 1, store.generation, replay);
+  await store.close(); await store.open(file);
+  assert.equal(store.get(id).totalCount, 3); assert.equal(store.get(id).newCount, 0);
+  assert.equal(store.listings(id, store.get(id).lastCheckId, "existing").total, 3);
+}));
+
 test("the first check is a baseline, discoveries accumulate, and reviews use the displayed watermark", () => fixture(async ({ store }) => {
   const [id] = await store.add([saved]);
   await complete(store, id, 1, 2); assert.equal(store.get(id).newCount, 0);

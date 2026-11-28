@@ -18,8 +18,17 @@ export function boardSearchKey(value: string): string {
   return url.href;
 }
 
+// Google uses the numeric ID across filtered searches, page numbers and title changes.
+export function googleCareersJob(value: string): BoardIdentity | null {
+  const match = /^https:\/\/(?:www\.)?google\.com\/about\/careers\/applications\/(?:jobs\/results\/)+(\d+)(-[^/?#]+)?\/?(?:[?#].*)?$/.exec(value);
+  if (!match) return null;
+  return { key: "google-careers:" + match[1], url: "https://www.google.com/about/careers/applications/jobs/results/" + match[1] + (match[2] || "") };
+}
+
 export function boardJobIdentity(value: string): BoardIdentity {
   const url = boardUrl(value), parts = url.pathname.split("/").filter(Boolean);
+  const google = googleCareersJob(url.href);
+  if (google) return google;
   let identity = "";
   if (url.hostname === "jobs.uber.com") identity = url.pathname.match(/\/jobs\/(\d+)\/?$/)?.[1] || "";
   if (url.hostname === "www.metacareers.com" || url.hostname === "metacareers.com") {

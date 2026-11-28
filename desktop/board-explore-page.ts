@@ -67,7 +67,7 @@ export function observeExplorePage(desiredValues: string[] = []): ExplorePage {
   for (const link of query<HTMLElement>('a[href],[role="link"][data-href],[role="link"][data-url]')) {
     if (!shown(link)) continue;
     try {
-      const url = new URL(link.getAttribute("href") || link.getAttribute("data-href") || link.getAttribute("data-url") || "", location.href);
+      const url = new URL(link.getAttribute("href") || link.getAttribute("data-href") || link.getAttribute("data-url") || "", link.baseURI);
       if (url.protocol !== "https:" || url.username || url.password || url.port) continue;
       const id = identify(link);
       let title = clean(link.querySelector<HTMLElement>('h1,h2,h3,h4,[itemprop="title"]')?.innerText || link.innerText || link.getAttribute("aria-label"));
