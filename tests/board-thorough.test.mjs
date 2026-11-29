@@ -213,6 +213,21 @@ test("an unseen results control is revealed and cannot be skipped when the count
   };
   await scan(f); assert.equal(revealed, true); assert.equal(reviewed, true);
 });
+test("a paused Google check reopens with a single working link per job", async () => {
+  const profile = path.join(folder, "google-journal"), run = checkpoint();
+  const base = "https://www.google.com/about/careers/applications/jobs/results/";
+  const role = "100321672476664518-product-manager-ii";
+  run.jobs = [{ ...job(1), url: base + "jobs/results/" + role + "?page=3" }, { ...job(2), url: base + role + "?q=product" }];
+  run.verifiedPass = [...run.jobs];
+  await new BoardRuns(profile).save(run);
+  const board = { id: run.boardId, revision: run.revision, url: run.url, instructions: run.instructions };
+  const journal = new BoardRuns(profile);
+  const preview = journal.preview(run.workspace, board);
+  assert.equal(preview.summary.found, 1);
+  assert.deepEqual(preview.listings.map(item => item.url), [base + role]);
+  assert.deepEqual(journal.latest(run.workspace, board).verifiedPass, preview.listings);
+});
+
 test("journal is isolated by workspace and revision, survives restart and retains old runs", async () => {
   const profile = path.join(folder, "logs"), journal = new BoardRuns(profile), run = checkpoint();
   const board = { id: run.boardId, revision: run.revision, url: run.url, instructions: run.instructions };

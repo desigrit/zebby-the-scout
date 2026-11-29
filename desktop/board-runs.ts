@@ -7,6 +7,7 @@ import { BOARD_EXPLORER_VERSION, boardReaderSettingsSchema, defaultBoardReaderSe
   explorationActionSchema, explorationCandidateSchema, type BoardReaderSettings } from "../shared/board-exploration";
 import type { Board, BoardRunPreview, BoardRunSummary } from "../shared/boards";
 import type { BoardCheckpoint } from "./board-thorough";
+import { googleCareersJob } from "../lib/board-identity";
 import { writeProfileSettings } from "./settings-persistence";
 
 const step = z.object({ action: explorationActionSchema, target: z.object({ name: z.string().max(300), role: z.string().max(60),
@@ -19,6 +20,17 @@ const checkpointSchema = z.object({ version: z.literal(BOARD_EXPLORER_VERSION), 
   updatedAt: z.string().datetime(), startedAt: z.string().datetime(), message: z.string().max(4000),
 });
 function read(file: string) { try { const text = readFileSync(file, "utf8"); return text.length <= 40_000_000 ? JSON.parse(text) : null; } catch { return null; } }
+
+function repairSavedGoogleLinks(jobs: BoardCheckpoint["jobs"]) {
+  const seen = new Set<string>();
+  return jobs.flatMap(job => {
+    const google = googleCareersJob(job.url);
+    if (!google) return [job];
+    if (seen.has(google.key)) return [];
+    seen.add(google.key);
+    return [{ ...job, url: google.url }];
+  });
+}
 
 /** Recovery is profile-local. Older runs stay on disk and never change the Boards schema. */
 export class BoardRuns {
@@ -42,6 +54,10 @@ export class BoardRuns {
       const folder = this.folder(workspace, board.id), index = z.string().uuid().safeParse(read(path.join(folder, "latest.json")));
       const result = index.success ? checkpointSchema.safeParse(read(path.join(folder, index.data + ".json"))) : null;
       const checkpoint = result?.success ? result.data as BoardCheckpoint : null;
+      if (checkpoint) {
+        checkpoint.jobs = repairSavedGoogleLinks(checkpoint.jobs);
+        checkpoint.verifiedPass = repairSavedGoogleLinks(checkpoint.verifiedPass);
+      }
       if (checkpoint?.status === "reading") { checkpoint.status = "paused"; checkpoint.message = "The app closed before this check finished. Resume when ready"; }
       this.loaded.set(key, checkpoint);
     }

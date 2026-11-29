@@ -60,7 +60,7 @@ export function captureBoardPage(sectionId?: string): BoardPage {
   const actionLabel = (value: string) => /^(?:apply(?: now| here| for (?:this |the )?(?:job|role|position))?|view (?:job|role|position|details|job details)|(?:learn|read) more|details)[.!\s]*$/i.test(value.trim());
   const linkSelector = 'a[href], [role=link][data-href], [role=link][data-url]';
   function href(element: Element) {
-    try { return new URL(element.getAttribute("href") || element.getAttribute("data-href") || element.getAttribute("data-url") || "", location.href).href; }
+    try { return new URL(element.getAttribute("href") || element.getAttribute("data-href") || element.getAttribute("data-url") || "", element.baseURI).href; }
     catch { return ""; }
   }
   function localTitle(element: HTMLElement, url: string) {
@@ -88,7 +88,7 @@ export function captureBoardPage(sectionId?: string): BoardPage {
   for (const element of query<HTMLElement>("a[href], [role=link][data-href], [role=link][data-url]")) {
     if (!visible(element)) continue;
     try {
-      const url = new URL(element.getAttribute("href") || element.getAttribute("data-href") || element.getAttribute("data-url") || "", location.href);
+      const url = new URL(href(element));
       if (url.protocol !== "https:" || url.username || url.password || url.port) continue;
       const { title, row, text: context } = localTitle(element, url.href);
       const duplicate = urls.get(url.href);

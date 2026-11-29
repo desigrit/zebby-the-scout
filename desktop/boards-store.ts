@@ -5,7 +5,8 @@ import { copyFile, lstat, mkdir, readFile, stat, unlink } from "node:fs/promises
 import path from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
 import { BOARDS_MISSING_FILE, boardInputSchema, type Board, type BoardInput, type BoardScan, type BoardListings, type BoardListingFilter } from "../shared/boards";
-import { boardSearchKey } from "../lib/board-identity";
+import { boardSearchKey, googleCareersJob } from "../lib/board-identity";
+import { repairGoogleBoardHistory } from "./boards-google-history";
 import { writeProfileSettings } from "./settings-persistence";
 
 export function boardsCompanionPath(applications: string) {
@@ -80,7 +81,9 @@ function upgradeWorkingCopy(db: DatabaseSync) {
     // A check ID prevents an older client's later scan from showing stale text.
     db.exec(`CREATE TABLE IF NOT EXISTS board_job_details (board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
       revision INTEGER NOT NULL, identity TEXT NOT NULL, title TEXT NOT NULL, department TEXT NOT NULL, location TEXT NOT NULL,
-      check_id INTEGER NOT NULL, PRIMARY KEY(board_id,revision,identity)); COMMIT;`);
+      check_id INTEGER NOT NULL, PRIMARY KEY(board_id,revision,identity));`);
+    repairGoogleBoardHistory(db);
+    db.exec("COMMIT");
   } catch (error) { db.exec("ROLLBACK"); throw error; }
 }
 
@@ -219,6 +222,7 @@ export class BoardsStore {
           const insert = db.prepare(`INSERT INTO ${table} (${fields}) VALUES (${columns.map(() => "?").join(",")})`);
           for (const row of source.prepare(`SELECT ${fields} FROM ${table}`).iterate()) insert.run(...columns.map(name => row[name]));
         }
+        repairGoogleBoardHistory(db);
         const sequence = source.prepare("SELECT seq FROM sqlite_sequence WHERE name='board_checks'").get();
         if (sequence) {
           db.prepare("DELETE FROM sqlite_sequence WHERE name='board_checks'").run();
@@ -377,7 +381,13 @@ export class BoardsStore {
       const board = this.get(id);
       if (this.epoch !== generation || board.revision !== revision) throw new Error("The board or database changed during this check. Check it again.");
       const now = new Date().toISOString();
-      const jobs = [...new Map(scan.jobs.map(job => [job.key, job])).values()];
+      const uniqueJobs = new Map<string, BoardScan["jobs"][number]>();
+      for (const job of scan.jobs) {
+        const google = googleCareersJob(job.url);
+        const listing = google ? { ...job, ...google } : job;
+        uniqueJobs.set(listing.key, listing);
+      }
+      const jobs = [...uniqueJobs.values()];
       const total = jobs.filter(job => job.matches).length;
       const check = Number(db.prepare("INSERT INTO board_checks(board_id,revision,checked_at,status,pages,total,provider,model) VALUES (?,?,?,'complete',?,?,?,?)")
         .run(id, revision, now, scan.pages, total, scan.provider, scan.model).lastInsertRowid);
