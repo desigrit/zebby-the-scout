@@ -502,7 +502,8 @@ export default function BoardsView({ onDirtyChange }: { onDirtyChange: (dirty: b
                   {checkProgress || partialLink || <button type="button" className="boards-text-action board-match-total" aria-expanded={inspecting?.id === board.id}
                     aria-controls={inspecting?.id === board.id ? "board-results-" + board.id : undefined}
                     onClick={event => toggleInspection(board, event.currentTarget)}>
-                    {board.totalCount} {board.totalCount === 1 ? "listing" : "listings"} checked<ChevronDown size={13} strokeWidth={1.5} aria-hidden="true" /></button>}
+                    {board.totalCount === 0 && board.instructions?.trim() ? "0 matching roles" :
+                      board.totalCount + (board.totalCount === 1 ? " listing checked" : " listings checked")}<ChevronDown size={13} strokeWidth={1.5} aria-hidden="true" /></button>}
                 </div>
                 : checkProgress || <div className="board-update-summary"><span role="status">{board.error ? <BoardCheckStatus error={board.error} /> : <span className="board-no-updates">{run?.canResume ? "Check paused" : "Not indexed"}</span>}</span>{partialLink}</div>}
             </div>

@@ -146,6 +146,9 @@ export async function checkBoardsRenderer(page, nav) {
   await first.getByText("7 listings checked", { exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: /^View (listings|matches)$/ }).count(), 0);
   assert.equal(await page.getByText("59 listings checked", { exact: false }).count(), 0, "Only matching listings contribute to the visible count");
+  await page.evaluate(() => window.boardsQA.set({ boards: window.boardsQA.get().boards.map((board, index) => index === 0 ? { ...board, totalCount: 0 } : board) }));
+  await first.getByRole("button", { name: "0 matching roles", exact: true }).waitFor();
+  await page.evaluate(() => window.boardsQA.set({ boards: window.boardsQA.get().boards.map((board, index) => index === 0 ? { ...board, totalCount: 7 } : board) }));
   assert.equal(await page.locator(".board-check-error").count(), 0);
   const incomplete = third.getByRole("button", { name: "Check incomplete", exact: true });
   const tip = page.getByRole("tooltip"), errorMessage = "The board's results did not finish loading. The last successful check is unchanged.";

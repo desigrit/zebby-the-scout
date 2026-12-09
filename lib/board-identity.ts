@@ -25,10 +25,18 @@ export function googleCareersJob(value: string): BoardIdentity | null {
   return { key: "google-careers:" + match[1], url: "https://www.google.com/about/careers/applications/jobs/results/" + match[1] + (match[2] || "") };
 }
 
+// A Canva career-site link and its SmartRecruiters posting have the same ID.
+// Keep the original clickable URL when adopting an existing history entry.
+export function stableBoardPosting(value: string): BoardIdentity | null {
+  const canva = /^https:\/\/(?:www\.)?lifeatcanva\.com\/en\/jobs\/(\d+)(?:\/[^/?#]+)?\/?(?:[?#].*)?$/.exec(value)
+    || /^https:\/\/jobs\.smartrecruiters\.com\/Canva\/(\d+)(?:-[^/?#]+)?\/?(?:[?#].*)?$/.exec(value);
+  return canva ? { key: "canva:" + canva[1], url: value } : googleCareersJob(value);
+}
+
 export function boardJobIdentity(value: string): BoardIdentity {
   const url = boardUrl(value), parts = url.pathname.split("/").filter(Boolean);
-  const google = googleCareersJob(url.href);
-  if (google) return google;
+  const posting = stableBoardPosting(url.href);
+  if (posting) return posting;
   let identity = "";
   if (url.hostname === "jobs.uber.com") identity = url.pathname.match(/\/jobs\/(\d+)\/?$/)?.[1] || "";
   if (url.hostname === "www.metacareers.com" || url.hostname === "metacareers.com") {

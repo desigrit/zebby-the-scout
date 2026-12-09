@@ -46,6 +46,64 @@ test("transient request retries respect server delays, cancellation and a bounde
   await assert.rejects(boardRequest(async () => new Response(null, { status: 503 }), "https://example.org/jobs", {}, abort.signal,
     async () => abort.abort()), /abort/i);
 });
+
+const canvaUrl = "https://www.lifeatcanva.com/en/jobs/?search=&pagesize=20#results";
+const canvaJob = (id, name, specialty) => ({ id: String(id), name, visibility: "PUBLIC", company: { identifier: "Canva" },
+  location: { fullLocation: "Sydney, Australia" }, customField: [{ fieldLabel: "Specialty", valueLabel: specialty }] });
+
+test("Canva honors presentation parameters without widening a filtered board", () => {
+  for (const address of [canvaUrl, "https://lifeatcanva.com/en/jobs/", canvaUrl.replace("search=", "page=2&search=%20")]) {
+    assert.equal(boardFeed(address)?.kind, "canva");
+  }
+  for (const address of [canvaUrl.replace("search=", "search=Design"), canvaUrl.replace("search=", "team=Design&search="),
+    canvaUrl.replace("#results", "#results?location=US"), canvaUrl.replace(".com/", ".com.example.org/"), canvaUrl.replace("/en/", "/de/"),
+    canvaUrl.replace("/jobs/", "/jobs/123/designer/")]) assert.equal(boardFeed(address), null);
+});
+
+test("Canva checks all pages and rejects missing, shifted, repeated or foreign postings", async () => {
+  const feed = boardFeed(canvaUrl), sales = canvaJob(101, "Sales lead", "Sales"), pm = canvaJob(102, "Product lead", "Product Management");
+  const first = { offset: 0, totalFound: 2, content: [sales] }, second = { offset: 1, totalFound: 2, content: [pm] };
+  const read = (a, b) => readBoardFeed(feed, async address => {
+    const url = new URL(address);
+    assert.equal(url.origin + url.pathname, "https://api.smartrecruiters.com/v1/companies/Canva/postings");
+    const offset = url.searchParams.get("offset"); assert.ok(offset === "0" || offset === "1");
+    return Response.json(offset === "0" ? a : b);
+  }, signal());
+  const page = await read(first, second);
+  assert.deepEqual(page.candidates.map(job => [job.title, job.department]), [["Sales lead", "Sales"], ["Product lead", "Product Management"]]);
+  assert.equal(page.candidates[1].url, "https://jobs.smartrecruiters.com/Canva/102");
+  assert.equal(page.complete, true);
+  assert.equal((await read({ offset: 0, totalFound: 0, content: [] })).empty, true);
+  for (const bad of [{ ...second, content: [] }, { ...second, offset: 0 }, { ...second, totalFound: 3 },
+    { ...second, content: [sales] }, { ...second, content: [pm, sales] },
+    { ...second, content: [{ ...pm, company: { identifier: "AnotherCo" } }] }]) await assert.rejects(read(first, bad));
+});
+
+test("a Canva retry saves zero PM matches and discovers a future PM without resetting the baseline", async () => {
+  const profile = path.join(folder, "canva-history"), store = new BoardsStore(profile);
+  await store.create(path.join(folder, "Canva.sqlite"));
+  const instructions = "Only track Product Management roles, if available.";
+  const [id] = await store.add([{ company: "Canva", url: canvaUrl, instructions }]);
+  const sales = canvaJob(101, "Sales lead", "Sales"), pm = canvaJob(102, "Product lead", "Product Management");
+  let content = [sales], totalFound = 1;
+  const service = new BoardsService(store, { profile, selection: () => ({ provider: "chatgpt", model: "fixture", thinkingLevel: "low" }),
+    changed() {}, reader: () => ({ async open() {}, close() {}, next: async () => assert.fail("Unexpected continuation"),
+      read: () => readBoardFeed(boardFeed(canvaUrl), async url => Response.json({ offset: Number(new URL(url).searchParams.get("offset")),
+        totalFound, content: new URL(url).searchParams.get("offset") === "0" ? content : [] }), signal()) }),
+    extract: async (_selection, input) => {
+      assert.equal(input.task, "roles"); assert.equal(input.criteria, instructions);
+      return { value: { decisions: Object.fromEntries(input.candidates.map(job => [job.id, job.department === "Product Management"])) } };
+    } });
+  async function check(options) { service.check([id], options); while (service.busy) await new Promise(resolve => setTimeout(resolve, 10)); return store.get(id); }
+  try {
+    const zero = await check({ resume: true });
+    assert.equal(zero.error, ""); assert.ok(zero.lastCheckId); assert.equal(zero.totalCount, 0); assert.equal(zero.checkedCount, 1);
+    content = [sales, pm]; totalFound = 2;
+    const next = await check(); assert.equal(next.error, ""); assert.equal(next.totalCount, 1); assert.equal(next.newCount, 1);
+    content = [];
+    const incomplete = await check(); assert.ok(incomplete.error); assert.equal(incomplete.lastCheckId, next.lastCheckId); assert.equal(incomplete.totalCount, 1);
+  } finally { await service.stop(); await store.close(); }
+});
 test("Greenhouse verifies the entire feed and keeps location postings distinct", async () => {
   const feed = boardFeed("https://job-boards.greenhouse.io/twitch"), data = { meta: { total: 3 }, jobs: [
     { id: 1, internal_job_id: 9, title: "Product Manager", location: { name: "Seattle" } },

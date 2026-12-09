@@ -74,6 +74,10 @@ test("URL scope survives fragment filters and requires observed selected values"
   assert.equal(controlProvesScope(multi, "Product", ["Product", "Design"]), true);
   assert.deepEqual(boardScope(url + "#openings?category=product"), [{ id: "s0", key: "category", value: "product" }]);
   assert.equal(boardScope(url + "?utm_source=test&sort_by=relevance").length, 0);
+  const canva = "https://www.lifeatcanva.com/en/jobs/?search=&pagesize=20";
+  assert.deepEqual(boardScope(canva + "#results"), []);
+  assert.deepEqual(boardScope(canva + "&team=Product#results"), [{ id: "s0", key: "team", value: "Product" }]);
+  assert.throws(() => boardScope(canva + "&team="), /ambiguous filters/);
   assert.deepEqual(boardScope(url + "?team=Product&team=Design").map(filter => filter.value), ["Product", "Design"]);
   assert.equal(boardScope(url + "?q=%2520")[0].value, "%20");
   await assert.rejects(scan(fixture(), checkpoint({ url: url + "?team=Product" }), { settings: { ...defaultBoardReaderSettings, modelCalls: 8 } }), /reading limit|further progress/);

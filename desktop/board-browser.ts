@@ -126,6 +126,7 @@ export class BoardBrowser implements BoardReader {
       try { this.feed = await readBoardFeed(feed, (input, init) => this.window.webContents.session.fetch(input, init), this.signal); return; }
       catch {
         this.signal.throwIfAborted();
+        if (feed.kind === "canva") throw new Error("Canva's published job list could not be verified. Try again later.");
         // A fresh Lyft page can drop fragment filters and collapse every job.
         // Do not fall back to that different scope after a failed feed read.
         if (feed.kind === "lyft") throw new Error("Lyft's job list could not be verified. Try again later. The last successful check is unchanged.");
