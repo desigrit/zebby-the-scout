@@ -67,6 +67,26 @@ const complete = (store, id, ...ids) => store.complete(id, store.get(id).revisio
 const googleResults = "https://www.google.com/about/careers/applications/jobs/results/";
 const googleRole = "100321672476664518-product-manager-ii-google-play-monetization";
 
+test("a saved Canva job keeps its review status when the published feed supplies its posting URL", () => fixture(async ({ store, file }) => {
+  const [id] = await store.add([{ company: "Canva", url: "https://www.lifeatcanva.com/en/jobs/?search=&pagesize=20#results" }]);
+  await complete(store, id, 1);
+  await store.close();
+  const site = "https://www.lifeatcanva.com/en/jobs/6000000001633970/business-development-representative", posting = "https://jobs.smartrecruiters.com/Canva/6000000001633970";
+  const db = new DatabaseSync(file);
+  try {
+    db.prepare("UPDATE board_jobs SET identity=?,url=? WHERE board_id=?").run(site, site + "/", id);
+    db.prepare("UPDATE board_job_details SET identity=? WHERE board_id=?").run(site, id);
+  } finally { db.close(); }
+  await store.open(file);
+  const stable = boardJobIdentity(posting);
+  assert.equal(boardJobIdentity(site).key, stable.key);
+  assert.notEqual(boardJobIdentity(posting.replace("/Canva/", "/Elsewhere/")).key, stable.key);
+  await store.complete(id, 1, store.generation, { ...scan(), jobs: [{ ...stable, matches: true, title: "Business Development Representative" }] });
+  const board = store.get(id);
+  assert.equal(board.newCount, 0); assert.equal(board.checkedCount, 1);
+  assert.equal(store.listings(id, board.lastCheckId, "existing").listings[0].url, posting);
+}));
+
 test("Google job identity follows the full numeric ID while board searches retain their filters", () => {
   const url = googleResults + googleRole, job = boardJobIdentity(url);
   assert.equal(job.url, url);

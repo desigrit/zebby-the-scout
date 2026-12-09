@@ -5,6 +5,7 @@ import { BOARD_EXPLORER_VERSION, controlProvesScope, isContinuationControl, scop
   type BoardFeedMapping, type BoardReaderSettings, type ExplorationAction } from "../shared/board-exploration";
 import { validatedBoardExtraction, type BoardCandidate, type BoardExtractionInput, type BoardScan } from "../shared/boards";
 import { scanBoard, type BoardExtractor } from "./boards-scan";
+import { isCanvaSearch } from "./canva-board";
 import type { BoardObservation, BoardRecipeStep, ObservedBoardFeed, ThoroughBoardReader } from "./board-explorer-browser";
 
 export type BoardCheckpoint = { version: number; id: string; boardId: string; workspace: string; revision: number; baseCheckId: number; url: string;
@@ -19,7 +20,7 @@ export function boardScope(value: string): BoardExploreInput["scope"] {
   const url = boardUrl(value), values = new Map<string, { key: string; value: string }>();
   const fragment = new URLSearchParams(url.hash.includes("?") ? url.hash.slice(url.hash.indexOf("?") + 1) : "");
   for (const [key, raw] of [...url.searchParams, ...fragment]) {
-    if (noFilter.test(key)) continue;
+    if (noFilter.test(key) || isCanvaSearch(url) && key === "search" && !raw.trim()) continue;
     const value = raw;
     if (!value || value.length > 500 || key.length > 100) {
       throw new Error("This saved search contains ambiguous filters. Edit its link before checking again.");

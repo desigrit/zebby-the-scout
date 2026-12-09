@@ -5,8 +5,9 @@ import type { BoardCandidate } from "../shared/boards";
 import type { BoardPage } from "./board-page";
 import { boardRequest } from "./board-request";
 import { lyftFilters, lyftListingUrl } from "./lyft-board";
+import { canvaPostings, readCanvaPostings, usesCanvaFeed } from "./canva-board";
 
-export type BoardFeed = { kind: "greenhouse" | "lever" | "ashby" | "lyft"; board: string; url: string; endpoint: string };
+export type BoardFeed = { kind: "greenhouse" | "lever" | "ashby" | "lyft" | "canva"; board: string; url: string; endpoint: string };
 type Request = (url: string, init: RequestInit) => Promise<Response>;
 const token = /^[\w-]+$/;
 const leverFilters = ["location", "commitment", "team", "department"];
@@ -15,6 +16,7 @@ const tracking = (key: string) => /^utm_/i.test(key) || ["gh_src", "lever-source
 // An unknown query or fragment can be a saved filter. Never drop it to use a feed.
 export function boardFeed(value: string): BoardFeed | null {
   const url = boardUrl(value), parts = url.pathname.split("/").filter(Boolean);
+  if (usesCanvaFeed(url)) return { kind: "canva", board: "Canva", url: url.href, endpoint: canvaPostings };
   if (lyftFilters(url)) return { kind: "lyft", board: "lyft", url: url.href,
     endpoint: "https://api.greenhouse.io/v1/boards/lyft/jobs?content=true" };
   if (url.hash) return null;
@@ -82,7 +84,9 @@ function listing(url: string, title: string, department = "", location = ""): Bo
 
 export async function readBoardFeed(feed: BoardFeed, request: Request, signal: AbortSignal): Promise<BoardPage> {
   let candidates: BoardCandidate[] = [];
-  if (feed.kind === "lyft") {
+  if (feed.kind === "canva") {
+    candidates = await readCanvaPostings(url => json(request, url, signal));
+  } else if (feed.kind === "lyft") {
     const filters = lyftFilters(boardUrl(feed.url));
     if (!filters) throw new Error("Lyft's saved filters could not be verified.");
     const data = lyftResponse.parse(await json(request, feed.endpoint, signal));
