@@ -228,9 +228,29 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .activity-axis { margin-top: 5px; }
 .desktop-dashboard .stats-band { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding: 11px 18px; border-radius: 0 0 12px 12px; }
 .desktop-dashboard .stat-item { display: inline-flex; flex-direction: row-reverse; align-items: baseline; gap: 5px; padding: 0; border: 0; }
-.desktop-dashboard .stat-item:first-child { margin-right: auto; }
+.desktop-dashboard .stats-band > .stat-item:first-child { margin-right: auto; }
 .desktop-dashboard .stat-item span { font-size: 11px; font-weight: 400; }
 .desktop-dashboard .stat-item strong { font-size: 14px; line-height: 1.5; letter-spacing: 0; }
+.stat-with-chart { display: flex; align-items: center; gap: 10px; margin-right: -6px; }
+.stat-with-chart .chart-toggle { width: 30px; height: 30px; margin-block: -5px; }
+.chart-toggle:hover, .chart-toggle:focus-visible { background: var(--accent-wash); color: var(--accent); }
+.application-flow .activity-caption { align-items: baseline; gap: 12px; }
+.application-flow .activity-caption > :last-child { text-align: right; }
+.flow-chart { display: block; font-size: 12px; font-variant-numeric: tabular-nums; }
+.flow-band { fill: currentColor; fill-opacity: .3; }
+.flow-branch { outline: none; }
+.flow-branch text { fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
+.flow-branch[data-muted] :is(path, rect) { opacity: .28; }
+.flow-branch[data-active] path { fill-opacity: .53; }
+.flow-branch:focus-visible text { text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .flow-branch :is(path, rect) { transition: opacity 140ms ease-out, fill-opacity 140ms ease-out; }
+}
+.desktop-dashboard:has(.application-flow) .applications-section { min-height: 370px; }
+@container (max-width: 710px) {
+  .desktop-dashboard .stats-band { column-gap: 14px; }
+  .flow-chart { font-size: 11px; }
+}
 .applications-section { display: flex; flex-direction: column; flex: 1; min-height: 0; margin-top: 0; }
 .section-toolbar { flex: none; grid-template-columns: 1fr; gap: 0; margin-bottom: 12px; }
 .section-toolbar > div:first-child { order: 2; }

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import {
   ArrowUpRight,
   BriefcaseBusiness,
+  ChartColumn,
+  ChartNoAxesCombined,
   Check,
   ChevronDown,
   FileText,
@@ -36,6 +38,7 @@ import { useBackgroundAnalysis } from "./BackgroundAnalysis";
 import { jobRunning } from "./analysis-jobs";
 import { applicationActivity } from "../../lib/application-activity";
 import ApplicationActivity from "./ApplicationActivity";
+import ApplicationFlow from "./ApplicationFlow";
 import ApplicationStatusPicker from "./ApplicationStatusPicker";
 import MatchProgressRing from "./MatchProgressRing";
 import OfferCelebration from "./OfferCelebration";
@@ -90,6 +93,7 @@ function applicationInput(item: Application): ApplicationInput {
     matchStrength: item.matchStrength,
     resumeId: item.resumeId,
     status: item.status,
+    interviewType: item.interviewType,
     rejectionStage: item.rejectionStage,
   };
 }
@@ -130,6 +134,8 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
   const retryAction = useRef<() => void>(() => undefined);
   const descriptionInput = useRef<HTMLTextAreaElement>(null);
   const [applications, setApplications] = useState<Application[]>([]);
+  const [showFlow, setShowFlow] = useState(false);
+  const chartToggle = useRef<HTMLButtonElement>(null);
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [savedPlans, setSavedPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -527,6 +533,7 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
         matchStrength,
         resumeId,
         status: form.status,
+        interviewType: form.interviewType,
         rejectionStage: form.rejectionStage,
       };
       const response = await fetch(
@@ -566,7 +573,8 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
 
   async function updateStatus(item: Application, outcome: ApplicationOutcome) {
     if (jobRunning(jobs.get({ kind: "match", id: item.id })) ||
-      (item.status === outcome.status && (item.rejectionStage ?? null) === (outcome.rejectionStage ?? null))) return;
+      (item.status === outcome.status && (item.rejectionStage ?? null) === (outcome.rejectionStage ?? null) &&
+        (item.interviewType ?? null) === (outcome.interviewType ?? null))) return;
     jobs.dismiss({ kind: "match", id: item.id });
     retryAction.current = () => void updateStatus(item, outcome);
     setSavingStatusId(item.id);
@@ -748,14 +756,27 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
           </button>
         </div>
 
-        {applications.length > 0 && <div className="application-overview">
-          <ApplicationActivity days={activity} />
+        {applications.length > 0 && <div className="application-overview" onKeyDown={(event) => {
+          if (showFlow && event.key === "Escape") {
+            setShowFlow(false);
+            chartToggle.current?.focus({ preventScroll: true });
+          }
+        }}>
+          {showFlow ? <ApplicationFlow applications={visibleApplications} total={applications.length} /> : <ApplicationActivity days={activity} />}
           <section className="stats-band" aria-label="Application statistics">
           <div className="stat-item"><span>Applications</span><strong>{stats.total}</strong></div>
           <div className="stat-item"><span>This week</span><strong>{stats.thisWeek}</strong></div>
           <div className="stat-item"><span>In conversation</span><strong>{stats.inConversation}</strong></div>
           <div className="stat-item"><span>Interviews</span><strong>{stats.interviews}</strong></div>
-          <div className="stat-item"><span>Average match</span><strong>{stats.averageMatch === null ? "No score" : `${stats.averageMatch}%`}</strong></div>
+          <div className="stat-with-chart">
+            <div className="stat-item"><span>Average match</span><strong>{stats.averageMatch === null ? "No score" : `${stats.averageMatch}%`}</strong></div>
+            <button className="icon-button chart-toggle" type="button" ref={chartToggle}
+              aria-label={showFlow ? "Show daily activity" : "Show application flow"}
+              title={showFlow ? "Show daily activity" : "Show application flow (Sankey chart)"}
+              onClick={() => setShowFlow((current) => !current)}>
+              {showFlow ? <ChartColumn size={17} aria-hidden="true" /> : <ChartNoAxesCombined size={17} aria-hidden="true" />}
+            </button>
+          </div>
           </section>
         </div>}
 

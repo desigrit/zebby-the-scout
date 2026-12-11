@@ -997,6 +997,57 @@ try {
   await tailorButton.waitFor();
   assert.equal(await page.locator('.tailored-resume-files button').count(), 2);
   await completeAnalysis(tailoringPath);
+  const originalApplications = applications;
+  const flowOutcomes = [
+    [42, "Applied"], [8, "Heard back"], [4, "Interview scheduled", "Recruiter screen"],
+    [3, "Interview scheduled", "Pre-loop"], [2, "Interview scheduled", "Full loop"], [1, "Interview scheduled"],
+    [16, "Rejected", "After application"], [3, "Rejected", "After recruiter screen"],
+    [2, "Rejected", "After full loop"], [2, "Offer received"],
+  ];
+  applications = flowOutcomes.flatMap(([count, status, stage], group) => Array.from({ length: count }, (_, index) => ({
+    ...originalApplications[index % originalApplications.length], id: `flow-${group}-${index}`, status,
+    appliedDate: index % 2 ? "2025-04-01" : "", interviewType: status === "Interview scheduled" ? stage : null,
+    rejectionStage: status === "Rejected" ? stage : null,
+  })));
+  await nav.getByRole("button", { name: "Applications", exact: true }).click();
+  const showFlow = page.getByRole("button", { name: "Show application flow" });
+  await showFlow.click();
+  const flow = page.getByRole("figure", { name: "Application flow, Sankey chart" });
+  await flow.getByRole("img", { name: "Applied, 83", exact: true }).waitFor();
+  await flow.getByRole("img", { name: "Offer received, 2", exact: true }).waitFor();
+  await page.mouse.move(10, 10);
+  await captureSettings("application-flow-light.png", false);
+  await page.setViewportSize({ width: 790, height: 620 });
+  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  await captureSettings("application-flow-dark-compact.png", false);
+  assert.ok(await flow.locator("svg").evaluate(svg => {
+    const frame = svg.getBoundingClientRect();
+    const labels = [...svg.querySelectorAll("text")].map(label => label.getBoundingClientRect());
+    return labels.every((label, index) => label.left >= frame.left && label.right <= frame.right &&
+      label.top >= frame.top && label.bottom <= frame.bottom && labels.slice(index + 1).every(other =>
+        label.right <= other.left || other.right <= label.left || label.bottom <= other.top || other.bottom <= label.top));
+  }), "Sankey labels fit and stay separate in a short, narrow window");
+  assert.ok(await flow.locator("svg").evaluate(svg => {
+    const bands = ["Awaiting reply, 42", "Rejected, 16"].map(name => svg.querySelector(`[aria-label^="${name}"] path`));
+    if (bands.some(band => !band || getComputedStyle(band).stroke !== "none")) return false;
+    const [upper, lower] = bands.map(band => band.getBBox());
+    for (const fraction of [.15, .25, .4, .6, .8]) {
+      const x = upper.x + upper.width * fraction;
+      for (let y = lower.y + .5; y < upper.y + upper.height; y++) {
+        if (bands.every(band => band.isPointInFill(new DOMPoint(x, y)))) return false;
+      }
+    }
+    return true;
+  }), "Awaiting reply and Rejected do not overlap where they leave Applied");
+  await flow.getByRole("img", { name: "Pre-loop, 3", exact: true }).focus();
+  await flow.locator("figcaption").getByText("3 of 83 · 4%").waitFor();
+  await page.keyboard.press("Escape");
+  assert.ok(await showFlow.evaluate(button => button === document.activeElement));
+  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+  await page.setViewportSize({ width: 1550, height: 850 });
+  await nav.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("main", { name: "Plan", exact: true }).waitFor();
+  applications = originalApplications;
   await nav.getByRole("button", { name: "Applications", exact: true }).click();
   await page.getByRole("main", { name: "Applications", exact: true }).waitFor();
   const table = page.locator(".application-list");
@@ -1032,12 +1083,13 @@ try {
   async function chooseStatus(trigger, status, stage) {
     await trigger.click();
     const menu = page.getByRole('menu', { name: await trigger.getAttribute('aria-label'), exact: true });
-    if (status !== 'Rejected') {
+    if (status !== 'Rejected' && status !== 'Interview scheduled') {
       await menu.getByRole('menuitemradio', { name: status, exact: true }).click();
       return;
     }
-    await menu.getByRole('menuitem', { name: 'Rejected', exact: true }).click();
-    await page.getByRole('menu', { name: 'Rejected', exact: true }).getByRole('menuitemradio', { name: stage ?? 'Stage unspecified', exact: true }).click();
+    await menu.getByRole('menuitem', { name: status, exact: true }).click();
+    const fallback = status === 'Rejected' ? 'Stage unspecified' : 'Type unspecified';
+    await page.getByRole('menu', { name: status, exact: true }).getByRole('menuitemradio', { name: stage ?? fallback, exact: true }).click();
   }
   await firstStatus.press('ArrowDown');
   const rejectedBranch = page.getByRole('menuitem', { name: 'Rejected', exact: true });
@@ -1069,7 +1121,12 @@ try {
   assert.equal(await statusFilter.getByRole('option', { name: 'Offer received (1)', exact: true }).count(), 1);
   await statusFilter.selectOption('Offer received');
   assert.equal(await table.locator('.application-row').count(), 1);
+  await showFlow.click();
+  await flow.getByRole("img", { name: "Applied, 1", exact: true }).waitFor();
+  await flow.getByRole("img", { name: "Offer received, 1", exact: true }).waitFor();
   await statusFilter.selectOption('All statuses');
+  await flow.getByRole("img", { name: "Applied, 11", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Show daily activity" }).click();
   await chooseStatus(firstStatus, 'Applied');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await chooseStatus(firstStatus, 'Offer received');
@@ -1087,7 +1144,11 @@ try {
   await statusFilter.selectOption('Rejected');
   assert.ok(await firstStatus.isVisible());
   await statusFilter.selectOption('All statuses');
-  await chooseStatus(table.getByRole('button', { name: /^Status for Product Manager at Meta,/ }), 'Interview scheduled');
+  const interviewStatus = table.getByRole('button', { name: /^Status for Product Manager at Meta,/ });
+  await chooseStatus(interviewStatus, 'Interview scheduled', 'Recruiter screen');
+  await interviewStatus.getByText('Recruiter screen', { exact: true }).waitFor();
+  await chooseStatus(interviewStatus, 'Interview scheduled', 'Full loop');
+  await interviewStatus.getByText('Full loop', { exact: true }).waitFor();
   await page.waitForFunction(() => !document.querySelector('.activity-day[data-date="2026-09-29"] .activity-segment[data-status="Applied"]'));
   assert.equal(await statusDay.locator('.activity-segment[data-status="Interview scheduled"]').getAttribute('data-count'), '1');
   assert.equal(await statusDay.locator('.activity-segment[data-status="Rejected"]').getAttribute('data-count'), '1');

@@ -1,9 +1,33 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applicationActivity } from "../lib/application-activity.ts";
+import { applicationFlow } from "../lib/application-flow.ts";
 import { APPLICATION_STATUSES } from "../lib/application-types.ts";
 
 const emptyStatuses = () => ({ Applied: 0, "Heard back": 0, "Interview scheduled": 0, Rejected: 0, "Offer received": 0 });
+
+test("application flow counts every outcome once across all dates, including legacy statuses", () => {
+  const root = applicationFlow([
+    { status: "Applied", appliedDate: "2020-01-01" }, { status: "Applied", appliedDate: "" },
+    { status: "Heard back" }, { status: "Offer received" },
+    { status: "Interview scheduled" }, { status: "Interview scheduled", interviewType: "Recruiter screen" },
+    { status: "Interview scheduled", interviewType: "Pre-loop" }, { status: "Interview scheduled", interviewType: "Full loop" },
+    { status: "Rejected", rejectionStage: "After application" }, { status: "Rejected" },
+    { status: "Rejected", rejectionStage: "After recruiter screen" }, { status: "Rejected", rejectionStage: "After pre-loop" },
+    { status: "Rejected", rejectionStage: "After full loop" },
+  ]);
+  const breakdown = (node) => node.children.map((child) => [child.label, child.count]);
+  assert.equal(root.count, 13);
+  assert.deepEqual(breakdown(root), [["Heard back", 9], ["Awaiting reply", 2], ["Rejected", 2]]);
+  const heard = root.children[0];
+  assert.deepEqual(breakdown(heard), [["Interview scheduled", 8], ["No interview yet", 1]]);
+  assert.deepEqual(breakdown(heard.children[0]), [["Offer received", 1], ["Recruiter screen", 1], ["Pre-loop", 1],
+    ["Full loop", 1], ["Type unspecified", 1], ["Rejected", 3]]);
+  assert.match(root.children[2].detail, /Stage unspecified 1/);
+  assert.match(heard.children[0].children.at(-1).detail, /After full loop 1/);
+  assert.deepEqual(breakdown(applicationFlow([{ status: "Rejected" }])), [["Rejected", 1]]);
+  assert.deepEqual(breakdown(applicationFlow([])), []);
+});
 
 test("30-day activity includes today, groups applications by applied date, and ignores dates outside the range", () => {
   const days = applicationActivity([
