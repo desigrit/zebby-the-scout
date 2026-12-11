@@ -7,7 +7,7 @@ import path from "node:path";
 import { DatabaseSync, backup } from "node:sqlite";
 import { z } from "zod";
 import { applicationInputSchema } from "../lib/application-validation";
-import { MAX_APPLICATION_NOTES_CHARS, REJECTION_STAGES } from "../lib/application-types";
+import { INTERVIEW_TYPES, MAX_APPLICATION_NOTES_CHARS, REJECTION_STAGES } from "../lib/application-types";
 import type { Application, ApplicationInput, Resume } from "../lib/application-types";
 import { normalizeJobText } from "../lib/job-text";
 import { normalizedListingUrl } from "../lib/listing-url";
@@ -106,6 +106,7 @@ function mapApplication(row: Row): Application {
     matchNotes: String(row.match_notes || ""), matchAnalyzedAt: String(row.match_analyzed_at || ""),
     resumeId: String(row.resume_id || ""), resumeName: String(row.resume_name || ""),
     status: row.status as Application["status"],
+    interviewType: row.status === "Interview scheduled" ? INTERVIEW_TYPES.find((type) => type === row.interview_type) ?? null : null,
     rejectionStage: row.status === "Rejected" ? REJECTION_STAGES.find((stage) => stage === row.rejection_stage) ?? null : null,
     createdAt: String(row.created_at), updatedAt: String(row.updated_at),
   };
@@ -530,7 +531,8 @@ export class DesktopStore {
     if (!parsed.success) {
       const issue = parsed.error.issues[0], field = String(issue.path[0] || "application");
       const names: Record<string, string> = { listingUrl: "job listing link", appliedDate: "date applied", resumeId: "resume",
-        matchStrength: "match strength", jobDescription: "job description", snapshotText: "job description", rejectionStage: "rejection stage" };
+        matchStrength: "match strength", jobDescription: "job description", snapshotText: "job description",
+        rejectionStage: "rejection stage", interviewType: "interview type" };
       throw new Error(`Check the ${names[field] || field} and try again.`);
     }
     const item: ApplicationInput = { ...parsed.data, team: parsed.data.team || "", locations: parsed.data.locations || "",
@@ -573,18 +575,20 @@ export class DesktopStore {
           item.team, item.locations, item.listingUrl, item.jobDescription, notesWithListing(item.notes, snapshot[0]), ...snapshot, item.appliedDate,
           item.matchStrength, item.resumeId || null, item.status, now, now);
       }
-      if (item.status === "Rejected" && item.rejectionStage !== undefined) {
-        const hasColumn = db.prepare("SELECT 1 FROM pragma_table_info('applications') WHERE name = 'rejection_stage'").get();
-        if (!hasColumn && !item.rejectionStage) return;
-        if (!hasColumn) {
-          // Add the optional v10 field on first use. Older clients can still edit the same file.
-          db.exec(`ALTER TABLE applications ADD COLUMN rejection_stage TEXT NOT NULL DEFAULT '';
-            CREATE TRIGGER clear_rejection_stage AFTER UPDATE OF status ON applications
-            WHEN NEW.status <> 'Rejected' AND NEW.rejection_stage <> ''
-            BEGIN UPDATE applications SET rejection_stage = '' WHERE id = NEW.id; END;`);
-        }
-        db.prepare("UPDATE applications SET rejection_stage = ? WHERE id = ?").run(item.rejectionStage ?? "", resultId);
+      const detail = item.status === "Rejected" ? item.rejectionStage : item.status === "Interview scheduled" ? item.interviewType : undefined;
+      if (detail === undefined) return;
+      // Optional v10 fields are added on first use. A status change from an older
+      // client must clear the previous detail, even if that client never read it.
+      const column = item.status === "Rejected" ? "rejection_stage" : "interview_type";
+      const hasColumn = db.prepare("SELECT 1 FROM pragma_table_info('applications') WHERE name = ?").get(column);
+      if (!hasColumn && !detail) return;
+      if (!hasColumn) {
+        db.exec(`ALTER TABLE applications ADD COLUMN ${column} TEXT NOT NULL DEFAULT '';
+          CREATE TRIGGER clear_${column} AFTER UPDATE OF status ON applications
+          WHEN NEW.status <> OLD.status AND NEW.${column} <> ''
+          BEGIN UPDATE applications SET ${column} = '' WHERE id = NEW.id; END;`);
       }
+      db.prepare(`UPDATE applications SET ${column} = ? WHERE id = ?`).run(detail ?? "", resultId);
     });
     return this.findApplication(resultId)!;
   }

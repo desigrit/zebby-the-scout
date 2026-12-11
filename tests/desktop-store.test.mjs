@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { build } from "esbuild";
 import { escapeText } from "entities";
 
-test("rejection stages preserve the Rejected total and survive edits by older clients", async () => {
+test("interview types and rejection stages survive older clients and clear on a status change", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "zebby-rejection-stages-"));
   const file = path.join(root, "jobs.sqlite");
   let store;
@@ -22,6 +22,16 @@ test("rejection stages preserve the Rejected total and survive edits by older cl
     const rejected = { company: "Example", status: "Rejected", matchStrength: 82 };
     const legacy = await store.saveApplication(rejected);
     assert.equal(legacy.rejectionStage, null);
+    const scheduled = { company: "Example", status: "Interview scheduled" };
+    const interview = await store.saveApplication(scheduled);
+    assert.equal(interview.interviewType, null);
+    for (const interviewType of ["Recruiter screen", "Pre-loop", "Full loop"]) {
+      const updated = await store.saveApplication({ ...scheduled, interviewType }, interview.id);
+      assert.equal(updated.interviewType, interviewType);
+      assert.equal(updated.status, "Interview scheduled");
+    }
+    assert.equal((await store.saveApplication(scheduled, interview.id)).interviewType, "Full loop");
+    await assert.rejects(store.saveApplication({ ...scheduled, interviewType: "Unknown" }, interview.id), /interview type/);
     const stages = ["After application", "After recruiter screen", "After pre-loop", "After full loop"];
     const saved = await store.saveApplication({ ...rejected, rejectionStage: stages[0] });
     for (const stage of stages) {
@@ -36,6 +46,9 @@ test("rejection stages preserve the Rejected total and survive edits by older cl
     assert.equal(store.listApplications().filter((app) => app.status === "Rejected").length, 2);
     assert.equal(store.listApplications().find((app) => app.id === legacy.id).rejectionStage, null);
     assert.equal(store.listApplications().find((app) => app.id === saved.id).rejectionStage, stages[3]);
+    assert.equal(store.listApplications().find((app) => app.id === interview.id).interviewType, "Full loop");
+    assert.equal((await store.saveApplication({ ...scheduled, interviewType: null }, interview.id)).interviewType, null);
+    await store.saveApplication({ ...scheduled, interviewType: "Pre-loop" }, interview.id);
     assert.equal((await store.saveApplication({ ...saved, rejectionStage: null }, saved.id)).rejectionStage, null);
     await store.saveApplication({ ...saved, rejectionStage: stages[1] }, saved.id);
     store.close();
@@ -45,9 +58,12 @@ test("rejection stages preserve the Rejected total and survive edits by older cl
       const update = olderClient.prepare("UPDATE applications SET status = ? WHERE id = ?");
       update.run("Interview scheduled", saved.id);
       update.run("Rejected", saved.id);
+      update.run("Offer received", interview.id);
+      update.run("Interview scheduled", interview.id);
     } finally { olderClient.close(); }
     await store.open(file);
     assert.equal(store.listApplications().find((app) => app.id === saved.id).rejectionStage, null);
+    assert.equal(store.listApplications().find((app) => app.id === interview.id).interviewType, null);
   } finally {
     store?.close();
     await rm(root, { recursive: true, force: true });

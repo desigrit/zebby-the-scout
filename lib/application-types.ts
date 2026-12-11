@@ -10,6 +10,9 @@ export const MAX_APPLICATION_NOTES_CHARS = 200_000;
 
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
+export const INTERVIEW_TYPES = ["Recruiter screen", "Pre-loop", "Full loop"] as const;
+export type InterviewType = (typeof INTERVIEW_TYPES)[number];
+
 export const REJECTION_STAGES = [
   "After application",
   "After recruiter screen",
@@ -20,6 +23,7 @@ export type RejectionStage = (typeof REJECTION_STAGES)[number];
 
 export type ApplicationOutcome = {
   status: ApplicationStatus;
+  interviewType?: InterviewType | null;
   rejectionStage?: RejectionStage | null;
 };
 
@@ -68,5 +72,6 @@ export type ApplicationInput = Pick<
   | "matchStrength"
   | "resumeId"
   | "status"
+  | "interviewType"
   | "rejectionStage"
 >;
