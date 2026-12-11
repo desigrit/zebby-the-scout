@@ -1027,6 +1027,18 @@ try {
       label.top >= frame.top && label.bottom <= frame.bottom && labels.slice(index + 1).every(other =>
         label.right <= other.left || other.right <= label.left || label.bottom <= other.top || other.bottom <= label.top));
   }), "Sankey labels fit and stay separate in a short, narrow window");
+  assert.ok(await flow.locator("svg").evaluate(svg => {
+    const bands = ["Awaiting reply, 42", "Rejected, 16"].map(name => svg.querySelector(`[aria-label^="${name}"] path`));
+    if (bands.some(band => !band || getComputedStyle(band).stroke !== "none")) return false;
+    const [upper, lower] = bands.map(band => band.getBBox());
+    for (const fraction of [.15, .25, .4, .6, .8]) {
+      const x = upper.x + upper.width * fraction;
+      for (let y = lower.y + .5; y < upper.y + upper.height; y++) {
+        if (bands.every(band => band.isPointInFill(new DOMPoint(x, y)))) return false;
+      }
+    }
+    return true;
+  }), "Awaiting reply and Rejected do not overlap where they leave Applied");
   await flow.getByRole("img", { name: "Pre-loop, 3", exact: true }).focus();
   await flow.locator("figcaption").getByText("3 of 83 · 4%").waitFor();
   await page.keyboard.press("Escape");

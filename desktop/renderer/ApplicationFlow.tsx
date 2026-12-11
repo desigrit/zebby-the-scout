@@ -59,9 +59,11 @@ function isAncestor(ancestor: Branch, branch: Branch): boolean {
 function diagramPath(branch: Branch, step: number) {
   if (!branch.parent) return;
   const end = branch.depth * step, start = end - step + barWidth, mid = (start + end) / 2;
-  const y = branch.parent.top + branch.offset + branch.height / 2;
-  const target = branch.top + branch.height / 2;
-  return `M${start} ${y} C${mid} ${y} ${mid} ${target} ${end} ${target}`;
+  // Trace both edges so adjacent bands stay separate even on steep bends.
+  const from = branch.parent.top + branch.offset;
+  const { top: to, height } = branch;
+  return `M${start} ${from} C${mid} ${from} ${mid} ${to} ${end} ${to}
+    V${to + height} C${mid} ${to + height} ${mid} ${from + height} ${start} ${from + height} Z`;
 }
 
 export default function ApplicationFlow({ applications, total }: { applications: ApplicationOutcome[]; total: number }) {
@@ -99,7 +101,7 @@ export default function ApplicationFlow({ applications, total }: { applications:
             data-muted={muted || undefined} data-active={branch === active || undefined} color={colors[node.status]}
             onMouseEnter={() => setSelected(branch)} onMouseLeave={() => setSelected(undefined)}
             onFocus={() => setSelected(branch)} onBlur={() => setSelected(undefined)}>
-            {parent && <path className="flow-band" d={diagramPath(branch, step)} strokeWidth={branch.height} />}
+            {parent && <path className="flow-band" d={diagramPath(branch, step)} />}
             <rect x={x} y={top} width={barWidth} height={branch.height} rx={2} fill="currentColor" />
             <text x={labelX} y={labelY} textAnchor={parent && !endpoint ? "end" : "start"}>
               <tspan fontWeight={650}>{node.count.toLocaleString()}</tspan>
