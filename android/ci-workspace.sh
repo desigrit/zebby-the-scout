@@ -12,7 +12,7 @@ run_device() {
     local name="$1" tests="$2"
     adb shell pm clear "$pkg"
     adb shell am instrument -w -r -e class "$tests" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "app/build/reports/$name-test.txt"
-    for frame in welcome plans applications status boards listings settings account drive failure; do
+    for frame in welcome plans plan-drawer applications record expanded activity status boards new-listings listings settings account drive failure; do
         if adb shell run-as "$pkg" test -f "files/$frame.png"; then
             adb exec-out run-as "$pkg" cat "files/$frame.png" > "app/build/reports/welcome/$name-$frame.png"
         fi
@@ -21,14 +21,17 @@ run_device() {
         adb logcat -d -s 'WorkspaceTest:*' 'SQLiteLog:E' 'AndroidRuntime:E' | tail -n 150
         return 1
     fi
-    for frame in welcome plans applications status boards listings settings account drive; do
+    for frame in welcome plans applications activity status boards new-listings listings settings account drive; do
         [[ $(wc -c < "app/build/reports/welcome/$name-$frame.png") -gt 1000 ]]
     done
 }
 suite=com.desigrit.zebby.MobileWorkspaceTest
 adb shell wm size 1080x2424
 adb shell wm density 420
+# Exercise native sheet transitions on the phone and reduced motion on the other profiles.
+adb shell settings put global animator_duration_scale 1.0
 run_device phone "com.desigrit.zebby.TailoredResumeDeviceTest,$suite"
+adb shell settings put global animator_duration_scale 0
 adb shell cmd uimode night yes
 adb shell settings put system font_scale 1.3
 run_device dark "$suite#connectOrBrowseAWorkspace"

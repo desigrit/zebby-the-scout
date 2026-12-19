@@ -22,12 +22,13 @@ A native Kotlin and Jetpack Compose companion to Zebby for Windows and Mac, in t
 - Create tailored Word and PDF resumes from an analyzed Plan. Open each file or save a copy through Android's file picker.
 - Move to Applied reuses the existing score and resume. All application fields remain optional.
 - Plans grouped by local edit date. Applications show the role, employer and match together. Tap a status to change it without opening the application.
-- Tap the compact 30-day chart for daily counts. Search, filter by company or status, or sort by match.
+- On phones, tap a plan, application or board to open it over the list. Pull up for full details or down to return.
+- Tap the activity strip for the last 30 days, average match and all-time counts. Choose a stage to filter the list or **All applications** to reset it.
 - Choose a ChatGPT account and model, use an OpenAI or Anthropic key, connect to Ollama, or use Zebby credits.
 - Open **Settings > Zebby credits** to buy or manage credits. Open **Settings > Workspace** to connect storage.
 - Background analysis with progress, cancellation and a notification. Only the analyzed record is protected; other screens remain available.
 - Connect OneDrive or Google Drive to sync an existing desktop workspace. Import and export are also available offline.
-- Check job boards from the phone, see new and previously checked listings, and start a Plan from a role.
+- Tap the new count to see just the new openings. Tap the employer for all checked listings and board controls. A pencil marks boards with custom instructions.
 - Track recruiter screens, pre-loops and full loops in Applications.
 
 Models that run directly on the phone are deferred. There is no automatic application updater in this preview.

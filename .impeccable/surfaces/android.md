@@ -1,6 +1,6 @@
 # Android
 
-Zebby 0.4.0 extends the Ember Search Ledger with Jetpack Compose and Material 3. The desktop system lives in `PRODUCT.md`, `DESIGN.md` and `.impeccable/design.json`.
+Zebby 0.4.1 extends the Ember Search Ledger with Jetpack Compose and Material 3. The desktop system lives in `PRODUCT.md`, `DESIGN.md` and `.impeccable/design.json`.
 
 Primary target: `android/app/src/main/java/com/desigrit/zebby/ui/App.kt`.
 Related targets: `Theme.kt`, `Navigation.kt`, `Identity.kt`, `Jobs.kt`, `Components.kt`, `Editor.kt`, `Boards.kt`, `Settings.kt` and `PreferenceRows.kt` in the same directory.
@@ -11,7 +11,7 @@ TASK: Scan applications and change a hiring status directly from the list on Pix
 
 FREQUENCY: Short phone sessions between applications, with longer editing and review sessions on tablets.
 
-INFORMATION: Role, employer, match and current stage lead each application. The activity summary shows volume and replies. Plans and boards keep the next role within reach.
+INFORMATION: Role, employer, match and current stage lead each application. The activity summary shows recent volume and average match. Plans and boards keep the next role within reach.
 
 STATES: Database welcome, empty and filtered lists, active analysis, open status menu, selected record, unsaved edits, board checks and sync conflicts.
 
@@ -51,7 +51,7 @@ Phone lists have 20 dp side insets. The header pairs the 29 dp zebra with the de
 
 The bottom dock holds four tabs in a pill up to 420 dp wide. It reverses from dark ink to pale paper in dark mode. Only the selected tab shows its name when space permits. All four retain accessible names.
 
-At 840 dp the dock becomes a labeled rail with a 40 dp zebra. Plan, Boards and Settings center within 840 dp. Applications and editors extend to 1240 dp. Tapping an application opens full detail on phones or an equal-width inspector beside the list on wider screens.
+At 840 dp the dock becomes a labeled rail with a 40 dp zebra. Plan, Boards and Settings center within 840 dp. Applications and editors extend to 1240 dp. On phones, plans and applications open in a half-height Material sheet over the list. Board rows use the same gesture. Drag up to expand, scroll the content, then drag down to collapse and dismiss. On wider screens, the application inspector stays beside the list.
 
 ## Elevation & Depth
 
@@ -61,7 +61,7 @@ Fine rules separate flat application and preference rows. Anchored menus for row
 
 ### Applications
 
-The compact 30-day summary shows sent, replies and interviews above a 31 dp chart in the current accent. The last seven days have stronger color. Tapping the summary opens a 105 dp chart stacked by current status on the original application date, with daily counts below. Typing a search query hides the summary.
+The Stages summary pairs the last 30 days of submissions with a 21 dp plot and the average across scored applications. Tapping opens a 98 dp stacked chart with three date labels and all-time counts. Each stage filters the full ledger. All applications clears filters. Typing a search query hides the summary.
 
 Most recent, Highest match and Company control sorting. Filter opens status and company choices. Each row puts the role above the employer and available match percentage. The status button opens the menu in place and has a minimum height of 48 dp. Interview scheduled and Rejected lead to a type or stage, with an unspecified option in each. Active analysis replaces the status control with a spinner.
 
@@ -73,7 +73,7 @@ The editor switches between Job & resume and Analysis. Save and Move to Applied 
 
 ### Boards
 
-Show board and new listing totals beside Check all or Stop all. Group boards under New listings, Check incomplete, Not checked and Up to date. New openings lead with the latest role. Other rows lead with the employer. Each row has its own check or stop action. The listing sheet separates new and existing openings and offers Mark reviewed and plan creation.
+Show board and new listing totals beside Check all or Stop all. Group boards under New listings, Check incomplete, Not checked and Up to date. Every row leads with the employer and check time. A pencil marks boards with tracking instructions. Tap the new count for new roles only, or the employer for the full board. Each row has its own check or stop action. The listing sheet separates new and existing openings and offers Mark reviewed and plan creation.
 
 ### Settings
 

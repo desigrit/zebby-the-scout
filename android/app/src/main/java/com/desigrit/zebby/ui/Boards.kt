@@ -14,6 +14,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,7 +49,9 @@ internal fun checkedLabel(at:String,now:Instant):String=runCatching {
     val checks by vm.checks.collectAsStateWithLifecycle()
     var show by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Board?>(null) }
-    var expanded by remember { mutableStateOf("") }
+    var expanded by rememberSaveable { mutableStateOf("") }
+    var newOnly by rememberSaveable { mutableStateOf(false) }
+    fun open(board: Board, fresh: Boolean) { newOnly = fresh; expanded = board.id }
     var tick by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(state.version) { vm.loadBoards() }
     LaunchedEffect(Unit) { while(true) { delay(60000); tick=Instant.now() } }
@@ -99,30 +104,36 @@ internal fun checkedLabel(at:String,now:Instant):String=runCatching {
             items(group, key = { it.id }) { board ->
                 val progress = checks[board.id]
                 Row(Modifier.fillMaxWidth().heightIn(min = 65.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f).clickable { expanded = board.id }.heightIn(min = 60.dp).padding(vertical = 9.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            val fresh = board.added > 0 && board.newestTitle.isNotBlank()
-                            val time = if (progress == null) checkedLabel(board.checked, tick)
-                                else if (board.last == 0L) "Indexing" else progress
-                            if (fresh) {
-                                RoleHeading(board.newestTitle)
-                                EmployerLine(board.company, detail = time)
-                            } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                EmployerMark(board.company)
-                                Column {
-                                    RoleHeading(board.company)
-                                    SmallLabel(time)
-                                }
+                    val time = if (progress == null) checkedLabel(board.checked, tick)
+                        else if (board.last == 0L) "Indexing" else progress
+                    Row(Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = "View board") { open(board, false) }
+                        .heightIn(min = 60.dp).padding(vertical = 9.dp, horizontal = 1.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        EmployerMark(board.company)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box(Modifier.weight(1f, fill = false)) { RoleHeading(board.company) }
+                                if (board.instructions.isNotBlank()) Icon(Icons.Outlined.Edit, "Custom instructions",
+                                    Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (board.error.isNotEmpty() && progress == null)
-                                Text(board.error, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodySmall)
+                            SmallLabel(time)
+                            if (board.error.isNotEmpty() && progress == null) Text(board.error, maxLines = 2,
+                                overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall)
                         }
-                        if (board.last > 0L) Text(if (board.added > 0) "${board.added} new" else "${board.matched} checked",
-                            color = if (board.added > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                        Icon(Icons.Outlined.ChevronRight, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    val fresh = board.added > 0
+                    val count = if (fresh) "${board.added} new" else "${board.matched} checked"
+                    val color = if (fresh) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    Row(Modifier.testTag("board-count-" + board.company).clickable(role = Role.Button,
+                        onClickLabel = if (fresh) "Show new listings for " + board.company else "View " + board.company) {
+                            open(board, fresh)
+                        }.heightIn(min = 48.dp).widthIn(min = 48.dp).padding(start = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                        if (board.last > 0L) Text(count, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = color)
+                        Icon(Icons.Outlined.ChevronRight, if (board.last == 0L) "View " + board.company else null,
+                            Modifier.size(15.dp), tint = color)
                     }
                     if (progress == null) ActionIcon(Icons.Outlined.Refresh, "Check " + board.company) { vm.checkBoards(listOf(board)) }
                     else ActionIcon(Icons.Outlined.Stop, "Stop " + board.company) { vm.stopBoard(board.id) }
@@ -134,17 +145,16 @@ internal fun checkedLabel(at:String,now:Instant):String=runCatching {
         val board = active
         val uri = LocalUriHandler.current
         var confirm by remember(board.id) { mutableStateOf(false) }
-        ModalBottomSheet(onDismissRequest = { expanded = "" }, containerColor = MaterialTheme.colorScheme.surface,
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        RecordDrawer("board-drawer", { expanded = "" }) { close ->
             LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 22.dp, end = 22.dp, bottom = 26.dp)) {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(board.company, style = MaterialTheme.typography.titleLarge)
-                            if (board.last > 0L) SmallLabel("${board.matched} " + if (board.matched == 1) "listing checked" else "listings checked")
+                            if (!newOnly && board.last > 0L) SmallLabel("${board.matched} " + if (board.matched == 1) "listing checked" else "listings checked")
                         }
-                        ActionIcon(Icons.Outlined.Edit, "Edit " + board.company, board.id !in checks) { expanded = ""; edit(board) }
-                        Box {
+                        if (!newOnly) ActionIcon(Icons.Outlined.Edit, "Edit " + board.company, board.id !in checks) { expanded = ""; edit(board) }
+                        if (!newOnly) Box {
                             ActionIcon(Icons.Outlined.DeleteOutline, "Remove " + board.company, board.id !in checks) { confirm = true }
                             DropdownMenu(expanded = confirm, onDismissRequest = { confirm = false }) {
                                 Text("Remove " + board.company + " and its history?", Modifier.widthIn(max = 280.dp).padding(16.dp))
@@ -157,10 +167,10 @@ internal fun checkedLabel(at:String,now:Instant):String=runCatching {
                                 }
                             }
                         }
-                        ActionIcon(Icons.Outlined.Close, "Close listings") { expanded = "" }
+                        ActionIcon(Icons.Outlined.Close, "Close listings", onClick = close)
                     }
                     val host = runCatching { publicLink(board.url).host.removePrefix("www.") }.getOrNull()
-                    if (host != null) TextButton(onClick = {
+                    if (!newOnly && host != null) TextButton(onClick = {
                         runCatching { uri.openUri(board.url) }.onFailure { vm.action { error("Couldn’t open this board.") } }
                     }, contentPadding = PaddingValues(0.dp)) {
                         Text(host, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -182,13 +192,13 @@ internal fun checkedLabel(at:String,now:Instant):String=runCatching {
                 }
                 else if(results==null) item { SmallLabel("Loading listings…",Modifier.padding(vertical=12.dp)) }
                 else {
-                    for(fresh in listOf(true,false)) {
+                    for (fresh in if (newOnly) listOf(true) else listOf(true, false)) {
                         val group=results.filter { it.fresh==fresh }
                         item {
                             Row(Modifier.fillMaxWidth().heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Text(if(fresh) "New listings" else "Existing listings checked",Modifier.weight(1f),
                                     style=MaterialTheme.typography.labelLarge,fontWeight=FontWeight.SemiBold)
-                                if(fresh && group.isNotEmpty()) TextButton(onClick={expanded="";vm.action {vm.app.boards.reviewed(board);vm.loadBoards()}}) { Text("Mark reviewed") }
+                                if(fresh && group.isNotEmpty()) TextButton(onClick={close();vm.action {vm.app.boards.reviewed(board);vm.loadBoards()}}) { Text("Mark reviewed") }
                             }
                             if(group.isEmpty()) SmallLabel("None",Modifier.padding(bottom=12.dp))
                         }

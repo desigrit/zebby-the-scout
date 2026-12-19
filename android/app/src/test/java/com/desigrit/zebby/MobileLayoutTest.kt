@@ -58,4 +58,22 @@ class MobileLayoutTest {
         assertEquals(1,days.first().total)
         assertEquals(3,days.sumOf { it.total })
     }
+
+    @Test fun activitySeparatesRollingVolumeFromAllTimeFilters() {
+        val current = Job.fresh(false).with("applied_date",today.toString()).with("match_strength","82")
+        val old = Job.fresh(false).with("applied_date",today.minusDays(40).toString())
+            .with("match_strength","93").withStatus(JobStatus.Offer)
+        val undated = Job.fresh(false).with("applied_date","").withStatus(JobStatus.Offer)
+        val rows = listOf(current, old, undated)
+        val result = ApplicationActivity(rows, today)
+        assertEquals(1, result.sent)
+        assertEquals(3, result.total)
+        assertEquals("88%", result.match)
+        assertEquals(2, result.stages[JobStatus.Offer])
+        JobStatus.entries.forEach {
+            assertEquals(applicationRows(rows, "", it.label, null, 0).size, result.stages[it] ?: 0)
+        }
+        assertEquals("N/A", ApplicationActivity(listOf(undated), today).match)
+        assertEquals("0%", ApplicationActivity(listOf(current.with("match_strength","0")), today).match)
+    }
 }

@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var showSync by remember { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf("") }
+    var drawer by rememberSaveable { mutableStateOf(false) }
     var editor by rememberSaveable { mutableStateOf<String?>(null) }
     var dirty by remember { mutableStateOf(false) }
     var leave by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -43,7 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
     var addingBoard by rememberSaveable { mutableStateOf(false) }
     fun clearSearch() { searching = false; query = "" }
     fun navigate(action:()->Unit) { if(dirty) leave=action else action() }
-    fun close() { editor=null;selected="";dirty=false }
+    fun close() { editor=null;selected="";drawer=false;dirty=false }
     fun switch(destination: Int) = navigate {
         snackbar.currentSnackbarData?.dismiss()
         tab = destination
@@ -52,7 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
     }
     fun create() { val summary=runCatching { vm.app.store.lastSummary() }.getOrDefault("");editor=Job.fresh(tab==0,summary).toJson();selected="" }
     LaunchedEffect(sharedText,state.hasDatabase) { if(state.hasDatabase && !sharedText.isNullOrBlank() && consumedShare!=sharedText) {
-        consumedShare=sharedText;clearSearch();tab=0;editor=Job.fresh(true).with("listing_url",Regex("https?://\\S+").find(sharedText)?.value.orEmpty()).let { if(it["listing_url"].isBlank()) it.with("description",sharedText) else it }.toJson()
+        consumedShare=sharedText;clearSearch();close();tab=0;editor=Job.fresh(true).with("listing_url",Regex("https?://\\S+").find(sharedText)?.value.orEmpty()).let { if(it["listing_url"].isBlank()) it.with("description",sharedText) else it }.toJson()
     } }
     LaunchedEffect(Unit) { vm.notices.collect { snackbar.showSnackbar(it,duration=SnackbarDuration.Short) } }
     BackHandler(enabled=editor!=null || selected.isNotBlank()) { navigate(::close) }
@@ -61,6 +62,11 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
         Surface(Modifier.fillMaxSize()) {
             BoxWithConstraints {
                 val expanded=maxWidth>=840.dp
+                fun openRecord(id: String) { selected = id; drawer = !expanded }
+                fun applied(job: Job) { clearSearch(); tab = 1; editor = null; dirty = false; openRecord(job.id) }
+                // Keep an active editor in its sheet if the window is resized.
+                if (selected.isNotBlank() && !expanded && !drawer) LaunchedEffect(selected) { drawer = true }
+                val overlay = drawer && selected.isNotBlank() && editor == null
                 val tabs = destinations
                 val icons = DockIcons.entries
                 val measurer=rememberTextMeasurer()
@@ -83,7 +89,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
                     }
                     Scaffold(modifier=Modifier.weight(1f),containerColor=MaterialTheme.colorScheme.background,
                         topBar = {
-                            val back = editor != null || selected.isNotBlank()
+                            val back = editor != null || (selected.isNotBlank() && !overlay)
                             val title = when {
                                 !state.hasDatabase && tab < 3 -> "Zebby"
                                 editor != null -> if (Job.fromJson(editor!!).plan) "Plan" else "Application"
@@ -115,13 +121,13 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
                             when {
                                 state.loading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { CircularProgressIndicator() }
                                 !state.hasDatabase && tab<3 -> WelcomeScreen(vm,state)
-                                editing!=null -> JobEditor(vm,editing,state,wide=expanded,onDirty={dirty=it},onSaved={editor=it.toJson();dirty=false},onApplied={clearSearch();tab=1;editor=null;selected=it.id;dirty=false},onClose={close()})
+                                editing!=null -> JobEditor(vm,editing,state,wide=expanded,onDirty={dirty=it},onSaved={editor=it.toJson();dirty=false},onApplied=::applied,onClose={close()})
                                 tab==0 -> pages.SaveableStateProvider("plans") {
-                                    PlansScreen(state, vm, query, ::clearSearch, onSelect={editor=it.toJson()}, onNew=::create)
+                                    PlansScreen(state, vm, query, ::clearSearch, onSelect={ if (expanded) editor=it.toJson() else openRecord(it.id) }, onNew=::create)
                                 }
                                 tab==1 -> pages.SaveableStateProvider("applications") {
-                                    ApplicationsScreen(state, vm, selected, expanded, query, ::clearSearch,
-                                        onSelect={selected=it}, onEdit={editor=it.toJson()}, onNew=::create, onClose={selected=""})
+                                    ApplicationsScreen(state, vm, if (overlay) "" else selected, expanded, query, ::clearSearch,
+                                        onSelect=::openRecord, onEdit={editor=it.toJson()}, onNew=::create, onClose={selected=""})
                                 }
                                 tab==2 -> BoardsScreen(vm, state, query, ::clearSearch, addingBoard, { addingBoard=false }) { board,posting ->
                                     clearSearch();tab=0
@@ -134,6 +140,12 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
                             }
                             }
                         }
+                    }
+                }
+                if (overlay) {
+                    val records = if (tab == 0) state.plans else state.applications
+                    records.firstOrNull { it.id == selected }?.let { job ->
+                        JobDrawer(job, state, vm, ::applied, ::close)
                     }
                 }
             }
