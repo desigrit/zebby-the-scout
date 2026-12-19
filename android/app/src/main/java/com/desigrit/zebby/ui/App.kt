@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,17 +64,23 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
                 val tabs = destinations
                 val icons = DockIcons.entries
                 val measurer=rememberTextMeasurer()
-                val slot=if(expanded) 80.dp else (maxWidth-24.dp)/tabs.size
-                val labelWidth=with(LocalDensity.current) { (slot-6.dp).roundToPx() }
-                val compact=measurer.measure(tabs[1],style=MaterialTheme.typography.labelMedium,softWrap=false).size.width>labelWidth
-                val label:@Composable (Int)->Unit={ i ->
-                    if(i==1 && compact) Text("Applied",Modifier.clearAndSetSemantics {contentDescription=tabs[i]},maxLines=1)
-                    else Text(tabs[i],maxLines=1)
-                }
+                val railLabelWidth = with(LocalDensity.current) { 86.dp.roundToPx() }
+                val compact = expanded && measurer.measure(tabs[1], style = MaterialTheme.typography.labelMedium,
+                    softWrap = false).size.width > railLabelWidth
                 Row {
-                    if(expanded) NavigationRail(containerColor=MaterialTheme.colorScheme.surfaceContainerLow,header={
+                    if(expanded) NavigationRail(modifier = Modifier.widthIn(min = 96.dp),
+                        containerColor=MaterialTheme.colorScheme.surfaceContainerLow,header={
                         Image(painterResource(R.drawable.zebby),"Zebby",Modifier.padding(vertical=16.dp).size(40.dp))
-                    }) { tabs.forEachIndexed { i,_ -> NavigationRailItem(selected=tab==i,onClick={switch(i)},icon={Icon(icons[i],tabs[i])},label={label(i)},alwaysShowLabel=true) } }
+                    }) {
+                        tabs.forEachIndexed { i, name ->
+                            NavigationRailItem(selected = tab == i, onClick = { switch(i) },
+                                modifier = Modifier.semantics { contentDescription = name },
+                                icon = { Icon(icons[i], null) },
+                                label = { Text(if (i == 1 && compact) "Applied" else name,
+                                    Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
+                                alwaysShowLabel = true)
+                        }
+                    }
                     Scaffold(modifier=Modifier.weight(1f),containerColor=MaterialTheme.colorScheme.background,
                         topBar = {
                             val back = editor != null || selected.isNotBlank()

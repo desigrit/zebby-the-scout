@@ -5,12 +5,13 @@ A native Kotlin and Jetpack Compose companion to Zebby for Windows and Mac, in t
 ## A look inside
 
 <p>
-  <img src="../docs/screenshots/android/plan.png" width="30%" alt="Android Plan analysis with match score and individual ATS keywords" />
-  <img src="../docs/screenshots/android/applications.png" width="30%" alt="Android Applications with activity and quick status changes" />
-  <img src="../docs/screenshots/android/settings.png" width="30%" alt="Android Settings with provider, model and named thinking choices" />
+  <img src="../docs/screenshots/android/plans.png" width="24%" alt="Plans grouped by last edit with match scores" />
+  <img src="../docs/screenshots/android/applications.png" width="24%" alt="Android Applications with activity and quick status changes" />
+  <img src="../docs/screenshots/android/boards.png" width="24%" alt="Boards with new openings first" />
+  <img src="../docs/screenshots/android/settings.png" width="24%" alt="Android Settings with provider, model and named thinking choices" />
 </p>
 
-[Tablet layout](../docs/screenshots/android/tablet-applications.png).
+[Plan analysis](../docs/screenshots/android/plan.png) · [Tablet layout](../docs/screenshots/android/tablet-applications.png)
 
 ## What is included
 
