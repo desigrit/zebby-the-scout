@@ -98,20 +98,21 @@ try {
       const heading = main.querySelector(".application-row-select").getBoundingClientRect();
       const logo = main.querySelector(".company-logo").getBoundingClientRect();
       const role = main.querySelector(".role-heading strong").getBoundingClientRect();
-      const alignedLogo = logo.width === 14 && Math.abs(role.left - logo.right - 7) < 1 &&
-        Math.abs(meta.left - logo.left) < 1 && Math.abs(logo.top - role.top) < 1;
+      const logoLayout = { width: logo.width, gap: role.left - logo.right, indent: meta.left - logo.left, top: logo.top - role.top };
       const location = main.querySelector(".role-context")?.getBoundingClientRect(), listing = main.querySelector(".listing-link")?.getBoundingClientRect();
       return { dateFirst: date.tagName === "TIME", matchSecond: match.classList.contains("match-control"), gaps,
         lineOffset: Math.max(...[...aligned, ...buttons].map((element) => { const b = element.getBoundingClientRect(); return Math.abs(b.top + b.height / 2 - mid); })),
         stacked, titleWidth: boxes[0].width / summary.clientWidth,
-        actionCount: buttons.length, alignedLogo, twoRows: heading.bottom < meta.top && (stacked || heading.height < 26),
+        actionCount: buttons.length, logoLayout, twoRows: heading.bottom < meta.top && (stacked || heading.height < 26),
         metadataOffset: location && listing ? Math.abs(location.top + location.height / 2 - listing.top - listing.height / 2) : 0,
         width: summary.clientWidth, overflow: row.scrollWidth > row.clientWidth };
     }));
     assert.ok(geometry.length);
     for (const row of geometry) {
       assert.equal(row.dateFirst && row.matchSecond, true);
-      assert.ok(row.alignedLogo, "The logo leads the title and the location stays at the left edge");
+      const { width, gap, indent, top } = row.logoLayout;
+      assert.ok(width === 14 && Math.abs(gap - 7) < 1 && Math.abs(indent) < 1 && Math.abs(top) < 1,
+        `The logo leads the title and the location stays at the left edge: ${JSON.stringify(row.logoLayout)}`);
       assert.ok(row.gaps.every((gap) => gap >= 7), `Separated groups ${JSON.stringify(row)}`);
       if (!row.stacked) assert.ok(Math.max(...row.gaps) - Math.min(...row.gaps) <= 1, `Evenly separated groups ${JSON.stringify(row)}`);
       else assert.ok(row.titleWidth > .9, 'Compact rows give the role identity the full width');
