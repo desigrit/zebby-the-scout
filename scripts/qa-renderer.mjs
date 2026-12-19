@@ -69,7 +69,7 @@ const server = createServer(async (request, response) => {
   const file = path.resolve(renderer, `.${new URL(request.url, "http://localhost").pathname === "/" ? "/index.html" : new URL(request.url, "http://localhost").pathname}`);
   if (!file.startsWith(renderer + path.sep)) { response.writeHead(403); response.end(); return; }
   try {
-    const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" }[path.extname(file)] || "application/octet-stream";
+    const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webp": "image/webp" }[path.extname(file)] || "application/octet-stream";
     response.writeHead(200, { "Content-Type": mime }); response.end(await readFile(file));
   } catch { response.writeHead(404); response.end(); }
 });
@@ -96,17 +96,23 @@ try {
       const buttons = [...summary.querySelectorAll(".row-actions > button")];
       const meta = main.querySelector(".application-row-meta").getBoundingClientRect();
       const heading = main.querySelector(".application-row-select").getBoundingClientRect();
+      const logo = main.querySelector(".company-logo").getBoundingClientRect();
+      const role = main.querySelector(".role-heading strong").getBoundingClientRect();
+      const logoLayout = { width: logo.width, gap: role.left - logo.right, indent: meta.left - logo.left, top: logo.top - role.top };
       const location = main.querySelector(".role-context")?.getBoundingClientRect(), listing = main.querySelector(".listing-link")?.getBoundingClientRect();
       return { dateFirst: date.tagName === "TIME", matchSecond: match.classList.contains("match-control"), gaps,
         lineOffset: Math.max(...[...aligned, ...buttons].map((element) => { const b = element.getBoundingClientRect(); return Math.abs(b.top + b.height / 2 - mid); })),
         stacked, titleWidth: boxes[0].width / summary.clientWidth,
-        actionCount: buttons.length, twoRows: heading.bottom < meta.top && (stacked || heading.height < 26),
+        actionCount: buttons.length, logoLayout, twoRows: heading.bottom < meta.top && (stacked || heading.height < 26),
         metadataOffset: location && listing ? Math.abs(location.top + location.height / 2 - listing.top - listing.height / 2) : 0,
         width: summary.clientWidth, overflow: row.scrollWidth > row.clientWidth };
     }));
     assert.ok(geometry.length);
     for (const row of geometry) {
       assert.equal(row.dateFirst && row.matchSecond, true);
+      const { width, gap, indent, top } = row.logoLayout;
+      assert.ok(width === 14 && Math.abs(gap - 7) < 1 && Math.abs(indent) < 1 && Math.abs(top) < 1,
+        `The logo leads the title and the location stays at the left edge: ${JSON.stringify(row.logoLayout)}`);
       assert.ok(row.gaps.every((gap) => gap >= 7), `Separated groups ${JSON.stringify(row)}`);
       if (!row.stacked) assert.ok(Math.max(...row.gaps) - Math.min(...row.gaps) <= 1, `Evenly separated groups ${JSON.stringify(row)}`);
       else assert.ok(row.titleWidth > .9, 'Compact rows give the role identity the full width');
@@ -1052,6 +1058,14 @@ try {
   await page.getByRole("main", { name: "Applications", exact: true }).waitFor();
   const table = page.locator(".application-list");
   await table.getByText("Expedia Group", { exact: true }).waitFor();
+  const marks = table.locator(".company-logo");
+  assert.equal(await marks.count(), await table.locator(".application-row").count());
+  for (const name of ["Expedia Group", "Meta"]) {
+    const image = table.locator(".application-row-select").filter({ hasText: name }).locator(".company-logo img").first();
+    assert.match(await image.getAttribute("src"), /^\.\/company-logos\/\d+\.webp$/);
+    assert.equal(await image.evaluate(async img => { await img.decode(); return img.naturalWidth; }), 64);
+  }
+  assert.equal(await table.locator(".company-initial").first().textContent(), "N");
   await assertApplicationMetrics();
   const pane = page.getByRole("complementary", { name: "Selected role details", exact: true });
   const firstRow = table.locator(".application-row").first(), firstSelector = firstRow.locator(".application-row-select");
