@@ -1,0 +1,19 @@
+<!-- Source: github.com/gilbarbara/logos/blob/main/logos/microsoft-icon.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="256dp"
+    android:height="256dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+  <path
+      android:pathData="M121.67,121.67l-121.67,0l0,-121.67l121.67,0z"
+      android:fillColor="#F1511B"/>
+  <path
+      android:pathData="M256,121.67l-121.66,0l0,-121.67l121.66,0z"
+      android:fillColor="#80CC28"/>
+  <path
+      android:pathData="M121.66,256l-121.66,0l0,-121.67l121.66,0z"
+      android:fillColor="#00ADEF"/>
+  <path
+      android:pathData="M256,256l-121.66,0l0,-121.67l121.66,0z"
+      android:fillColor="#FBBC09"/>
+</vector>

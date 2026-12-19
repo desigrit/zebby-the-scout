@@ -68,24 +68,77 @@ class MobileWorkspaceTest {
         capture("welcome")
         rule.onNodeWithText("Create database").performScrollTo().assertIsEnabled().performClick()
         waitText("Create a plan")
-        app.preferences.provider="chatgpt"
-        val store=app.boards
-        val b=store.save(null,"Northstar","https://jobs.lever.co/northstar","Product management")
-        val old=Posting("https://jobs.lever.co/northstar/1","Product Manager, Payments","Product","Seattle")
-        val fresh=Posting("https://jobs.lever.co/northstar/2","Group Product Manager","Product","New York")
-        store.finish(b,Scan(listOf(old),1,"feed",""))
-        store.finish(store.all().single(),Scan(listOf(old,fresh),1,"feed",""))
-        rule.onNodeWithText("Boards").performClick()
-        waitText("2 listings checked")
-        rule.onNodeWithText("2 listings checked").performClick()
-        waitText("Group Product Manager")
-        rule.onNodeWithText("Existing listings checked").assertExists()
+        val companies = listOf("Figma","Linear","Airbnb","Notion","Spotify","Google","Northstar",
+            "Dropbox","Netflix","Microsoft","Meta","Pinterest","Adobe","GitHub","Asana","Atlassian")
+        val titles = listOf("Product Manager, AI","Product Lead, Growth","Senior Product Manager",
+            "Product Manager, Search","Product Lead, Discovery","Group Product Manager","Senior PM, Platform",
+            "Product Lead, Sharing","Product Manager, Ads","Principal PM, Copilot","Product Lead, Reels",
+            "Senior PM, Shopping","Product Manager, Firefly","PM, Developer Tools","Product Lead, Teams","Senior PM, Jira")
+        val days = listOf(0,0,0,1,1,3,3,3,4,6,7,7,9,12,15,21)
+        val store = app.store
+        val today = java.time.LocalDate.now()
+        for (i in companies.indices.reversed()) {
+            val record = Job.fresh(false).with("company",companies[i]).with("title",titles[i])
+                .with("match_strength",(93 - (i * 5 % 17)).toString()).with("applied_date",today.minusDays(days[i].toLong()).toString())
+            store.save(when(i % 7) {
+                0 -> record.withStatus(JobStatus.Interview,interview = InterviewType.PreLoop)
+                2 -> record.withStatus(JobStatus.HeardBack)
+                3 -> record.withStatus(JobStatus.Interview,interview = InterviewType.Recruiter)
+                5 -> record.withStatus(JobStatus.Rejected,RejectionStage.Application)
+                else -> record
+            },analysis=true)
+            if (i < 9) store.save(Job.fresh(true).with("company",companies[i]).with("title",titles[i])
+                .with("match_strength",record["match_strength"]),analysis=true)
+        }
+        android.database.sqlite.SQLiteDatabase.openDatabase(store.file.path,null,0).use { db ->
+            for(i in 3..8) db.execSQL("UPDATE plans SET updated_at=? WHERE company=?",arrayOf(
+                today.minusDays((if (i == 8) 11 else i - 2).toLong()).toString(),companies[i]))
+        }
+        val boards=app.boards
+        for ((i,company) in companies.take(7).withIndex()) {
+            val base = "https://jobs.lever.co/" + company.lowercase()
+            val board=boards.save(null,company,base,"Product management")
+            val old=Posting("$base/1","Product Manager, Payments","Product","Seattle")
+            val fresh=Posting("$base/2",titles[i],"Product","New York")
+            boards.finish(board,Scan(listOf(old),1,"feed",""))
+            if (i < 3) boards.finish(boards.all().first { it.id==board.id },Scan(listOf(old,fresh),1,"feed",""))
+        }
+        app.preferences.provider="credits"
+        rule.activityRule.scenario.recreate()
+        waitText("Figma")
+        rule.onNodeWithText("Today").assertExists()
+        rule.onNodeWithText("Last 7 days").performScrollTo()
+        capture("plans")
+        fun navigate(name:String) = rule.onNodeWithContentDescription(name).performClick()
+        navigate("Applications")
+        waitText("Most recent")
+        capture("applications")
+        rule.onNodeWithContentDescription("Change status for Product Lead, Growth at Linear").performClick()
+        rule.onNodeWithText("Interview scheduled").performClick()
+        capture("status")
+        rule.onNodeWithText("Full loop").performClick()
+        rule.waitUntil(10000) { store.all(false).first { it.company=="Linear" }.interviewType == InterviewType.FullLoop }
+        assertEquals(88,store.all(false).first { it.company=="Linear" }.score)
+        navigate("Boards")
+        waitText("Product Manager, AI")
         capture("boards")
+        rule.onNodeWithText("Product Manager, AI").performClick()
+        waitText("2 listings checked")
+        rule.onNodeWithText("Existing listings checked").assertExists()
+        capture("listings")
         rule.onNodeWithText("Mark reviewed").performClick()
-        waitText("No new listings")
-        rule.onNodeWithText("Settings").performClick()
+        rule.waitUntil(10000) { boards.all().first { it.company=="Figma" }.added==0 }
+        navigate("Settings")
+        waitText("Thinking")
+        capture("settings")
+        rule.onNodeWithContentDescription("Plum").performScrollTo().performClick()
+        rule.waitUntil(10000) { app.preferences["palette"]=="Plum" }
+        rule.onNodeWithText("Analyze with").performScrollTo().performClick()
+        rule.onNodeWithText("ChatGPT plan").performClick()
         waitText("Connect ChatGPT")
         capture("account")
+        rule.onNodeWithText("Workspace").performScrollTo().performClick()
+        waitText("Google Drive")
         rule.onNodeWithText("Google Drive").performScrollTo()
         capture("drive")
     }

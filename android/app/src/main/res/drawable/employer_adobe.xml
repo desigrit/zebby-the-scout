@@ -1,0 +1,10 @@
+<!-- Source: github.com/gilbarbara/logos/blob/main/logos/adobe-icon.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="256dp"
+    android:height="227dp"
+    android:viewportWidth="256"
+    android:viewportHeight="227">
+  <path
+      android:pathData="M128.02,83.53L188.31,226.57L148.8,226.57L130.76,181.02L86.64,181.02L128.02,83.53ZM256,0L256,226.54L161.35,0L256,0ZM94.68,0L0,226.54L0,0L94.68,0Z"
+      android:fillColor="#FA0F00"/>
+</vector>

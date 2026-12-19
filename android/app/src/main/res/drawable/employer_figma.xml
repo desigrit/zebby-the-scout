@@ -1,0 +1,22 @@
+<!-- Source: github.com/gilbarbara/logos/blob/main/logos/figma.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="256dp"
+    android:height="384dp"
+    android:viewportWidth="256"
+    android:viewportHeight="384">
+  <path
+      android:pathData="M64,384C99.33,384 128,355.33 128,320L128,256L64,256C28.67,256 0,284.67 0,320C0,355.33 28.67,384 64,384Z"
+      android:fillColor="#0ACF83"/>
+  <path
+      android:pathData="M0,192C0,156.67 28.67,128 64,128L128,128L128,256L64,256C28.67,256 0,227.33 0,192Z"
+      android:fillColor="#A259FF"/>
+  <path
+      android:pathData="M0,64C0,28.67 28.67,0 64,0L128,0L128,128L64,128C28.67,128 0,99.33 0,64Z"
+      android:fillColor="#F24E1E"/>
+  <path
+      android:pathData="M128,0L192,0C227.33,0 256,28.67 256,64C256,99.33 227.33,128 192,128L128,128L128,0Z"
+      android:fillColor="#FF7262"/>
+  <path
+      android:pathData="M256,192C256,227.33 227.33,256 192,256C156.67,256 128,227.33 128,192C128,156.67 156.67,128 192,128C227.33,128 256,156.67 256,192Z"
+      android:fillColor="#1ABCFE"/>
+</vector>

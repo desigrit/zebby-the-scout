@@ -1,0 +1,32 @@
+<!-- Source: github.com/gilbarbara/logos/blob/main/logos/zoom-icon.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="256dp"
+    android:height="256dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+  <path
+      android:pathData="M256,128C256,141.57 254.98,155.14 252.67,168.19C245.76,211.46 211.46,245.76 168.19,252.67C155.14,254.98 141.57,256 128,256C114.43,256 100.86,254.98 87.81,252.67C44.54,245.76 10.24,211.46 3.33,168.19C1.02,155.14 0,141.57 0,128C0,114.43 1.02,100.86 3.33,87.81C10.24,44.54 44.54,10.24 87.81,3.33C100.86,1.02 114.43,0 128,0C141.57,0 155.14,1.02 168.19,3.33C211.46,10.24 245.76,44.54 252.67,87.81C254.98,100.86 256,114.43 256,128Z">
+    <aapt:attr name="android:fillColor">
+      <gradient
+          android:startX="60.58"
+          android:startY="244.77"
+          android:endX="195.42"
+          android:endY="11.23"
+          android:type="linear">
+        <item android:offset="0" android:color="#FF0845BF"/>
+        <item android:offset="0.19" android:color="#FF0950DE"/>
+        <item android:offset="0.38" android:color="#FF0B59F6"/>
+        <item android:offset="0.5" android:color="#FF0B5CFF"/>
+        <item android:offset="0.67" android:color="#FF0E5EFE"/>
+        <item android:offset="0.78" android:color="#FF1665FC"/>
+        <item android:offset="0.86" android:color="#FF246FF9"/>
+        <item android:offset="0.94" android:color="#FF387FF4"/>
+        <item android:offset="1" android:color="#FF4F90EE"/>
+      </gradient>
+    </aapt:attr>
+  </path>
+  <path
+      android:pathData="M204.03,207.87L75.01,207.87C66.56,207.87 58.37,203.26 54.53,195.84C49.92,187.14 51.71,176.64 58.62,169.73L148.48,79.87L83.97,79.87C66.3,79.87 51.97,65.54 51.97,47.87L170.75,47.87C179.2,47.87 187.39,52.48 191.23,59.9C195.84,68.61 194.05,79.1 187.14,86.02L97.54,176.13L172.03,176.13C189.7,176.13 204.03,190.21 204.03,207.87Z"
+      android:fillColor="#FFFFFF"/>
+</vector>

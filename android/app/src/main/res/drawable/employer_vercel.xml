@@ -1,0 +1,10 @@
+<!-- Source: github.com/gilbarbara/logos/blob/main/logos/vercel-icon.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="256dp"
+    android:height="222dp"
+    android:viewportWidth="256"
+    android:viewportHeight="222">
+  <path
+      android:pathData="M128,0l128,221.7l-256,0z"
+      android:fillColor="#000000"/>
+</vector>

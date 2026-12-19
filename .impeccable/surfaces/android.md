@@ -29,9 +29,11 @@ OWN-WORLD: Warm neutral canvas, rust actions, quiet selection washes, readable s
 
 STORY: Find or create a plan, work in Job & resume, inspect Analysis, edit or copy recommendations, and save or Move to Applied. Review Applications and its selected record. Configure analysis, credits, appearance, and explicit database transfer in Settings.
 
-FIRST VIEWPORT: An unconfigured installation opens to a centered welcome with the approved zebra, Your search, in one place., and Create database / Open existing database. Actions wrap on phones and sit together on tablets. Creating a private workspace or importing a selected file unlocks Plan. Existing workspace selections reopen without repeating onboarding. Plan then opens to search and saved role cards with one New plan extended FAB. Existing analyzed plans open to Analysis; source editing is under Job & resume. Applications puts the 30-day chart and filters before the list. Settings begins with Analysis and continues through Credits, Database, Appearance, and Help.
+FIRST VIEWPORT: Keep the database welcome screen. Plan uses the approved Daily brief with Today and Last 7 days, then Older only when needed to disambiguate. An older-only list has no heading. In Applications the compact 30-day activity summary and Most recent / Filter controls lead into Company ledger rows. Each row leads with the role, then a small employer mark, company and numeric match, as in Daily brief. Status opens an anchored menu. Boards uses Daily brief groups and a listing sheet. Settings follows Stages with a slim thinking track, a Workspace entry for storage, credits and appearance shortcuts and five palette choices.
 
-FORM: Compact windows use a three-destination navigation bar. Expanded windows use a navigation rail and a divided application list/inspector. Work surfaces remain flat; Material components supply controls, sheets, dialogs, and transient feedback. This is a code-led extension with no generated comp or new visual world.
+FORM: On phones the ink-colored four-destination dock labels only the current tab. The separate circular add action lives in the top right. Retain wide tablet navigation and the list / inspector split. Keep 48 dp touch targets around compact controls. Use the existing palette in both lighting conditions with Ember as default.
+
+SIGNATURE: Change a status including interview type and rejection stage from the row while preserving score and scroll position.
 
 ## Implemented color roles
 

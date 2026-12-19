@@ -8,7 +8,7 @@ import java.net.URLEncoder
 
 data class Board(val id:String, val company:String, val url:String, val instructions:String,
     val revision:Int, val last:Long, val checked:String, val reviewed:Long, val matched:Int, val error:String,
-    val added:Int, val workspace:String)
+    val added:Int, val workspace:String, val newestTitle:String = "")
 data class Posting(val url:String, val title:String, val department:String="", val location:String="",
     val matches:Boolean=true, val fresh:Boolean=false) {
     val identity get() = postingIdentity(url).first
@@ -120,11 +120,15 @@ class BoardStore(private val store:Store) {
     }
     private fun Cursor.s(key:String)=getString(getColumnIndexOrThrow(key)).orEmpty()
     private fun rows(db:SQLiteDatabase)=db.rawQuery("""SELECT b.*, (SELECT count(*) FROM board_jobs j WHERE
-        j.board_id=b.id AND j.revision=b.revision AND j.matches=1 AND j.first_check_id>b.reviewed_through) AS added
+        j.board_id=b.id AND j.revision=b.revision AND j.matches=1 AND j.first_check_id>b.reviewed_through) AS added,
+        (SELECT d.title FROM board_jobs j JOIN board_job_details d ON d.board_id=j.board_id AND d.revision=j.revision
+            AND d.identity=j.identity AND d.check_id=j.last_check_id
+            WHERE j.board_id=b.id AND j.revision=b.revision AND j.matches=1 AND j.first_check_id>b.reviewed_through
+            ORDER BY j.first_check_id DESC,lower(d.title),j.url LIMIT 1) AS newest_title
         FROM boards b ORDER BY created_at,id""",null).use { c -> buildList {
         while(c.moveToNext()) add(Board(c.s("id"),c.s("company"),c.s("url"),c.s("instructions"),c.s("revision").toInt(),
             c.s("last_check_id").toLong(),c.s("last_checked_at"),c.s("reviewed_through").toLong(),c.s("total_count").toInt(),
-            c.s("error"),c.s("added").toInt(),store.file.name))
+            c.s("error"),c.s("added").toInt(),store.file.name,c.s("newest_title")))
     } }
     fun all()=access { rows(it) }
     private fun checkBoard(db:SQLiteDatabase,b:Board) {
