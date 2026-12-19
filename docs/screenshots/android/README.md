@@ -1,7 +1,19 @@
-# Android screenshots
+# Zebby for Android
 
-The Android 0.4.0 preview includes [Plan](plans.png), [Applications](applications.png), [Boards](boards.png), [Settings](settings.png) and the [tablet layout](tablet-applications.png).
+Tap a role to open its details over the list. Swipe up for the full record or down to return to where you left off.
 
-Run the Android preview workflow to capture the phone and tablet layouts. The workspace flow lives in `android/app/src/androidTest/java/com/desigrit/zebby/MobileWorkspaceTest.kt`.
+<p>
+  <img src="applications.png" width="31%" alt="Applications with the compact 30-day chart" />
+  <img src="record.png" width="31%" alt="Application details at half height" />
+  <img src="expanded.png" width="31%" alt="Full application details" />
+</p>
 
-[Plan analysis](plan.png) is from the 0.1.0 preview.
+Tap the activity chart to filter by stage. In Boards, tap the new count to see only new roles. A pencil indicates custom instructions.
+
+<p>
+  <img src="activity.png" width="31%" alt="Activity chart with all-time status totals" />
+  <img src="boards.png" width="31%" alt="Boards grouped by new listings and up to date" />
+  <img src="new-listings.png" width="31%" alt="New openings for a selected employer" />
+</p>
+
+[Plan](plans.png) · [Plan analysis](plan.png) · [Settings](settings.png) · [Tablet layout](tablet-applications.png)
