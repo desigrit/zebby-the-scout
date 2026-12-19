@@ -11,6 +11,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -31,7 +33,7 @@ import org.json.JSONArray
 
 fun thinkingLabel(value:String)=when(value) {"xhigh"->"Extra high";"max"->"Maximum";"default"->"Model default";else->value.removePrefix("level:").replaceFirstChar(Char::uppercase)}
 
-@Composable fun SettingsScreen(vm:ZebbyViewModel,state:UiState,onBuy:()->Unit,onBuyPremium:()->Unit=onBuy) {
+@Composable fun SettingsScreen(vm:ZebbyViewModel,state:UiState,onBuy:()->Unit,onBuyPremium:()->Unit=onBuy,showSync:Boolean=false,onSyncShown:()->Unit={}) {
     val settings=vm.app.preferences;val uriHandler=LocalUriHandler.current
     var server by remember {mutableStateOf(settings["server"])}
     var modelNames by remember {mutableStateOf(jsonArray(settings["server-models"]))}
@@ -103,7 +105,17 @@ fun thinkingLabel(value:String)=when(value) {"xhigh"->"Extra high";"max"->"Maxim
                 TextButton(enabled=!vm.anyActive(),onClick={newDatabase=true}) {Text("Create new")}
             }
             TextButton(enabled=!vm.anyActive(),onClick={workspaceList=vm.app.store.workspaces().map {it.name}}) {Text("Saved on this device")}
-            DriveControls(vm,state)
+            val syncArea=remember { BringIntoViewRequester() }
+            Column(Modifier.bringIntoViewRequester(syncArea),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                DriveControls(vm,state)
+            }
+            LaunchedEffect(showSync) {
+                if(showSync) {
+                    withFrameNanos { }
+                    syncArea.bringIntoView()
+                    onSyncShown()
+                }
+            }
             if(vm.app.cloud.connected) {
                 SmallLabel("Last synced ${vm.app.cloud.lastSync.take(16).replace('T',' ')}")
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {

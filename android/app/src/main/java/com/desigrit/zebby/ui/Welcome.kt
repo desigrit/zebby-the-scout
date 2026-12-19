@@ -32,16 +32,17 @@ import com.desigrit.zebby.ZebbyViewModel
 @Composable fun WelcomeContent(busy:Boolean,onCreate:()->Unit,onOpen:()->Unit,cloud:(@Composable ()->Unit)?=null) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight=maxHeight
+        val compact=cloud!=null && viewportHeight<600.dp
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
-            Column(Modifier.widthIn(max=650.dp).fillMaxWidth().heightIn(min=viewportHeight).padding(horizontal=28.dp,vertical=40.dp),
+            Column(Modifier.widthIn(max=650.dp).fillMaxWidth().heightIn(min=viewportHeight).padding(horizontal=28.dp,vertical=if(compact) 16.dp else 40.dp),
                 verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.Start) {
-                Image(painterResource(R.drawable.zebby),null,Modifier.size(96.dp).clip(CircleShape))
-                Spacer(Modifier.height(28.dp))
-                Text("Your search, in one place.",style=MaterialTheme.typography.headlineLarge)
-                Spacer(Modifier.height(16.dp))
+                Image(painterResource(R.drawable.zebby),null,Modifier.size(if(compact) 68.dp else 96.dp).clip(CircleShape))
+                Spacer(Modifier.height(if(compact) 16.dp else 28.dp))
+                Text("Your search, in one place.",style=if(compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge)
+                Spacer(Modifier.height(if(compact) 10.dp else 16.dp))
                 Text("Plan for the roles you want, then track every application and resume you send.",
                     style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(if(compact) 16.dp else 28.dp))
                 FlowRow(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     Button(onClick=onCreate,enabled=!busy,shape=MaterialTheme.shapes.small,modifier=Modifier.heightIn(min=48.dp)) {
                         Icon(Icons.Outlined.Add,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text("Create database")

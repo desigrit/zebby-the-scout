@@ -45,14 +45,21 @@ internal fun checkedLabel(at:String,now:Instant):String=runCatching {
     var show by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Board?>(null) }
     var expanded by remember { mutableStateOf("") }
-    var listings by remember { mutableStateOf<List<Posting>?>(null) }
     var tick by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(state.version) { vm.loadBoards() }
     LaunchedEffect(Unit) { while(true) { delay(60000); tick=Instant.now() } }
     val active=boards.find { it.id==expanded }
-    LaunchedEffect(active) {
-        listings=null
-        if(active!=null) listings=withContext(Dispatchers.IO) { runCatching { vm.app.boards.listings(active) }.getOrNull() }
+    var retry by remember(active) { mutableIntStateOf(0) }
+    var listings by remember(active,retry) { mutableStateOf<List<Posting>?>(null) }
+    var failed by remember(active,retry) { mutableStateOf(false) }
+    LaunchedEffect(active,retry) {
+        if(active!=null) try {
+            listings=withContext(Dispatchers.IO) { vm.app.boards.listings(active) }
+        } catch (e:kotlinx.coroutines.CancellationException) { throw e }
+        catch (e:Exception) {
+            failed=true
+            withContext(Dispatchers.IO) { vm.app.log("boards.listings.failed",e) }
+        }
     }
     fun edit(board:Board?) { editing=board;show=true;vm.clearError() }
     if(boards.isEmpty()) EmptyState(Icons.Outlined.ViewAgenda,"Follow a careers page","Keep an eye on openings at your favorite companies.","Add board") { edit(null) }
@@ -80,7 +87,18 @@ internal fun checkedLabel(at:String,now:Instant):String=runCatching {
             }
             if(active==board) {
                 val results=listings
-                if(results==null) item { SmallLabel("Loading listings…",Modifier.padding(vertical=12.dp)) }
+                if(failed) item {
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                        Text("Couldn’t load saved listings.",Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium,
+                            color=MaterialTheme.colorScheme.error)
+                        TextButton(onClick={retry++}) {
+                            Icon(Icons.Outlined.Refresh,null,Modifier.size(17.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Retry")
+                        }
+                    }
+                }
+                else if(results==null) item { SmallLabel("Loading listings…",Modifier.padding(vertical=12.dp)) }
                 else {
                     for(fresh in listOf(true,false)) {
                         val group=results.filter { it.fresh==fresh }
