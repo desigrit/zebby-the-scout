@@ -26,7 +26,7 @@ import com.desigrit.zebby.ZebbyViewModel
 import com.desigrit.zebby.data.*
 import org.json.JSONArray
 
-@Composable fun JobEditor(vm:ZebbyViewModel,initial:Job,state:UiState,wide:Boolean,onDirty:(Boolean)->Unit,onSaved:(Job)->Unit,onApplied:(Job)->Unit,onClose:()->Unit) {
+@Composable fun JobEditor(vm:ZebbyViewModel,initial:Job,state:UiState,wide:Boolean,onDirty:(Boolean)->Unit,onSaved:(Job)->Unit,onApplied:(Job)->Unit,onClose:()->Unit,inDrawer:Boolean=false) {
     var serialized by rememberSaveable(initial.id) {mutableStateOf(initial.toJson())}
     var baseline by rememberSaveable(initial.id) {mutableStateOf(initial.toJson())}
     val draft=Job.fromJson(serialized);val dirty=serialized!=baseline
@@ -55,12 +55,23 @@ import org.json.JSONArray
     fun fill() {vm.fill(draft) {filled -> serialized=if(filled.source()!=draft.source()) filled.with("match_strength","").with("match_notes","").with("match_analyzed_at","").with("keyword_importance_json","[]").with("theme_importance_json","[]").toJson() else filled.toJson()}}
     val clipboard=LocalClipboardManager.current
     Column(Modifier.fillMaxSize()) {
-        if(draft.plan) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal=24.dp).padding(bottom=20.dp)) {
+        if (inDrawer && draft.plan) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(top = 8.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    RecordIdentity(draft, Modifier.weight(1f))
+                    if (draft.score != null) Match(draft.score)
+                }
+                ThinSegments(listOf("Job & resume", "Analysis"), if (results) "Analysis" else "Job & resume") {
+                    results = it == "Analysis"
+                }
+            }
+        } else if(draft.plan) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal=24.dp).padding(bottom=20.dp)) {
             listOf("Job & resume","Analysis").forEachIndexed {index,label -> SegmentedButton(selected=results==(index==1),onClick={results=index==1},shape=SegmentedButtonDefaults.itemShape(index,2)) {Text(label)} }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=24.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(24.dp)) {
             if(pending && run==null) SmallLabel("A paid analysis is pending. Refresh to recover it before editing this job.")
-            if(stored!=null) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top) {
+            if(stored!=null && !(inDrawer && draft.plan)) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.Top) {
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {Text(draft.title,style=MaterialTheme.typography.headlineSmall);if(draft.company.isNotBlank()) Text(draft.company,style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)}
                 ActionIcon(Icons.Outlined.DeleteOutline,if(draft.plan) "Delete plan" else "Delete application",enabled) {delete=true}
             }
@@ -104,7 +115,7 @@ import org.json.JSONArray
             if(!draft.plan || results) {
             if(draft.plan) {
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-                    Text("Resume direction",style=MaterialTheme.typography.titleMedium)
+                    Text(if (inDrawer && draft["match_notes"].isNotBlank()) "Why this match" else "Resume direction",style=MaterialTheme.typography.titleMedium)
                     if(run==null) ActionIcon(Icons.Outlined.Refresh,"Refresh analysis",canAnalyze) {analyze()}
                 }
                 if(run!=null && !run.tags.contains("tailored-resume")) RunStatus(run) {vm.cancel(draft)}
@@ -113,7 +124,10 @@ import org.json.JSONArray
                     TextButton(onClick={analyze(finished.tags.contains("tailored-resume"))},enabled=canAnalyze) {Text("Try again")}
                 }
             }
-            Section(if(draft.plan) "Match" else "Resume direction") {
+            if (inDrawer && draft.plan) {
+                if (draft["match_notes"].isNotBlank()) Text(draft["match_notes"], style = MaterialTheme.typography.bodyMedium)
+                else if (draft.score == null && run == null) SmallLabel("Analyze the job and resume to see your match.")
+            } else Section(if(draft.plan) "Match" else "Resume direction") {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {SmallLabel("Resume match");Match(draft.score)}
                 if(draft["match_notes"].isNotBlank()) Disclosure("Why this score") {Text(draft["match_notes"],style=MaterialTheme.typography.bodyMedium)}
             }
@@ -142,6 +156,12 @@ import org.json.JSONArray
                     }
                 }
             }
+            }
+            if (inDrawer && draft.plan && stored != null) TextButton(enabled = enabled, onClick = { delete = true },
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Delete plan")
             }
         }
         Surface(color=MaterialTheme.colorScheme.surfaceContainerLowest) {

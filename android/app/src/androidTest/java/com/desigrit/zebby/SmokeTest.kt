@@ -69,7 +69,8 @@ What you bring
         seed();capture("phone-plan-list")
         rule.onNodeWithText("Senior Product Manager").performClick();capture("phone-plan-results")
         rule.onNodeWithText("Job & resume").performClick();capture("phone-plan-inputs")
-        rule.onNodeWithContentDescription("Back").performClick()
+        val closePlan = if (rule.activity.resources.configuration.screenWidthDp < 840) "Close plan" else "Back"
+        rule.onNodeWithContentDescription(closePlan).performClick()
         rule.onNodeWithContentDescription("Applications").performClick();capture("phone-applications")
         rule.onAllNodesWithText("Senior Product Manager").onFirst().performClick();capture("phone-application-detail")
         rule.onNodeWithContentDescription("Why this score").assertDoesNotExist()
@@ -114,6 +115,7 @@ What you bring
             rule.onNodeWithContentDescription("Applications").performClick()
             rule.onAllNodesWithText("Senior Product Manager").onFirst().performClick()
             rule.onNodeWithContentDescription("Analyze match").performClick()
+            rule.onNodeWithContentDescription("Close application").performClick()
             rule.waitUntil(15000) {received.count==0L}
             rule.onNodeWithContentDescription("Settings").performClick()
             rule.onNodeWithText("Analysis").assertExists()

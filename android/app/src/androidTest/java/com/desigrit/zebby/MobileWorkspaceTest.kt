@@ -75,7 +75,7 @@ class MobileWorkspaceTest {
             "Product Manager, Search","Product Lead, Discovery","Group Product Manager","Senior PM, Platform",
             "Product Lead, Sharing","Product Manager, Ads","Principal PM, Copilot","Product Lead, Reels",
             "Senior PM, Shopping","Product Manager, Firefly","PM, Developer Tools","Product Lead, Teams","Senior PM, Jira")
-        val days = listOf(0,0,0,1,1,3,3,3,4,6,7,7,9,12,15,21)
+        val days = listOf(0,0,0,1,1,3,3,3,4,6,7,7,9,12,15,41)
         val store = app.store
         val today = java.time.LocalDate.now()
         for (i in companies.indices.reversed()) {
@@ -89,7 +89,8 @@ class MobileWorkspaceTest {
                 else -> record
             },analysis=true)
             if (i < 9) store.save(Job.fresh(true).with("company",companies[i]).with("title",titles[i])
-                .with("match_strength",record["match_strength"]),analysis=true)
+                .with("match_strength",record["match_strength"])
+                .with("match_notes","Your work on design tools and cross-functional launches aligns closely with this role."),analysis=true)
         }
         android.database.sqlite.SQLiteDatabase.openDatabase(store.file.path,null,0).use { db ->
             for(i in 3..8) db.execSQL("UPDATE plans SET updated_at=? WHERE company=?",arrayOf(
@@ -98,7 +99,7 @@ class MobileWorkspaceTest {
         val boards=app.boards
         for ((i,company) in companies.take(7).withIndex()) {
             val base = "https://jobs.lever.co/" + company.lowercase()
-            val board=boards.save(null,company,base,"Product management")
+            val board=boards.save(null,company,base,if (i % 2 == 0) "Product management" else "")
             val old=Posting("$base/1","Product Manager, Payments","Product","Seattle")
             val fresh=Posting("$base/2",titles[i],"Product","New York")
             boards.finish(board,Scan(listOf(old),1,"feed",""))
@@ -110,10 +111,54 @@ class MobileWorkspaceTest {
         rule.onNodeWithText("Today").assertExists()
         rule.onNodeWithText("Last 7 days").performScrollTo()
         capture("plans")
+        val compact = rule.activity.resources.configuration.screenWidthDp < 840
+        fun settled() {
+            rule.mainClock.advanceTimeBy(900)
+            rule.waitForIdle()
+        }
+        if (compact) {
+            rule.onNodeWithText("Product Manager, AI").performClick()
+            waitText("Job & resume")
+            capture("plan-drawer")
+            rule.onNodeWithContentDescription("Close plan").performClick()
+            settled()
+            rule.onNodeWithTag("record-drawer").assertDoesNotExist()
+        }
         fun navigate(name:String) = rule.onNodeWithContentDescription(name).performClick()
         navigate("Applications")
         waitText("Most recent")
         capture("applications")
+        rule.onNodeWithTag("activity-summary").performClick()
+        waitText("All applications")
+        capture("activity")
+        rule.onNodeWithText("No applications").assertDoesNotExist()
+        rule.onNodeWithTag("activity-all").assert(hasText("16"))
+        rule.onNodeWithTag("activity-HeardBack").assert(hasText("2")).performScrollTo().performClick()
+        waitText("Heard back · 2")
+        rule.onNodeWithText("Figma").assertDoesNotExist()
+        rule.onNodeWithTag("activity-summary").performClick()
+        waitText("All applications")
+        rule.onNodeWithTag("activity-all").performScrollTo().performClick()
+        waitText("Figma")
+        settled()
+        if (compact) {
+            rule.onNodeWithText("Product Manager, AI").performClick()
+            waitText("Application")
+            capture("record")
+            val drawer = rule.onNodeWithTag("record-drawer")
+            val peek = drawer.fetchSemanticsNode().boundsInWindow.top
+            assertTrue("A record should open above the list at half height", peek > 200f)
+            drawer.performTouchInput { swipeUp() }
+            capture("expanded")
+            val expanded = drawer.fetchSemanticsNode().boundsInWindow.top
+            assertTrue("Dragging up should expand the record", expanded < peek * .55f)
+            drawer.performTouchInput { swipe(center.copy(y=height*.07f),center.copy(y=height*.51f),550) }
+            settled()
+            assertTrue("Dragging down should return to the preview", drawer.fetchSemanticsNode().boundsInWindow.top > expanded + 100)
+            rule.onNodeWithContentDescription("Close application").performClick()
+            settled()
+            drawer.assertDoesNotExist()
+        }
         rule.onNodeWithContentDescription("Change status for Product Lead, Growth at Linear").performClick()
         rule.onNodeWithText("Interview scheduled").performClick()
         capture("status")
@@ -121,14 +166,27 @@ class MobileWorkspaceTest {
         rule.waitUntil(10000) { store.all(false).first { it.company=="Linear" }.interviewType == InterviewType.FullLoop }
         assertEquals(88,store.all(false).first { it.company=="Linear" }.score)
         navigate("Boards")
-        waitText("Product Manager, AI")
+        waitText("New listings")
+        rule.onNodeWithText("Figma").assert(hasContentDescription("Custom instructions"))
+        rule.onNodeWithText("Linear").assert(!hasContentDescription("Custom instructions"))
+        rule.onNodeWithText("Product Manager, AI").assertDoesNotExist()
         capture("boards")
-        rule.onNodeWithText("Product Manager, AI").performClick()
+        rule.onNodeWithTag("board-count-Figma").assert(hasText("1 new")).performClick()
+        waitText("Product Manager, AI")
+        rule.onNodeWithText("Existing listings checked").assertDoesNotExist()
+        rule.onNodeWithText("Product Manager, Payments").assertDoesNotExist()
+        capture("new-listings")
+        rule.onNodeWithContentDescription("Close listings").performClick()
+        settled()
+        rule.onNodeWithText("Figma").performClick()
         waitText("2 listings checked")
-        rule.onNodeWithText("Existing listings checked").assertExists()
+        waitText("Existing listings checked")
+        rule.onNodeWithTag("board-drawer").performTouchInput { swipeUp() }
         capture("listings")
-        rule.onNodeWithText("Mark reviewed").performClick()
+        rule.onNodeWithText("Product Manager, Payments").assertExists()
+        rule.onNodeWithText("Mark reviewed").performScrollTo().performClick()
         rule.waitUntil(10000) { boards.all().first { it.company=="Figma" }.added==0 }
+        settled()
         navigate("Settings")
         waitText("Thinking")
         rule.onNodeWithText("Saved").assertDoesNotExist()

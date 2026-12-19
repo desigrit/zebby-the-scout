@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.sp
@@ -63,7 +62,7 @@ internal fun planGroups(rows: List<Job>, today: LocalDate, zone: ZoneId): List<P
     }
 }
 
-@Composable private fun localDay(): LocalDate {
+@Composable internal fun localDay(): LocalDate {
     val day by produceState(LocalDate.now()) {
         while (true) {
             value = LocalDate.now()
@@ -195,7 +194,6 @@ internal fun applicationRows(rows: List<Job>, query: String, status: String, com
     var celebrate by remember { mutableStateOf(false) }
     val scroll = rememberLazyListState()
     val current = state.applications.firstOrNull { it.id == selected }
-    if (!wide && current != null) { JobDetail(current, vm, onEdit, onClose); return }
     if (state.applications.isEmpty()) {
         EmptyState(Icons.Outlined.WorkOutline, "Every application, in one place", "Keep the role, resume, notes and next steps close.", "Add an application", onNew)
         return
@@ -211,7 +209,15 @@ internal fun applicationRows(rows: List<Job>, query: String, status: String, com
     Box {
         Row(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.weight(1f), state = scroll, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp)) {
-                if (query.isBlank()) item(key = "trend") { ActivityChart(state.applications) }
+                if (query.isBlank()) item(key = "trend") {
+                    ActivityChart(state.applications) { stage ->
+                        company = null
+                        status = stage?.label.orEmpty()
+                        clear()
+                        if (current != null) onClose()
+                        scope.launch { scroll.scrollToItem(0) }
+                    }
+                }
                 item(key = "sort") {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween) {
@@ -278,123 +284,55 @@ internal fun applicationRows(rows: List<Job>, query: String, status: String, com
     }
 }
 
-internal data class ActivityDay(val date: LocalDate, val counts: List<Int>) {
-    val total = counts.sum()
-}
-
-internal fun activityDays(jobs: List<Job>, today: LocalDate): List<ActivityDay> {
-    val grouped = jobs.groupBy { it["applied_date"] }
-    return (29 downTo 0).map { age ->
-        val day = today.minusDays(age.toLong())
-        val counts = grouped[day.toString()].orEmpty().groupingBy { it.status }.eachCount()
-        ActivityDay(day, JobStatus.entries.map { counts[it] ?: 0 })
-    }
-}
-
-@Composable private fun Histogram(days: List<ActivityDay>, expanded: Boolean) {
-    val colors = JobStatus.entries.map { statusColor(it) }
-    val max = days.maxOf { it.total }.coerceAtLeast(1)
-    val accent = MaterialTheme.colorScheme.primary
-    val muted = MaterialTheme.colorScheme.outlineVariant
-    Canvas(Modifier.fillMaxWidth().height(if (expanded) 105.dp else 31.dp)) {
-        val slot = size.width / days.size
-        val w = (slot - 3.dp.toPx()).coerceAtLeast(1f)
-        days.forEachIndexed { i, day ->
-            val left = i * slot + (slot - w) / 2
-            val h = if (day.total == 0) 2.dp.toPx() else size.height * day.total / max
-            if (day.total == 0 || !expanded) {
-                val color = if (day.total == 0) muted else accent.copy(alpha = if (i >= 23) .9f else .52f)
-                drawRoundRect(color, Offset(left, size.height - h), Size(w, h), cornerRadius = CornerRadius(2.dp.toPx()))
-            } else {
-                var bottom = size.height
-                day.counts.forEachIndexed { status, count ->
-                    val block = size.height * count / max
-                    bottom -= block
-                    if (count > 0) drawRect(colors[status], Offset(left, bottom), Size(w, block))
-                }
-            }
-        }
-    }
-}
-
-@Composable fun ActivityChart(jobs: List<Job>) {
-    val today = localDay()
-    val days = remember(jobs, today) { activityDays(jobs, today) }
-    val total = days.sumOf { it.total }
-    val interviews = days.sumOf { it.counts[JobStatus.Interview.ordinal] }
-    val replies = days.sumOf { day -> listOf(JobStatus.HeardBack, JobStatus.Interview, JobStatus.Offer).sumOf { day.counts[it.ordinal] } }
-    var details by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().clickable(onClickLabel = "View activity") { details = true }.padding(top = 5.dp, bottom = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(total to "sent", replies to (if (replies == 1) "reply" else "replies"),
-                interviews to (if (interviews == 1) "interview" else "interviews")).forEach { (n, label) ->
-                Row(Modifier.padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(n.toString(), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                    SmallLabel(" $label")
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SmallLabel("30 days")
-                Icon(Icons.Outlined.NorthEast, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        Histogram(days, false)
-    }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    if (details) ModalBottomSheet(onDismissRequest = { details = false },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(15.dp)) {
-            item {
-                Text("Application activity", style = MaterialTheme.typography.titleLarge)
-                SmallLabel("${jobs.size} total · $total in the last 30 days")
-                Spacer(Modifier.height(20.dp))
-                Histogram(days, true)
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    SmallLabel(shortDate(days.first().date.toString()))
-                    SmallLabel("Today")
-                }
-            }
-            item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    JobStatus.entries.forEach { status ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            StageIcon(status)
-                            SmallLabel(" ${status.label}")
-                        }
-                    }
-                }
-            }
-            items(days.asReversed()) { day ->
-                Row {
-                    Text(shortDate(day.date.toString()), Modifier.widthIn(min = 70.dp), style = MaterialTheme.typography.labelLarge)
-                    SmallLabel(day.counts.mapIndexedNotNull { i, count ->
-                        if (count > 0) "${JobStatus.entries[i].label}: $count" else null
-                    }.joinToString(" · ").ifBlank { "No applications" })
-                }
-            }
-        }
-    }
-}
-
-@Composable fun JobDetail(job:Job,vm:ZebbyViewModel,onEdit:(Job)->Unit,onClose:()->Unit) {
+@Composable fun JobDetail(job:Job,vm:ZebbyViewModel,onEdit:((Job)->Unit)?,onClose:()->Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     var deleting by remember { mutableStateOf(false) };var notes by remember { mutableStateOf<String?>(null) };var celebrate by remember {mutableStateOf(false)}
     val uri=LocalUriHandler.current;val context=LocalContext.current;val run=vm.active(job)
     Box {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),verticalArrangement=Arrangement.spacedBy(20.dp)) {
-            Row(verticalAlignment=Alignment.Top) {
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) { Text(job.title,style=MaterialTheme.typography.headlineSmall);Text(job.company,style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant) }
-                ActionIcon(Icons.Outlined.Edit,"Edit application",run==null) {onEdit(job)};ActionIcon(Icons.Outlined.Close,"Close application",onClick=onClose)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp).padding(top = 10.dp, bottom = 26.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RecordIdentity(job, Modifier.weight(1f))
+                if (onEdit != null) {
+                    ActionIcon(Icons.Outlined.Edit, "Edit application", run == null) { onEdit(job) }
+                    ActionIcon(Icons.Outlined.Close, "Close application", onClick = onClose)
+                }
             }
-            StatusPicker(job, enabled = run == null) { next ->
-                vm.updateStatus(next) { if (next.status == JobStatus.Offer && job.status != JobStatus.Offer) celebrate = true }
-            }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                Column { SmallLabel("Applied");Text(shortDate(job["applied_date"]).ifBlank { "Not dated" },style=MaterialTheme.typography.bodyLarge) }
-                Match(job.score,if(run==null) ({vm.analyze(job)}) else null)
+            Column {
+                var open by remember(job.id) { mutableStateOf(false) }
+                Row(Modifier.fillMaxWidth().clickable(enabled = run == null, role = Role.Button) { open = true }
+                    .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Status", style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.weight(1f))
+                    Box {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            StageIcon(job.status)
+                            Text(job.statusLabel, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge,
+                                color = statusColor(job.status))
+                            Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(16.dp))
+                        }
+                        DropdownMenu(open, { open = false }, shape = RoundedCornerShape(16.dp),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                            StatusChoices(job) { next ->
+                                open = false
+                                if (next.statusLabel != job.statusLabel) vm.updateStatus(next) {
+                                    if (next.status == JobStatus.Offer && job.status != JobStatus.Offer) celebrate = true
+                                }
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Applied", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text(shortDate(job["applied_date"]).ifBlank { "Not dated" },
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Resume match", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Match(job.score, if (run == null) ({ vm.analyze(job) }) else null)
+                }
             }
             if(run!=null) RunStatus(run) {vm.cancel(job)}
             val failure=vm.latest(job)?.takeIf { it.state==androidx.work.WorkInfo.State.FAILED }?.outputData?.getString("error")
