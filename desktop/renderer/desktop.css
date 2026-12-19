@@ -269,7 +269,13 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .application-row.selected { background: var(--accent-wash); }
 .application-row-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .application-row-main { flex: 0 1 26%; min-width: 0; display: grid; gap: 4px; }
-.application-row-select { min-width: 0; width: 100%; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--ink); text-align: left; }
+.application-row-select { min-width: 0; width: 100%; padding: 0; border: 0; border-radius: 3px; background: transparent; color: var(--ink); text-align: left; display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 7px; align-items: start; }
+.application-row-select .company-logo { display: grid; place-items: center; font-size: 13px; line-height: 1.45; height: 1lh; pointer-events: none; }
+.company-logo :is(img, .company-initial) { width: 14px; height: 14px; border-radius: 3px; }
+.company-logo img { display: block; object-fit: contain; }
+.company-logo .company-initial { display: grid; place-items: center; overflow: hidden; font-size: 10px; font-weight: 700; line-height: 1; background: color-mix(in srgb, var(--ink-soft) 12%, var(--paper)); color: var(--ink-soft); }
+html[data-theme="dark"] .company-logo img[data-background="light"] { padding: 1px; background: #fff; }
+html:not([data-theme="dark"]) .company-logo img[data-background="dark"] { padding: 1px; background: #252422; }
 .application-row-select::after { position: absolute; inset: 0; content: ""; }
 .application-row-select:focus-visible { outline: none; }
 .application-row-select:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -4px; border-radius: 4px; }

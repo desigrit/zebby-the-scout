@@ -1,3 +1,6 @@
 # Model terms versions are hashes of the exact bundled bytes on every platform.
 # Preserve publisher whitespace as well as line endings in these legal copies.
 build/model-licenses/*.txt -text whitespace=-trailing-space,cr-at-eol
+public/company-logos/artwork.bin binary
+public/company-logos/*.txt text eol=lf
+public/company-logos/*.json text eol=lf

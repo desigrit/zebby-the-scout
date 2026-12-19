@@ -30,6 +30,7 @@ import { parseLocations } from "../../lib/locations";
 import { normalizedListingUrl } from "../../lib/listing-url";
 import { pasteJobDescription } from "../../lib/job-text-paste";
 import LocationEditor from "./LocationEditor";
+import CompanyLogo from "./CompanyLogo";
 import ResumePicker from "./ResumePicker";
 import AnalysisErrorBanner from "./AnalysisErrorBanner";
 import { ErrorBanner, useSavedFeedback } from "./WorkspaceFeedback";
@@ -941,6 +942,7 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
                         if (compact) setDetailsOpen(selected?.id !== item.id || !detailsOpen);
                         else setInspectorOpen(true);
                       }}>
+                      <CompanyLogo company={item.company} />
                       <span className="role-heading"><strong>{item.title || "Untitled role"}</strong>
                         <span className="role-company">{item.company || "Company not set"}</span>
                         {compact && <ChevronDown className="role-detail-chevron" size={15} aria-hidden="true" />}</span>
