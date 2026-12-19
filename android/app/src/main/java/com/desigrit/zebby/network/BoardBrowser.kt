@@ -25,11 +25,11 @@ internal fun publicAddress(a:InetAddress):Boolean {
 }
 
 // A detached renderer for public listings. No JS bridge, cookies, file URLs, form posts or app credentials.
-internal class BoardBrowser(private val context:Context) {
+internal class BoardBrowser(private val context:Context, transport:OkHttpClient.Builder=OkHttpClient.Builder()) {
     private var view:WebView?=null
     private lateinit var host:String
     private var previous=""
-    private val client=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+    private val client=transport.followRedirects(false).followSslRedirects(false)
         .dns(object:Dns {
             override fun lookup(hostname:String)=Dns.SYSTEM.lookup(hostname).also { list ->
                 if(list.isEmpty() || !list.all(::publicAddress)) throw java.net.UnknownHostException("Private address")
@@ -50,9 +50,10 @@ internal class BoardBrowser(private val context:Context) {
             val mime=if(type==null) "text/plain" else type.type+"/"+type.subtype
             val content=body.byteStream().readBounded(4*1024*1024+1)
             if(content.size>4*1024*1024) return@use denied()
-            val headers=response.headers.names().filter { it.lowercase() in setOf("access-control-allow-origin","content-security-policy","x-frame-options","x-content-type-options") }
+            val headers=response.headers.names().filter { it.lowercase() in setOf("access-control-allow-origin","x-frame-options","x-content-type-options") }
                 .associateWith { response.header(it).orEmpty() }.toMutableMap()
             // The AI can read public text and advance results, never submit a form.
+            if(!r.isForMainFrame) response.header("Content-Security-Policy")?.let { headers["Content-Security-Policy"]=it }
             if(r.isForMainFrame) {
                 val restrictions="form-action 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; connect-src https:; base-uri 'self'"
                 headers["Content-Security-Policy"]=listOfNotNull(response.header("Content-Security-Policy"),restrictions).joinToString(", ")
@@ -121,6 +122,8 @@ internal class BoardBrowser(private val context:Context) {
           const text=(n,limit)=>((n && (n.innerText || n.getAttribute('aria-label') || n.title)) || '').trim().replace(/\s+/g,' ').slice(0,limit);
           const visible=n=>n.getClientRects().length && getComputedStyle(n).visibility!=='hidden';
           const main=document.querySelector('main,[role=main]') || document.body;
+          const current=document.querySelector('[aria-current=page]');
+          const nextNumber=current && /^\d+$/.test(current.innerText.trim()) ? Number(current.innerText.trim())+1 : 0;
           const summary=text(main,4000), all=main.innerText || '';
           const blocked=/verify you are human|access denied|security check|checking your browser|enable cookies to continue|captcha/i.test(summary);
           const empty=/\b(no (?:matching |open |available )?(?:jobs|results|openings|positions|roles|vacancies)|0 (?:jobs|positions|results) found|we couldn't find any jobs)\b/i.test(all);
@@ -131,9 +134,10 @@ internal class BoardBrowser(private val context:Context) {
             if (!visible(n) || n.closest('header,footer,[role=dialog]') || n.disabled || n.getAttribute('aria-disabled')==='true') continue;
             const name=(n.getAttribute('aria-label')||text(n,300)).trim();
             const label=text(n,300)||name;
-            if (next.test(name) || n.rel==='next') {
+            const numeric=nextNumber && label.trim()===String(nextNumber) && current.parentElement?.parentElement?.contains(n);
+            if (next.test(name) || n.rel==='next' || numeric) {
               if(n.closest('form') || (n.href && !n.href.startsWith(location.origin+'/')) || /apply|sign in|filter|register/i.test(name)) continue;
-              controls.push({id:'c'+nodes.length,text:name.slice(0,300),context:text(n.parentElement,400),disabled:false});
+              controls.push({id:'c'+nodes.length,text:numeric?'Next page '+nextNumber:name.slice(0,300),context:text(n.parentElement,400),disabled:false});
               nodes.push(n);
             } else if(n.tagName==='A' && n.href.startsWith('https://') && n.href.length<=4000 && n.href!==location.href && !seen.has(n.href) &&
               !n.closest('nav') && label && !/^(apply|log in|sign in|register|privacy|terms|back|save job|job alert)/i.test(label)) {

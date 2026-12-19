@@ -110,10 +110,13 @@ fun thinkingLabel(value:String)=when(value) {"xhigh"->"Extra high";"max"->"Maxim
                     OutlinedButton(enabled=!vm.anyActive() && !state.busy,onClick={vm.action(true) {vm.ensureIdle();vm.app.cloud.push()}}) {Text("Save to cloud")}
                     TextButton(enabled=!vm.anyActive() && !state.busy,onClick={vm.action {vm.ensureIdle();vm.app.cloud.pull()}}) {Text("Load from cloud")}
                 }
-                TextButton(onClick={ vm.action { vm.app.cloud.disconnect() } }) { Text("Disconnect folder") }
+                FlowRow {
+                    TextButton(enabled=!vm.anyActive(),onClick={folder.launch(null)}) { Text("Reconnect folder") }
+                    TextButton(onClick={ vm.action { vm.app.cloud.disconnect() } }) { Text("Disconnect folder") }
+                }
             }
-            if(vm.app.sync.info().provider.isBlank()) {
-                TextButton(enabled=!vm.anyActive(),onClick={folder.launch(null)}) {Icon(Icons.Outlined.CloudSync,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text(if(vm.app.cloud.connected) "Reconnect folder" else "Use a device folder")}
+            if(vm.app.sync.info().provider.isBlank() && !vm.app.cloud.connected) {
+                TextButton(enabled=!vm.anyActive(),onClick={folder.launch(null)}) {Icon(Icons.Outlined.CloudSync,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text("Use a device folder")}
             }
         }
         HorizontalDivider()
@@ -128,7 +131,7 @@ fun thinkingLabel(value:String)=when(value) {"xhigh"->"Extra high";"max"->"Maxim
     if(newDatabase) AlertDialog(onDismissRequest={newDatabase=false},title={Text("Create a blank database?")},text={Text("Your current database stays on this device and in its cloud folder.")},confirmButton={TextButton(onClick={newDatabase=false;vm.action {vm.ensureIdle();vm.app.store.newWorkspace()}}){Text("Create")}},dismissButton={TextButton(onClick={newDatabase=false}){Text("Cancel")}})
     if(importUri!=null) AlertDialog(onDismissRequest={importUri=null},title={Text("Import this database?")},text={Text("Zebby will use a private copy. The original file and your current database will be kept.")},confirmButton={TextButton(onClick={val picked=importUri!!;importUri=null;vm.importDatabase(picked)}){Text("Import")}},dismissButton={TextButton(onClick={importUri=null}){Text("Cancel")}})
     if(cloudFiles!=null) AlertDialog(onDismissRequest={cloudFiles=null},title={Text("Choose a database")},text={Column(Modifier.verticalScroll(rememberScrollState())) {cloudFiles!!.forEach {document->TextButton(onClick={val folderUri=tree!!;cloudFiles=null;vm.action {vm.ensureIdle();vm.app.cloud.connect(folderUri,document)}}){Text(document.name)}}}},confirmButton={},dismissButton={TextButton(onClick={cloudFiles=null}){Text("Cancel")}})
-    if(workspaceList!=null) AlertDialog(onDismissRequest={workspaceList=null},title={Text("Saved databases")},text={Column(Modifier.verticalScroll(rememberScrollState())) {workspaceList!!.forEach {name->TextButton(onClick={workspaceList=null;vm.action {vm.ensureIdle();vm.app.store.selectWorkspace(name)}}){Text(name)}}}},confirmButton={},dismissButton={TextButton(onClick={workspaceList=null}){Text("Cancel")}})
+    if(workspaceList!=null) AlertDialog(onDismissRequest={workspaceList=null},title={Text("Saved databases")},text={Column(Modifier.verticalScroll(rememberScrollState())) {workspaceList!!.forEach {name->TextButton(onClick={workspaceList=null;vm.action {vm.ensureIdle();vm.app.store.selectWorkspace(name);vm.app.sync.schedule(true)}}){Text(name)}}}},confirmButton={},dismissButton={TextButton(onClick={workspaceList=null}){Text("Cancel")}})
 }
 @Composable private fun ThinkingControl(levels:List<String>,selected:String,onChange:(String)->Unit) {
     if(levels.toSet()==setOf("off","on")) {

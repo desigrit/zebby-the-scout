@@ -10,6 +10,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
@@ -28,7 +29,7 @@ class DriveSync(private val app:ZebbyApplication) {
     private val connected=Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
     val version=MutableStateFlow(0L)
     @Volatile private var running=false
-    private fun notifyUi() { version.value++ }
+    private fun notifyUi() { version.update { it+1 } }
     private fun read(key:String=store.file.name)=prefs.getString(key,null)?.let { JSONObject(it) }
     private fun save(key:String,data:JSONObject?) {
         check(prefs.edit().putString(key,data?.toString()).commit()) { "Could not save sync state." }
@@ -44,12 +45,13 @@ class DriveSync(private val app:ZebbyApplication) {
         val key=store.file.name
         val data=read(key) ?: return
         if(data.optBoolean("paused") || data.has("conflict")) return
-        val job=OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(connected)
+        val scope=workDataOf("workspace" to key)
+        val job=OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(connected).setInputData(scope)
             .setInitialDelay(if(immediate) 0L else 2L,TimeUnit.SECONDS).build()
         // Do not cancel an in-flight upload. Coalesce repeated edits behind it.
         work.enqueueUniqueWork("sync:$key",ExistingWorkPolicy.KEEP,job)
         if(!immediate) work.enqueueUniqueWork("sync-tail:$key",ExistingWorkPolicy.KEEP,
-            OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(connected).setInitialDelay(12,TimeUnit.SECONDS).build())
+            OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(connected).setInputData(scope).setInitialDelay(12,TimeUnit.SECONDS).build())
     }
     private fun periodic() {
         work.enqueueUniquePeriodicWork("drive-sync",ExistingPeriodicWorkPolicy.KEEP,
@@ -117,8 +119,9 @@ class DriveSync(private val app:ZebbyApplication) {
         } finally { a.delete();b?.delete() }
     }
 
-    suspend fun sync(choice:Choice?=null,expected:Conflict?=null,remote:RemoteDrive?=null)=lock.withLock {
+    suspend fun sync(choice:Choice?=null,expected:Conflict?=null,remote:RemoteDrive?=null,workspace:String?=null)=lock.withLock {
         val key=store.file.name
+        if(workspace!=null && workspace!=key) return@withLock
         val l=read(key) ?: return@withLock
         if(l.optBoolean("paused") || !store.hasDatabase) return@withLock
         if(l.has("conflict") && choice==null) return@withLock
@@ -195,7 +198,7 @@ class DriveSync(private val app:ZebbyApplication) {
 
 class SyncWorker(context:Context,params:WorkerParameters):CoroutineWorker(context,params) {
     override suspend fun doWork():Result=withContext(Dispatchers.IO) {
-        try { (applicationContext as ZebbyApplication).sync.sync();Result.success() }
+        try { (applicationContext as ZebbyApplication).sync.sync(workspace=inputData.getString("workspace"));Result.success() }
         catch(e:IOException) { if(runAttemptCount<3) Result.retry() else Result.failure() }
     }
 }

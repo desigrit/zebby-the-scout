@@ -6,6 +6,14 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.desigrit.zebby.data.*
+import com.desigrit.zebby.network.BoardBrowser
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okhttp3.MediaType.Companion.toMediaType
+import org.junit.Assert.*
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
@@ -25,6 +33,28 @@ class MobileWorkspaceTest {
         android.os.SystemClock.sleep(450)
         File(app.filesDir,"$name.png").outputStream().use {inst.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG,100,it)}
     }
+    @Test fun readAndAdvanceDynamicBoard()=runBlocking {
+        val transport=OkHttpClient.Builder().addInterceptor { chain ->
+            val page="""<!doctype html><html><main><a href="/job/42">Design Director</a>
+                <form><button>Next</button></form>
+                <button id="more" onclick="document.querySelector('main').innerHTML='<a href=/job/43>Product Manager</a>'">Load more jobs</button>
+                <button>Apply</button></main></html>"""
+            Response.Builder().request(chain.request()).code(200).protocol(Protocol.HTTP_1_1).message("OK")
+                .body(page.toResponseBody("text/html".toMediaType())).build()
+        }
+        val browser=BoardBrowser(app,transport)
+        try {
+            browser.open("https://careers.example.org/jobs")
+            val first=browser.snapshot()
+            assertEquals(1,first.getJSONArray("controls").length())
+            assertEquals("Design Director",first.getJSONArray("candidates").getJSONObject(0).getString("title"))
+            browser.advance(first.getJSONArray("controls").getJSONObject(0))
+            val second=browser.snapshot()
+            assertEquals(0,second.getJSONArray("controls").length())
+            assertEquals("https://careers.example.org/job/43",second.getJSONArray("candidates").getJSONObject(0).getString("url"))
+        } finally { browser.close() }
+    }
+
     @Test fun connectOrBrowseAWorkspace() {
         waitText("Create database")
         rule.onNodeWithText("OneDrive").assertExists()

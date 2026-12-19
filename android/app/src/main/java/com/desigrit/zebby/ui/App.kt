@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 
 @Composable fun ZebbyRoot(vm:ZebbyViewModel,sharedText:String?=null) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val sync=remember(state.version) { if(state.hasDatabase) vm.app.sync.info() else null }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var selected by rememberSaveable { mutableStateOf("") }
     var editor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -64,6 +65,13 @@ import kotlinx.coroutines.launch
                     ) { insets ->
                         Column(Modifier.padding(insets).consumeWindowInsets(insets).imePadding().fillMaxSize()) {
                             if(state.error.isNotBlank()) Box(Modifier.padding(horizontal=20.dp,vertical=8.dp)) { ErrorBanner(state.error,vm::clearError) }
+                            if(tab!=3 && sync!=null && (sync.conflict!=null || sync.error.isNotBlank())) {
+                                TextButton(onClick={navigate {tab=3;close()}},modifier=Modifier.padding(horizontal=14.dp)) {
+                                    Icon(Icons.Outlined.SyncProblem,null,Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(if(sync.conflict!=null) "Resolve sync conflict in Settings" else "Review sync in Settings")
+                                }
+                            }
                             val editing=editor?.let(Job::fromJson)
                             Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) {
                             val contentWidth=if(tab>=2 && editing==null) 840.dp else if(tab==0 && editing==null) 840.dp else 1240.dp

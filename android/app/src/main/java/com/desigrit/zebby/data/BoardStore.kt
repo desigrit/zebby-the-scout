@@ -81,6 +81,7 @@ class BoardStore(private val store:Store) {
             { throw IllegalArgumentException("Unable to open Boards. Your file was kept.") }).use { db ->
             db.rawQuery("PRAGMA journal_mode=DELETE",null).use { it.moveToFirst() }
             db.setForeignKeyConstraintsEnabled(true)
+            if(!fresh) require(db.version in 1..2) { "Update Zebby before editing these boards." }
             val prepare=fresh || db.version==1 || Store.columns(db,"board_job_details").isEmpty()
             if(!write && !prepare) return@use block(db)
             db.beginTransaction()
@@ -175,17 +176,17 @@ class BoardStore(private val store:Store) {
             q.bindLong(5,scan?.pages?.toLong() ?: 0);q.bindLong(6,matched.toLong());q.bindString(7,scan?.provider.orEmpty())
             q.bindString(8,scan?.model.orEmpty());q.bindString(9,error);q.executeInsert()
         }
-        if(scan==null) db.execSQL("UPDATE boards SET last_attempt_at=?,error=? WHERE id=?",arrayOf(time,error,b.id))
+        if(scan==null) db.execSQL("UPDATE boards SET last_attempt_at=?,error=? WHERE id=?",arrayOf<Any>(time,error,b.id))
         else {
             jobs.forEach { (key,job) ->
                 val url=postingIdentity(job.url).second
-                db.execSQL("INSERT OR IGNORE INTO board_jobs VALUES(?,?,?,?,?,?,?)",arrayOf<Any>(b.id,b.revision,key,url,check,check,if(job.matches) 1 else 0))
-                db.execSQL("UPDATE board_jobs SET last_check_id=?,url=? WHERE board_id=? AND revision=? AND identity=?",arrayOf(check,url,b.id,b.revision,key))
-                db.execSQL("INSERT OR REPLACE INTO board_job_details VALUES(?,?,?,?,?,?,?)",
+                db.execSQL("INSERT OR IGNORE INTO board_jobs(board_id,revision,identity,url,first_check_id,last_check_id,matches) VALUES(?,?,?,?,?,?,?)",arrayOf<Any>(b.id,b.revision,key,url,check,check,if(job.matches) 1 else 0))
+                db.execSQL("UPDATE board_jobs SET last_check_id=?,url=? WHERE board_id=? AND revision=? AND identity=?",arrayOf<Any>(check,url,b.id,b.revision,key))
+                db.execSQL("INSERT OR REPLACE INTO board_job_details(board_id,revision,identity,title,department,location,check_id) VALUES(?,?,?,?,?,?,?)",
                     arrayOf<Any>(b.id,b.revision,key,job.title.take(300),job.department.take(200),job.location.take(300),check))
             }
             db.execSQL("""UPDATE boards SET last_check_id=?,last_checked_at=?,last_attempt_at=?,total_count=?,error='',
-                reviewed_through=CASE WHEN last_check_id=0 THEN ? ELSE reviewed_through END WHERE id=?""",arrayOf(check,time,time,matched,check,b.id))
+                reviewed_through=CASE WHEN last_check_id=0 THEN ? ELSE reviewed_through END WHERE id=?""",arrayOf<Any>(check,time,time,matched,check,b.id))
         }
     }
 }

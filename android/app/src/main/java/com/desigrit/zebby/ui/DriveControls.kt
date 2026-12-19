@@ -90,7 +90,7 @@ import java.time.format.DateTimeFormatter
         }
     }
     if(google) AlertDialog(onDismissRequest={google=false},title={Text("Open from Google Drive")},
-        text={Text("Select your Applications database and its matching -boards.sqlite file to sync both.")},
+        text={Text("During testing, use an approved Google account. Select the Applications database and its matching -boards.sqlite file together.")},
         confirmButton={TextButton(onClick={google=false;openPicker()}) { Text("Choose files") }},
         dismissButton={TextButton(onClick={google=false}) { Text("Cancel") }})
     if(disconnect) AlertDialog(onDismissRequest={disconnect=false},title={Text("Disconnect "+info.provider+"?")},

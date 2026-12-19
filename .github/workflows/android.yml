@@ -39,7 +39,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Verify and build
         working-directory: android
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assemblePreview assembleRelease --console=plain
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assemblePreview assembleRelease --console=plain
       - name: Collect preview
         run: cp android/app/build/outputs/apk/preview/app-preview.apk Zebby-Android-preview.apk
       - name: Enable emulator acceleration
@@ -54,10 +54,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: |
-            cd android && ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.desigrit.zebby.TailoredResumeDeviceTest,com.desigrit.zebby.MobileWorkspaceTest --console=plain
-            mkdir -p android/app/build/reports/welcome
-            for frame in welcome boards account drive; do adb exec-out run-as com.desigrit.zebby.debug cat files/$frame.png > android/app/build/reports/welcome/$frame.png; done
+          script: bash android/ci-workspace.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Zebby-Android-preview
@@ -70,6 +67,7 @@ jobs:
           path: |
             android/app/build/reports/tests/
             android/app/build/reports/androidTests/
+            android/app/build/reports/*-test.txt
             android/app/build/reports/lint-results-debug.html
           retention-days: 1
       - uses: actions/upload-artifact@v4

@@ -1,6 +1,6 @@
 # Zebby privacy
 
-Last updated: October 31, 2026
+Last updated: December 18, 2026
 
 Zebby is a job application tracker from Desigrit Labs. This page explains what stays on your computer and what is sent when you use connected features.
 
@@ -9,6 +9,14 @@ Zebby is a job application tracker from Desigrit Labs. This page explains what s
 Zebby stores your plans, applications, job descriptions, notes, resume files, and saved analysis in the SQLite database you choose. It does not automatically upload that database to a Zebby account.
 
 If you put the database in OneDrive or another synced folder, that service handles synchronization under its own terms. Zebby also keeps local working and recovery copies to protect database saves. Databases and recovery files outside the app's data folder remain on disk when you uninstall Zebby. You control those files.
+
+## Android connections
+
+Drive sync is optional. On Android, Google Picker grants access to the files you choose. OneDrive requests Microsoft Graph file read and write access to browse your folders and update the chosen databases. Zebby syncs the selected Applications file, including its embedded resumes, and the linked Boards file directly with your drive. The phone keeps working and recovery copies in private app storage.
+
+Pause or disconnect sync in **Settings > Database**. Disconnecting keeps both copies. To revoke the app’s permission, remove Zebby from your Google or Microsoft account connections. Clearing Android app data removes local copies and saved sign-ins. Export any pending changes first.
+
+Android keeps provider credentials in encrypted app storage or uses Google Play services to request access. ChatGPT requests go directly to OpenAI. When checking boards, the phone reads public feeds or web pages and can send listing text, page links, navigation controls and your filters to the selected model. Android does not create the desktop analysis history folder.
 
 ## Analysis choices
 
