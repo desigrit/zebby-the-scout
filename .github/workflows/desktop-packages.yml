@@ -245,7 +245,7 @@ jobs:
         run: |
           name=Zebby-0.3.0-Android-preview.apk
           gh release download android-v0.3.0 -R "$GITHUB_REPOSITORY" -p "$name" -D release-files
-          echo "0cb1bc5b88408b799623566579ea1374c7b9f1fa7e556140bebcae887a72ce35  release-files/$name" | sha256sum --check
+          echo "739b875b9f2bd5878a4b50db3926ff5d49dc6e6efb22efec6ceca413a1364058  release-files/$name" | sha256sum --check
       - name: Publish direct installer downloads
         env:
           GH_TOKEN: ${{ github.token }}
