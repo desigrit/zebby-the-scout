@@ -51,7 +51,7 @@ import androidx.compose.ui.unit.sp
     Box {
         Column { PreferenceRow(label, value, enabled = enabled) { open = true } }
         DropdownMenu(open, { open = false }, modifier = Modifier.heightIn(max = 420.dp),
-            shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.surface) {
+            shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
             options.forEach { (key, text) ->
                 DropdownMenuItem(text = { Text(text) }, onClick = { open = false; onSelect(key) },
                     trailingIcon = { if (text == value) Icon(Icons.Outlined.Check, "Selected") })

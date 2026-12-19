@@ -167,7 +167,7 @@ internal fun planGroups(rows: List<Job>, today: LocalDate, zone: ZoneId): List<P
             Icon(Icons.Outlined.KeyboardArrowDown, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         DropdownMenu(expanded = show, onDismissRequest = { show = false },
-            shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.surface) {
+            shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
             StatusChoices(job) { show = false; if (it.statusLabel != job.statusLabel) save(it) }
         }
     }
