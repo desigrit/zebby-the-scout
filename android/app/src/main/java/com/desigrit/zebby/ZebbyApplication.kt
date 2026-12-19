@@ -19,6 +19,11 @@ class ZebbyApplication:Application() {
     val cloud by lazy { CloudSync(this,store) }
     internal val employerLogos by lazy { EmployerLogos(this) }
     val listing by lazy { ListingReader(http) }
+    override fun onCreate() {
+        super.onCreate()
+        employerLogos.clearOldDownloads()
+    }
+
     @Synchronized fun log(event:String,error:Throwable?=null) {
         // Deliberately excludes exception messages, URLs, requests, keys, resumes and job content.
         val folder=File(filesDir,"logs").apply { mkdirs() };val file=File(folder,"zebby.log")

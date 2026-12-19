@@ -1,6 +1,6 @@
 # Android
 
-Zebby 0.4.2 extends the Ember Search Ledger with Jetpack Compose and Material 3. The desktop system lives in `PRODUCT.md`, `DESIGN.md` and `.impeccable/design.json`.
+Zebby 0.4.3 extends the Ember Search Ledger with Jetpack Compose and Material 3. The desktop system lives in `PRODUCT.md`, `DESIGN.md` and `.impeccable/design.json`.
 
 Primary target: `android/app/src/main/java/com/desigrit/zebby/ui/App.kt`.
 Related targets: `Theme.kt`, `Navigation.kt`, `Identity.kt`, `Jobs.kt`, `Components.kt`, `Editor.kt`, `Boards.kt`, `Settings.kt` and `PreferenceRows.kt` in the same directory.
@@ -43,7 +43,7 @@ Status pairs an icon and text with a distinct color. Applied is neutral, Heard b
 
 ## Typography
 
-The header uses semibold Material `titleLarge`. Role titles use semibold 15 sp type with a 19 sp line height and wrap to two lines. A 17 dp employer mark precedes the company in `bodySmall`. Keep the same 17 dp space for bundled marks, cached catalog marks and initials. Show an initial while a saved employer logo loads or when no match exists. Group headings use semibold 14 sp type.
+The header uses semibold Material `titleLarge`. Role titles use semibold 15 sp type with a 19 sp line height and wrap to two lines. A 17 dp employer mark precedes the company in `bodySmall`. Keep the same 17 dp space for logos and initials. Show an initial while a local logo loads or when no match exists. Group headings use semibold 14 sp type.
 
 ## Layout
 

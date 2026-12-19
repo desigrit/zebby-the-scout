@@ -40,6 +40,15 @@ class MobileWorkspaceTest {
         android.os.SystemClock.sleep(900)
         File(app.filesDir,"$name.png").outputStream().use {inst.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG,100,it)}
     }
+    @Test fun catalogIsSeekableInTheApkOnFirstLaunch() = runBlocking {
+        app.assets.openFd("employer-logos.zlogos").use { assertTrue(it.length > 0) }
+        for (company in listOf("Hugging Face", "3M", "Zyte")) {
+            assertEquals(company, 64, app.employerLogos.load(company)?.bitmap?.width)
+        }
+        assertFalse(File(app.noBackupFilesDir, "employer-logos.bin").exists())
+        assertFalse(File(app.noBackupFilesDir, "simple-icons.json").exists())
+    }
+
     @Test fun readAndAdvanceDynamicBoard()=runBlocking {
         val transport=OkHttpClient.Builder().addInterceptor { chain ->
             val page="""<!doctype html><html><main><a href="/job/42">Design Director</a>

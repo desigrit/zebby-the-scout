@@ -4,15 +4,15 @@ The name index combines 1,529 entries from [SVG Logos](https://github.com/gilbar
 
 ## How lookup works
 
-A save schedules work after the database write. A visible saved row can also start a lookup, including rows from synced databases. The 82 bundled drawables take priority. Full names take priority over unambiguous spelling variants and aliases. Shared job board domains never identify an employer.
+After a save, Zebby prepares the logo in the background. A visible saved row can also start a lookup, including rows from synced databases. The 82 bundled drawables take priority. Full names take priority over unambiguous spelling variants and aliases. Shared job board domains never identify an employer.
 
-Each library has an independent download, SHA-256 check and private cache. A row decodes only the matching 64 px image or path. The app keeps up to 96 decoded icons in memory. A failed download leaves the initial visible and allows another attempt after one minute.
+All 4,291 records ship in `employer-logos.zlogos` inside the APK. The index identifies the byte range of each color WebP or individually compressed vector path. Android reads just that range and caches up to 96 decoded icons in memory. Upgrades discard the two private logo downloads from 0.4.2.
 
 ## Sources and rebuilding
 
-The [index](../app/src/main/assets/employer-logos.tsv) records each source file. SVG Logos provides the color symbols in `employer-logos.bin`. The path ranges for Simple Icons refer to the signed app's pinned [Iconify JSON](https://cdn.jsdelivr.net/npm/@iconify-json/simple-icons@1.2.107/icons.json) and use the brand colors in the [Simple Icons data](https://cdn.jsdelivr.net/npm/simple-icons@16.41.0/data/simple-icons.json). The data also links to the [individual icon sources, licenses and guidelines](https://github.com/simple-icons/simple-icons/blob/16.41.0/DISCLAIMER.md).
+The [index](../app/src/main/assets/employer-logos.tsv) records the source of each logo. The generator renders SVG Logos at 64 px and stores the vector paths from [Iconify](https://cdn.jsdelivr.net/npm/@iconify-json/simple-icons@1.2.107/icons.json) with the brand colors from [Simple Icons](https://cdn.jsdelivr.net/npm/simple-icons@16.41.0/data/simple-icons.json). The app includes [source and license references](../app/src/main/assets/employer-logo-notices.txt).
 
-Run from `android` with Node 22 and a separate, empty source directory.
+Regular builds use the checked-in assets. To refresh the catalog, run these commands from `android` with Node 22.
 
 ```sh
 sources=$(mktemp -d)
@@ -23,7 +23,7 @@ tar -xzf "$sources/logos.tgz" -C "$sources"
 curl -fsSL 'https://cdn.jsdelivr.net/npm/@iconify-json/simple-icons@1.2.107/icons.json' -o "$sources/simple-data.json"
 node company-logos/build.mjs "$sources"
 node company-logos/verify.mjs "$sources"
-ZEBBY_LOGO_SOURCES="$sources" ./gradlew testDebugUnitTest --tests '*EmployerLogosTest' --rerun-tasks
+./gradlew testDebugUnitTest --tests '*EmployerLogosTest' --rerun-tasks
 ```
 
-For a catalog change, update the pinned source URLs in `EmployerLogos.kt` and the generator together. Attach the matching `employer-logos.bin` to the Android release named in `PACK_URL`. Keep older assets available for installed versions. The test fixture contains the .NET and 100tb WebP records from the pack.
+Commit the pack, index and notices together. The Android tests verify the digest and decode every record. The emulator also checks that the pack can be opened for random access directly in the installed APK.
