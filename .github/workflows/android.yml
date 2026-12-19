@@ -37,11 +37,9 @@ jobs:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v4
-      - name: Verify and build
+      - name: Build test apps
         working-directory: android
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assemblePreview assembleRelease --console=plain
-      - name: Collect preview
-        run: cp android/app/build/outputs/apk/preview/app-preview.apk Zebby-Android-preview.apk
+        run: ./gradlew assembleDebug assembleDebugAndroidTest --console=plain
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -55,6 +53,18 @@ jobs:
           target: google_apis
           disable-animations: true
           script: bash android/ci-workspace.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-welcome-review
+          path: android/app/build/reports/welcome/
+          retention-days: 1
+          if-no-files-found: ignore
+      - name: Verify and build
+        working-directory: android
+        run: ./gradlew testDebugUnitTest lintDebug assemblePreview assembleRelease --console=plain
+      - name: Collect preview
+        run: cp android/app/build/outputs/apk/preview/app-preview.apk Zebby-Android-preview.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Zebby-Android-preview
@@ -70,10 +80,3 @@ jobs:
             android/app/build/reports/*-test.txt
             android/app/build/reports/lint-results-debug.html
           retention-days: 1
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: Android-welcome-review
-          path: android/app/build/reports/welcome/
-          retention-days: 1
-          if-no-files-found: ignore

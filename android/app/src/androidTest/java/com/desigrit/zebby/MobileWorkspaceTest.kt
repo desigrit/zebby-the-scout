@@ -24,7 +24,13 @@ class MobileWorkspaceTest {
     @get:Rule val rule=createAndroidComposeRule<MainActivity>()
     private val app get()=InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as ZebbyApplication
     private fun waitText(text:String) {
-        rule.waitUntil(15000) {rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}
+        try {
+            rule.waitUntil(15000) {rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()}
+        } catch (e:Throwable) {
+            runCatching {capture("failure")}
+            rule.onRoot(useUnmergedTree=true).printToLog("WorkspaceTest",maxDepth=15)
+            throw AssertionError("Waiting for $text. Has database: ${app.store.hasDatabase}",e)
+        }
     }
     private fun capture(name:String) {
         rule.waitForIdle()
@@ -60,8 +66,8 @@ class MobileWorkspaceTest {
         rule.onNodeWithText("OneDrive").assertExists()
         rule.onNodeWithText("Google Drive").assertExists()
         capture("welcome")
-        rule.onNodeWithText("Create database").performClick()
-        waitText("New plan")
+        rule.onNodeWithText("Create database").performScrollTo().assertIsEnabled().performClick()
+        waitText("Create a plan")
         app.preferences.provider="chatgpt"
         val store=app.boards
         val b=store.save(null,"Northstar","https://jobs.lever.co/northstar","Product management")

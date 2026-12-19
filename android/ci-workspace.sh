@@ -12,11 +12,17 @@ run_device() {
     local name="$1" tests="$2"
     adb shell pm clear "$pkg"
     adb shell am instrument -w -r -e class "$tests" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "app/build/reports/$name-test.txt"
-    grep -Eq 'OK \([1-9][0-9]* tests?\)' "app/build/reports/$name-test.txt"
+    for frame in welcome boards account drive failure; do
+        if adb shell run-as "$pkg" test -f "files/$frame.png"; then
+            adb exec-out run-as "$pkg" cat "files/$frame.png" > "app/build/reports/welcome/$name-$frame.png"
+        fi
+    done
+    if ! grep -Eq 'OK \([1-9][0-9]* tests?\)' "app/build/reports/$name-test.txt"; then
+        adb logcat -d -s 'WorkspaceTest:*' 'SQLiteLog:E' 'AndroidRuntime:E' | tail -n 150
+        return 1
+    fi
     for frame in welcome boards account drive; do
-        local output="app/build/reports/welcome/$name-$frame.png"
-        adb exec-out run-as "$pkg" cat "files/$frame.png" > "$output"
-        [[ $(wc -c < "$output") -gt 1000 ]]
+        [[ $(wc -c < "app/build/reports/welcome/$name-$frame.png") -gt 1000 ]]
     done
 }
 suite=com.desigrit.zebby.MobileWorkspaceTest
