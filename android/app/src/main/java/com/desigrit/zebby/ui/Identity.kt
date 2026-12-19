@@ -142,17 +142,17 @@ internal fun employerIcon(company: String): Int? =
 
 @Composable internal fun EmployerMark(company: String) {
     val logo = remember(company) { employerIcon(company) }
-    val remote = if (logo == null) catalogLogo(company) else null
+    val catalogMark = if (logo == null) catalogLogo(company) else null
     val frame = Modifier.size(17.dp)
-    if (logo != null || remote != null) {
+    if (logo != null || catalogMark != null) {
         val night = MaterialTheme.colorScheme.surface.luminance() < 0.5f
         val mat = when {
-            night && (logo in lightMat || remote?.background == "light") -> Color.White
-            !night && (logo in darkMat || remote?.background == "dark") -> Color(0xff252422)
+            night && (logo in lightMat || catalogMark?.background == "light") -> Color.White
+            !night && (logo in darkMat || catalogMark?.background == "dark") -> Color(0xff252422)
             else -> null
         }
         val painter = if (logo != null) painterResource(logo)
-            else remember(remote) { BitmapPainter(checkNotNull(remote).bitmap.asImageBitmap()) }
+            else remember(catalogMark) { BitmapPainter(checkNotNull(catalogMark).bitmap.asImageBitmap()) }
         Image(painter, null,
             if (mat != null) frame.background(mat, RoundedCornerShape(4.dp)).padding(2.dp) else frame)
     } else {

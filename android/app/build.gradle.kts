@@ -10,8 +10,8 @@ android {
         applicationId = "com.desigrit.zebby"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.4.2"
+        versionCode = 10
+        versionName = "0.4.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "CREDITS_URL", "\"https://zebby-credits-9d5bde.westus2.cloudapp.azure.com\"")
     }
@@ -30,6 +30,8 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
+    // The catalog is compressed per icon. Keep the outer APK entry seekable.
+    androidResources { noCompress += "zlogos" }
     testOptions { unitTests.isIncludeAndroidResources = true }
     packaging { resources.excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*") }
 }

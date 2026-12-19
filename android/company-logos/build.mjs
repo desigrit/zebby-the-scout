@@ -1,4 +1,5 @@
-// Build the on-demand Android catalog. See README.md for the source revisions.
+// Build the offline Android catalog. See README.md for the source revisions.
+import { deflateSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -60,12 +61,11 @@ async function render(entry) {
   // is available, use the compact Simple Icons equivalent where possible.
   for (const asset of entry.versions) {
     if (asset.color) {
-      // Keep Simple Icons with its publisher. Only the byte range of the vector
-      // path is needed from the versioned JSON, no script or SVG is executed.
-      const offset = vectors.indexOf(asset.file)
-      assert.ok(offset >= 0)
+      // Compress each path separately so Android can seek straight to a single logo.
+      assert.ok(asset.file.length <= 65536)
+      const bytes = deflateSync(asset.file, { level:9 })
       const [r, g, b] = asset.color.match(/../g).map(value => parseInt(value, 16))
-      return { offset, length:asset.file.length, color:asset.color, source:asset.source,
+      return { bytes, color:asset.color, source:asset.source,
         background:backdrop(.2126*r + .7152*g + .0722*b) }
     }
     const svg = readFileSync(asset.file, 'utf8')
@@ -89,6 +89,7 @@ async function render(entry) {
 }
 
 const rows = [], chunks = [], records = [...entries.values()]
+const included = new Set()
 let offset = 0
 for (let i = 0; i < records.length; i += 12) {
   const batch = records.slice(i, i + 12)
@@ -96,20 +97,39 @@ for (let i = 0; i < records.length; i += 12) {
   result.forEach((mark, j) => {
     const { name, aliases } = batch[j]
     const { bytes, background, source, color } = mark
-    const fields = [mark.offset ?? offset, mark.length ?? bytes.length, background, color ?? '-',
+    const fields = [offset, bytes.length, background, color ?? '-',
       source, name, ...[...aliases].filter(a => normalize(a) !== normalize(name))]
     assert.ok(fields.every(x => !/[\n\t\r]/.test(x)))
     rows.push(fields.join('\t'))
-    if (bytes) {
-      chunks.push(bytes)
-      offset += bytes.length
-    }
+    included.add(source)
+    chunks.push(bytes)
+    offset += bytes.length
   })
 }
 const pack = Buffer.concat(chunks)
-const header = [sha(pack), pack.length, sha(vectors), vectors.length, rows.length].join('\t')
+const header = [sha(pack), pack.length, rows.length].join('\t')
 mkdirSync(out, { recursive:true })
 writeFileSync(join(out, 'employer-logos.tsv'), [header, ...rows, ''].join('\n'))
-writeFileSync(join(sources, 'employer-logos.bin'), pack)
+writeFileSync(join(out, 'employer-logos.zlogos'), pack)
+
+// Carry source and license references alongside the offline artwork.
+const notices = [
+  'SVG Logos (color artwork rendered at 64 px)',
+  'https://github.com/gilbarbara/logos/tree/' + revision,
+  'Simple Icons 16.41.0 (brand colors and source metadata)',
+  'https://github.com/simple-icons/simple-icons/tree/16.41.0',
+  'Iconify Simple Icons 1.2.107 (vector paths)',
+  'https://cdn.jsdelivr.net/npm/@iconify-json/simple-icons@1.2.107/icons.json',
+  'The collection licenses are CC0-1.0. Individual logos belong to their respective owners.',
+  '', 'Simple Icons artwork, sources and individual license references', ''
+]
+for (const icon of icons) {
+  const source = 'simple-icons/' + getIconSlug(icon) + '.svg'
+  if (!included.has(source)) continue
+  const type = icon.license?.type
+  const licenseUrl = icon.license?.url || (type && 'https://spdx.org/licenses/' + type + '.html')
+  notices.push([source, icon.source, type, licenseUrl, icon.guidelines].filter(Boolean).join(' | '))
+}
+writeFileSync(join(out, 'employer-logo-notices.txt'), notices.join('\n') + '\n')
 console.log({ svgLogos: logos.length, simpleIcons: icons.length, records: records.length,
-  svgMarks:chunks.length, webpBytes:pack.length, digest:sha(pack) })
+  bytes:pack.length, digest:sha(pack) })

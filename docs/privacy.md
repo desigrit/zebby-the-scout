@@ -12,7 +12,7 @@ If you put the database in OneDrive or another synced folder, that service handl
 
 ## Android connections
 
-Android matches company names on your phone. For additional logos it downloads a shared catalog from GitHub or jsDelivr and keeps it in private app storage. These requests contain no company names, listing links or application details.
+Android matches company names using the logo catalog included in the app. Looking up a logo makes no network requests.
 
 Drive sync is optional. On Android, Google Picker grants access to the files you choose. OneDrive requests Microsoft Graph file read and write access to browse your folders and update the chosen databases. Zebby syncs the selected Applications file, including its embedded resumes, and the linked Boards file directly with your drive. The phone keeps working and recovery copies in private app storage.
 
