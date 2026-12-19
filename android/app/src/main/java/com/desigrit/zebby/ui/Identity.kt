@@ -21,51 +21,104 @@ import java.util.Locale
 /** Match whole employer names only. A job host is often a shared hiring platform. */
 private val corporateSuffix = Regex("""(?:[,\s]+(?:incorporated|inc|corporation|corp|llc|ltd|limited|plc|pbc)\.?)+$""")
 private val marks = mapOf(
+    "accenture" to R.drawable.employer_accenture,
+    "adidas" to R.drawable.employer_adidas,
     "adobe" to R.drawable.employer_adobe,
     "airbnb" to R.drawable.employer_airbnb,
     "airtable" to R.drawable.employer_airtable,
+    "amazon" to R.drawable.employer_amazon,
     "anthropic" to R.drawable.employer_anthropic,
     "apple" to R.drawable.employer_apple,
     "asana" to R.drawable.employer_asana,
     "atlassian" to R.drawable.employer_atlassian,
     "aws" to R.drawable.employer_aws,
+    "bmw" to R.drawable.employer_bmw,
+    "canva" to R.drawable.employer_canva,
+    "cisco" to R.drawable.employer_cisco,
     "cloudflare" to R.drawable.employer_cloudflare,
+    "coinbase" to R.drawable.employer_coinbase,
+    "coursera" to R.drawable.employer_coursera,
+    "databricks" to R.drawable.employer_databricks,
     "datadog" to R.drawable.employer_datadog,
+    "dell" to R.drawable.employer_dell,
     "discord" to R.drawable.employer_discord,
+    "doordash" to R.drawable.employer_doordash,
     "dropbox" to R.drawable.employer_dropbox,
+    "duolingo" to R.drawable.employer_duolingo,
+    "ebay" to R.drawable.employer_ebay,
+    "expedia" to R.drawable.employer_expedia,
     "figma" to R.drawable.employer_figma,
     "framer" to R.drawable.employer_framer,
     "github" to R.drawable.employer_github,
     "gitlab" to R.drawable.employer_gitlab,
     "google" to R.drawable.employer_google,
+    "grammarly" to R.drawable.employer_grammarly,
+    "hubspot" to R.drawable.employer_hubspot,
+    "instacart" to R.drawable.employer_instacart,
+    "intel" to R.drawable.employer_intel,
     "intercom" to R.drawable.employer_intercom,
+    "intuit" to R.drawable.employer_intuit,
     "linear" to R.drawable.employer_linear,
     "linkedin" to R.drawable.employer_linkedin,
     "loom" to R.drawable.employer_loom,
+    "lyft" to R.drawable.employer_lyft,
+    "mastercard" to R.drawable.employer_mastercard,
     "meta" to R.drawable.employer_meta,
     "microsoft" to R.drawable.employer_microsoft,
     "miro" to R.drawable.employer_miro,
+    "mongodb" to R.drawable.employer_mongodb,
+    "motorola" to R.drawable.employer_motorola,
     "netflix" to R.drawable.employer_netflix,
+    "nike" to R.drawable.employer_nike,
     "notion" to R.drawable.employer_notion,
     "nvidia" to R.drawable.employer_nvidia,
+    "okta" to R.drawable.employer_okta,
     "openai" to R.drawable.employer_openai,
+    "oracle" to R.drawable.employer_oracle,
+    "paypal" to R.drawable.employer_paypal,
     "pinterest" to R.drawable.employer_pinterest,
+    "qualcomm" to R.drawable.employer_qualcomm,
     "reddit" to R.drawable.employer_reddit,
+    "robinhood" to R.drawable.employer_robinhood,
+    "roblox" to R.drawable.employer_roblox,
     "salesforce" to R.drawable.employer_salesforce,
+    "samsung" to R.drawable.employer_samsung,
     "shopify" to R.drawable.employer_shopify,
+    "siemens" to R.drawable.employer_siemens,
     "slack" to R.drawable.employer_slack,
+    "snapchat" to R.drawable.employer_snapchat,
+    "snowflake" to R.drawable.employer_snowflake,
+    "sony" to R.drawable.employer_sony,
+    "spacex" to R.drawable.employer_spacex,
     "spotify" to R.drawable.employer_spotify,
+    "stripe" to R.drawable.employer_stripe,
+    "tesla" to R.drawable.employer_tesla,
+    "tiktok" to R.drawable.employer_tiktok,
     "twilio" to R.drawable.employer_twilio,
     "twitch" to R.drawable.employer_twitch,
+    "uber" to R.drawable.employer_uber,
     "vercel" to R.drawable.employer_vercel,
+    "visa" to R.drawable.employer_visa,
+    "wordpress" to R.drawable.employer_wordpress,
+    "zendesk" to R.drawable.employer_zendesk,
+    "zillow" to R.drawable.employer_zillow,
     "zoom" to R.drawable.employer_zoom,
+    "amazon.com" to R.drawable.employer_amazon,
+    "paypal holdings" to R.drawable.employer_paypal,
+    "expedia group" to R.drawable.employer_expedia,
+    "zillow group" to R.drawable.employer_zillow,
     "amazon web services" to R.drawable.employer_aws,
     "meta platforms" to R.drawable.employer_meta,
     "notion labs" to R.drawable.employer_notion,
     "twitch interactive" to R.drawable.employer_twitch,
     "zoom video communications" to R.drawable.employer_zoom
 )
-private val monochrome = setOf("apple","github","vercel","linear","anthropic","openai","framer","notion","aws").mapNotNull(marks::get).toSet()
+private val lightMat = setOf(
+    "apple", "github", "vercel", "linear", "anthropic", "openai", "framer", "notion", "aws",
+    "adidas", "expedia", "nike", "paypal", "roblox", "samsung", "spacex", "tiktok", "uber", "visa", "zendesk"
+).mapNotNull(marks::get).toSet()
+private val darkMat = setOf(R.drawable.employer_sony, R.drawable.employer_robinhood, R.drawable.employer_snapchat)
+
 
 internal fun employerIcon(company: String): Int? =
     marks[company.trim().lowercase(Locale.ROOT).replace(corporateSuffix, "")]
@@ -74,9 +127,14 @@ internal fun employerIcon(company: String): Int? =
     val logo = remember(company) { employerIcon(company) }
     val frame = Modifier.size(17.dp)
     if (logo != null) {
-        val contrast = logo in monochrome && MaterialTheme.colorScheme.surface.luminance() < 0.5f
+        val night = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+        val mat = when {
+            night && logo in lightMat -> Color.White
+            !night && logo in darkMat -> Color(0xff252422)
+            else -> null
+        }
         Image(painterResource(logo), null,
-            if (contrast) frame.background(Color.White, RoundedCornerShape(4.dp)).padding(2.dp) else frame)
+            if (mat != null) frame.background(mat, RoundedCornerShape(4.dp)).padding(2.dp) else frame)
     } else {
         val initial = remember(company) {
             val name = company.trim()

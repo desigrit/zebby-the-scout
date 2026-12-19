@@ -33,10 +33,11 @@ class MobileWorkspaceTest {
         }
     }
     private fun capture(name:String) {
+        rule.mainClock.advanceTimeBy(800)
         rule.waitForIdle()
         val inst=InstrumentationRegistry.getInstrumentation()
         inst.waitForIdleSync()
-        android.os.SystemClock.sleep(450)
+        android.os.SystemClock.sleep(900)
         File(app.filesDir,"$name.png").outputStream().use {inst.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG,100,it)}
     }
     @Test fun readAndAdvanceDynamicBoard()=runBlocking {
@@ -130,8 +131,12 @@ class MobileWorkspaceTest {
         rule.waitUntil(10000) { boards.all().first { it.company=="Figma" }.added==0 }
         navigate("Settings")
         waitText("Thinking")
+        rule.onNodeWithText("Saved").assertDoesNotExist()
         capture("settings")
-        rule.onNodeWithContentDescription("Plum").performScrollTo().performClick()
+        val plum = rule.onNodeWithContentDescription("Plum")
+        plum.performScrollTo()
+        rule.waitForIdle()
+        plum.assertIsDisplayed().performClick()
         rule.waitUntil(10000) { app.preferences["palette"]=="Plum" }
         rule.onNodeWithText("Analyze with").performScrollTo().performClick()
         rule.onNodeWithText("ChatGPT plan").performClick()

@@ -44,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
     fun navigate(action:()->Unit) { if(dirty) leave=action else action() }
     fun close() { editor=null;selected="";dirty=false }
     fun switch(destination: Int) = navigate {
+        snackbar.currentSnackbarData?.dismiss()
         tab = destination
         clearSearch()
         close()

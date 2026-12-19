@@ -86,36 +86,36 @@ fun thinkingLabel(value:String)=when(value) {"xhigh"->"Extra high";"max"->"Maxim
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 21.dp).padding(bottom = 24.dp)) {
         GroupLabel("Analysis")
-            ChoiceRow("Analyze with", providers[provider].orEmpty(), providers.toList()) { value -> vm.action { settings.provider = value } }
-            if(provider=="chatgpt") ChatControl(vm,state)
-            if(provider=="ollama") {
-                Field("Server URL",server,keyboard=androidx.compose.ui.text.input.KeyboardType.Uri) {server=it}
-                TextButton(onClick=::testServer,enabled=server.isNotBlank() && !state.busy) {Icon(Icons.Outlined.Cable,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text("Test connection")}
-                if(serverMessage.isNotBlank()) SmallLabel(serverMessage)
-                if(modelNames.isEmpty()) SmallLabel("Use your computer's network address. The server and phone must be able to reach each other.")
-                else ChoiceRow("Model",model,modelNames.map {it to it}) {value -> vm.action {settings.setModel(value);val capabilities=vm.app.engine.serverThinking(server,value);settings.put("server-thinking",JSONArray(capabilities).toString());withContext(Dispatchers.Main) {levels=capabilities}}}
-            } else if(options.isNotEmpty()) {
-                val selectedLabel=(selectedModel?.name ?: model)+if(premiumLocked && selectedModel?.premium==true) " · Locked" else ""
-                ChoiceRow("Model",selectedLabel,options.map {it.id to (it.name+if(premiumLocked && it.premium) " · Locked" else "")}) {value->
-                    if(premiumLocked && options.any {it.id==value && it.premium}) onBuyPremium() else vm.action {settings.setModel(value)}
-                }
-
+        ChoiceRow("Analyze with", providers[provider].orEmpty(), providers.toList()) { value -> vm.action { settings.provider = value } }
+        if(provider=="chatgpt") ChatControl(vm,state)
+        if(provider=="ollama") {
+            Field("Server URL",server,keyboard=androidx.compose.ui.text.input.KeyboardType.Uri) {server=it}
+            TextButton(onClick=::testServer,enabled=server.isNotBlank() && !state.busy) {Icon(Icons.Outlined.Cable,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text("Test connection")}
+            if(serverMessage.isNotBlank()) SmallLabel(serverMessage)
+            if(modelNames.isEmpty()) SmallLabel("Use your computer's network address. The server and phone must be able to reach each other.")
+            else ChoiceRow("Model",model,modelNames.map {it to it}) {value -> vm.action {settings.setModel(value);val capabilities=vm.app.engine.serverThinking(server,value);settings.put("server-thinking",JSONArray(capabilities).toString());withContext(Dispatchers.Main) {levels=capabilities}}}
+        } else if(options.isNotEmpty()) {
+            val selectedLabel=(selectedModel?.name ?: model)+if(premiumLocked && selectedModel?.premium==true) " · Locked" else ""
+            ChoiceRow("Model",selectedLabel,options.map {it.id to (it.name+if(premiumLocked && it.premium) " · Locked" else "")}) {value->
+                if(premiumLocked && options.any {it.id==value && it.premium}) onBuyPremium() else vm.action {settings.setModel(value)}
             }
-            if (thinking.size > 1) {
-                val choice = settings.thinking(selectedModel)
-                GroupLabel("Thinking")
-                ThinSegments(thinking, choice) { value -> vm.action { settings.setThinking(value) } }
-            }
-            if(provider in listOf("openai","anthropic")) {
-                KeyControl(provider,vm)
-                SmallLabel("Billed to your API account.")
-            }
+        }
+        if (thinking.size > 1) {
+            val choice = settings.thinking(selectedModel)
+            GroupLabel("Thinking")
+            ThinSegments(thinking, choice) { value -> vm.action { settings.setThinking(value) } }
+        }
+        if(provider in listOf("openai","anthropic")) {
+            KeyControl(provider,vm)
+            SmallLabel("Billed to your API account.")
+        }
         GroupLabel("Preferences")
         PreferenceRow("Workspace", where, Icons.Outlined.CloudSync) { panel = "Workspace" }
         PreferenceRow("Zebby credits", creditLabel, Icons.Outlined.AccountBalanceWallet) { panel = "Zebby credits" }
         PreferenceRow("Appearance", thinkingLabel(appearance), Icons.Outlined.Contrast) { panel = "Appearance" }
-        PreferenceRow("Help", BuildConfig.VERSION_NAME, Icons.Outlined.HelpOutline) { panel = "Help" }
         ThemeChoices(paletteFor(settings["palette"])) { vm.action { settings.put("palette", it) } }
+        Spacer(Modifier.height(8.dp))
+        PreferenceRow("Help", BuildConfig.VERSION_NAME, Icons.Outlined.HelpOutline) { panel = "Help" }
     }
     if (panel.isNotEmpty()) ModalBottomSheet(onDismissRequest = { panel = "" },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

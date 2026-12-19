@@ -251,7 +251,7 @@ internal fun applicationRows(rows: List<Job>, query: String, status: String, com
                         }
                         if (vm.active(job) != null) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
                         else QuickStatus(job, true) { next ->
-                            vm.save(next) { if (next.status == JobStatus.Offer && job.status != JobStatus.Offer) celebrate = true }
+                            vm.updateStatus(next) { if (next.status == JobStatus.Offer && job.status != JobStatus.Offer) celebrate = true }
                         }
                     }
                 }
@@ -390,7 +390,7 @@ internal fun activityDays(jobs: List<Job>, today: LocalDate): List<ActivityDay> 
                 ActionIcon(Icons.Outlined.Edit,"Edit application",run==null) {onEdit(job)};ActionIcon(Icons.Outlined.Close,"Close application",onClick=onClose)
             }
             StatusPicker(job, enabled = run == null) { next ->
-                vm.save(next) { if (next.status == JobStatus.Offer && job.status != JobStatus.Offer) celebrate = true }
+                vm.updateStatus(next) { if (next.status == JobStatus.Offer && job.status != JobStatus.Offer) celebrate = true }
             }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
                 Column { SmallLabel("Applied");Text(shortDate(job["applied_date"]).ifBlank { "Not dated" },style=MaterialTheme.typography.bodyLarge) }

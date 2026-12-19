@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable internal fun GroupLabel(title: String, value: String = "") {
-    Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = if (title == "Analysis") 8.dp else 14.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f).semantics { heading() }, color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         if (value.isNotBlank()) SmallLabel(value)
@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.sp
 @Composable internal fun PreferenceRow(label: String, value: String, icon: ImageVector? = null,
     enabled: Boolean = true, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick, role = Role.Button)
-        .heightIn(min = if (icon == null) 49.dp else 55.dp).padding(vertical = 8.dp),
+        .heightIn(min = 48.dp).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (icon != null) Icon(icon, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(label, Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.Medium)
@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.sp
     enabled: Boolean = true, onSelect: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        PreferenceRow(label, value, enabled = enabled) { open = true }
+        Column { PreferenceRow(label, value, enabled = enabled) { open = true } }
         DropdownMenu(open, { open = false }, modifier = Modifier.heightIn(max = 420.dp),
             shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.surface) {
             options.forEach { (key, text) ->

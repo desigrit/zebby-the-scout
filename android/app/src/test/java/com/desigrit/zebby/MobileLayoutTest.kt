@@ -31,6 +31,8 @@ class MobileLayoutTest {
         assertEquals(R.drawable.employer_google,employerIcon(" Google LLC "))
         assertEquals(R.drawable.employer_apple,employerIcon("APPLE, Inc."))
         assertEquals(R.drawable.employer_aws,employerIcon("Amazon Web Services"))
+        assertEquals(R.drawable.employer_amazon,employerIcon("Amazon.com, Inc."))
+        assertEquals(R.drawable.employer_uber,employerIcon("Uber"))
         assertNull(employerIcon("Apple Valley"))
         assertNull(employerIcon("Linear Technology"))
         assertNull(employerIcon("jobs.lever.co"))
