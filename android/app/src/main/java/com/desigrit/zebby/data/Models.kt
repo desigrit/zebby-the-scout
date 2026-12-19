@@ -22,6 +22,10 @@ enum class JobStatus(val label: String) {
     companion object { fun of(value: String) = entries.firstOrNull { it.label == value } ?: Applied }
 }
 
+enum class InterviewType(val label:String) {
+    Recruiter("Recruiter screen"), PreLoop("Pre-loop"), FullLoop("Full loop")
+}
+
 enum class RejectionStage(val label: String) {
     Application("After application"), Recruiter("After recruiter screen"),
     PreLoop("After pre-loop"), FullLoop("After full loop");
@@ -39,9 +43,11 @@ data class Job(val plan: Boolean, val fields: Map<String, String>) {
     val status get() = JobStatus.of(this["status"])
     val rejectionStage get() = if (status == JobStatus.Rejected)
         RejectionStage.entries.find { it.label == this["rejection_stage"] } else null
-    val statusLabel get() = rejectionStage?.let { "${status.label} · ${it.label}" } ?: status.label
-    fun withStatus(value: JobStatus, stage: RejectionStage? = null) =
+    val interviewType get()=InterviewType.entries.find { status==JobStatus.Interview && it.label==this["interview_type"] }
+    val statusLabel get() = (rejectionStage?.label ?: interviewType?.label)?.let { status.label+" · "+it } ?: status.label
+    fun withStatus(value: JobStatus, stage: RejectionStage? = null, interview:InterviewType?=null) =
         with("status", value.label).with("rejection_stage", if (value == JobStatus.Rejected) stage?.label.orEmpty() else "")
+            .with("interview_type", if(value==JobStatus.Interview) interview?.label.orEmpty() else "")
     fun with(key: String, value: String) = copy(fields = fields + (key to value))
     fun source() = listOf("listing_url", "company", "title", "team", "locations", descriptionKey, "current_overview", "resume_id").joinToString("\u0000") { this[it] }
     fun toJson(): String = JSONObject().put("plan", plan).put("fields", JSONObject(fields)).toString()

@@ -14,8 +14,10 @@ class Preferences(context:Context) {
     operator fun get(key:String):String = p.getString(key,"")!!
     fun put(key:String,value:String) { check(p.edit().putString(key,value).commit()) { "Could not save settings." } }
     var provider:String get()=this["provider"].ifBlank { "credits" }; set(v)=put("provider",v)
-    fun model()=this["model:$provider"].ifBlank { if(provider=="anthropic") "claude-sonnet-5-5" else if(provider=="ollama") "" else "gpt-6.1-sol" }
-    fun setModel(value:String)=put("model:$provider",value)
-    fun thinking(model:Model?)=this["thinking:$provider:${model()}:${if(provider=="ollama") this["server"] else ""}"].ifBlank { model?.default ?: "default" }
-    fun setThinking(value:String)=put("thinking:$provider:${model()}:${if(provider=="ollama") this["server"] else ""}",value)
+    private val scope get()=if(provider=="chatgpt") "chatgpt:"+this["chat-account"] else provider
+    fun target()=if(provider=="chatgpt") this["chat-account"] else this["server"]
+    fun model()=this["model:$scope"].ifBlank { if(provider=="anthropic") "claude-sonnet-5-5" else if(provider=="ollama" || provider=="chatgpt") "" else "gpt-6.1-sol" }
+    fun setModel(value:String)=put("model:$scope",value)
+    fun thinking(model:Model?)=this["thinking:$scope:${model()}:${if(provider=="ollama") this["server"] else ""}"].ifBlank { model?.default ?: "default" }
+    fun setThinking(value:String)=put("thinking:$scope:${model()}:${if(provider=="ollama") this["server"] else ""}",value)
 }

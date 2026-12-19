@@ -44,14 +44,14 @@ import kotlinx.coroutines.launch
         Surface(Modifier.fillMaxSize()) {
             BoxWithConstraints {
                 val expanded=maxWidth>=840.dp
-                val tabs=listOf("Plan","Applications","Settings")
-                val icons=listOf(Icons.Outlined.ManageSearch,Icons.Outlined.WorkOutline,Icons.Outlined.Tune)
+                val tabs=listOf("Plan","Applications","Boards","Settings")
+                val icons=listOf(Icons.Outlined.ManageSearch,Icons.Outlined.WorkOutline,Icons.Outlined.ViewAgenda,Icons.Outlined.Tune)
                 Row {
                     if(expanded) NavigationRail(containerColor=MaterialTheme.colorScheme.surfaceContainerLow,header={
                         Image(painterResource(R.drawable.zebby),"Zebby",Modifier.padding(vertical=16.dp).size(40.dp))
                     }) { tabs.forEachIndexed { i,title -> NavigationRailItem(selected=tab==i,onClick={navigate {tab=i;close()}},icon={Icon(icons[i],title)},label={Text(title)},alwaysShowLabel=true) } }
                     Scaffold(modifier=Modifier.weight(1f),containerColor=MaterialTheme.colorScheme.background,
-                        topBar={ TopAppBar(title={ Text(if(!state.hasDatabase && tab<2) "Zebby" else if(editor!=null) { if(Job.fromJson(editor!!).plan) "Plan" else "Application" } else tabs[tab]) },
+                        topBar={ TopAppBar(title={ Text(if(!state.hasDatabase && tab<3) "Zebby" else if(editor!=null) { if(Job.fromJson(editor!!).plan) "Plan" else "Application" } else tabs[tab]) },
                             navigationIcon={ if(editor!=null || selected.isNotBlank()) ActionIcon(Icons.AutoMirrored.Outlined.ArrowBack,"Back") { navigate(::close) }
                                 else if(!expanded) Image(painterResource(R.drawable.zebby),"Zebby",Modifier.padding(start=20.dp,end=12.dp).size(36.dp)) },
                             actions={ if(runCatching { vm.app.credits.cachedWallet()?.optLong("purchased",0) ?: 0 }.getOrDefault(0)>0) CreditCompact(vm) { buy=true };if(state.busy) CircularProgressIndicator(Modifier.padding(16.dp).size(20.dp),strokeWidth=2.dp) },
@@ -66,14 +66,20 @@ import kotlinx.coroutines.launch
                             if(state.error.isNotBlank()) Box(Modifier.padding(horizontal=20.dp,vertical=8.dp)) { ErrorBanner(state.error,vm::clearError) }
                             val editing=editor?.let(Job::fromJson)
                             Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) {
-                            val contentWidth=if(tab==2 && editing==null) 840.dp else if(tab==0 && editing==null) 840.dp else 1240.dp
+                            val contentWidth=if(tab>=2 && editing==null) 840.dp else if(tab==0 && editing==null) 840.dp else 1240.dp
                             Box(Modifier.widthIn(max=contentWidth).fillMaxSize()) {
                             when {
                                 state.loading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { CircularProgressIndicator() }
-                                !state.hasDatabase && tab<2 -> WelcomeScreen(vm,state)
+                                !state.hasDatabase && tab<3 -> WelcomeScreen(vm,state)
                                 editing!=null -> JobEditor(vm,editing,state,wide=expanded,onDirty={dirty=it},onSaved={editor=it.toJson();dirty=false},onApplied={tab=1;editor=null;selected=it.id;dirty=false},onClose={close()})
                                 tab==0 -> PlansScreen(state,vm,onSelect={editor=it.toJson()},onNew={create()})
                                 tab==1 -> ApplicationsScreen(state,vm,selected,expanded,onSelect={selected=it},onEdit={editor=it.toJson()},onNew={create()},onClose={selected=""})
+                                tab==2 -> BoardsScreen(vm,state) { board,posting ->
+                                    tab=0
+                                    editor=Job.fresh(true,vm.app.store.lastSummary()).with("listing_url",posting.url)
+                                        .with("company",board.company).with("title",posting.title)
+                                        .with("team",posting.department).with("locations",posting.location).toJson()
+                                }
                                 else -> SettingsScreen(vm,state,onBuy={buyPack="starter";buy=true},onBuyPremium={buyPack="regular";buy=true})
                             }
                             }

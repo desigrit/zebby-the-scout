@@ -26,10 +26,10 @@ import com.desigrit.zebby.ZebbyViewModel
     val open=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {uri ->
         if(uri!=null) vm.importDatabase(uri)
     }
-    WelcomeContent(busy=state.busy,onCreate=vm::createDatabase,onOpen={open.launch(arrayOf("*/*"))})
+    WelcomeContent(busy=state.busy,onCreate=vm::createDatabase,onOpen={open.launch(arrayOf("*/*"))}) { DriveControls(vm,state) }
 }
 
-@Composable fun WelcomeContent(busy:Boolean,onCreate:()->Unit,onOpen:()->Unit) {
+@Composable fun WelcomeContent(busy:Boolean,onCreate:()->Unit,onOpen:()->Unit,cloud:(@Composable ()->Unit)?=null) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val viewportHeight=maxHeight
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -51,7 +51,7 @@ import com.desigrit.zebby.ZebbyViewModel
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Text("Open a database from your device or cloud drive. Use Settings to sync between devices.",
+                if(cloud!=null) cloud() else Text("Open a database from your device or cloud drive. Use Settings to sync between devices.",
                     style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

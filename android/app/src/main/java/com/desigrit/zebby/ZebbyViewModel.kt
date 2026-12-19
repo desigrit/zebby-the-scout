@@ -1,5 +1,6 @@
 package com.desigrit.zebby
 
+import com.desigrit.zebby.network.*
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
@@ -9,13 +10,18 @@ import androidx.lifecycle.viewModelScope
 import androidx.work.*
 import com.desigrit.zebby.data.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.CancellationException
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
 
+data class Directory(val drive:String,val path:List<DriveItem>,val files:List<DriveItem>)
 data class UiState(val plans:List<Job> = emptyList(),val applications:List<Job> = emptyList(),val resumes:List<Resume> = emptyList(),val recents:List<String> = emptyList(),
     val loading:Boolean=true,val busy:Boolean=false,val error:String="",val runs:List<WorkInfo> = emptyList(),val version:Int=0,val hasDatabase:Boolean=false)
 class ZebbyViewModel(application:Application):AndroidViewModel(application) {
@@ -23,7 +29,79 @@ class ZebbyViewModel(application:Application):AndroidViewModel(application) {
     private val _state=MutableStateFlow(UiState());val state=_state.asStateFlow()
     val notices=MutableSharedFlow<String>(extraBufferCapacity=4)
     private val work=WorkManager.getInstance(app)
+    val boardList=MutableStateFlow<List<Board>>(emptyList())
+    val checks=MutableStateFlow<Map<String,String>>(emptyMap())
+    private val checksInFlight=ConcurrentHashMap<String,kotlinx.coroutines.Job>()
+    fun loadBoards() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try { boardList.value=if(app.store.hasDatabase) app.boards.all() else emptyList() }
+            catch(e:Exception) { boardList.value=emptyList();app.log("boards.read.failed",e);_state.update { it.copy(error="Unable to open Boards. Reconnect the matching file.") } }
+        }
+    }
+    fun saveBoard(b:Board?,company:String,url:String,rule:String,done:()->Unit)=action {
+        val next=app.boards.save(b,company,url,rule)
+        withContext(Dispatchers.Main) {
+            done();loadBoards()
+            if(next.last==0L) checkBoards(listOf(next))
+        }
+    }
+    fun checkBoards(list:List<Board>) {
+        val pending=list.filterNot { it.id in checks.value }
+        if(pending.isEmpty()) return
+        checks.update { it+pending.associate { b-> b.id to if(b.last==0L) "Indexing" else "Queued" } }
+        viewModelScope.launch {
+            for(board in pending) {
+                if(board.id !in checks.value) continue
+                val job=launch(Dispatchers.IO) {
+                    try {
+                        val reader=BoardReader(app,board) { message -> checks.update { it+(board.id to message) } }
+                        val result=withTimeoutOrNull(360000) { reader.scan() } ?: error("Check timed out. Narrow the search and retry.")
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        app.boards.finish(board,result)
+                        reader.acknowledge()
+                    } catch(e:CancellationException) { throw e }
+                    catch(e:Exception) {
+                        app.log("boards.check.failed",e)
+                        val safe=if(e is IllegalStateException || e is HttpFailure) e.message else null
+                        runCatching { app.boards.finish(board,null,safe?.take(300) ?: "Couldn’t verify every page. Previous results kept.") }
+                    } finally {
+                        checks.update { it-board.id }
+                        checksInFlight.remove(board.id)
+                        loadBoards()
+                    }
+                }
+                checksInFlight[board.id]=job
+                job.join()
+            }
+        }
+    }
+    fun stopBoard(id:String) { checks.update { it-id };checksInFlight.remove(id)?.cancel() }
+    val directory=MutableStateFlow<Directory?>(null)
+    fun foregroundSync() { viewModelScope.launch(Dispatchers.IO) { app.sync.schedule(true) } }
+    private suspend fun browse(account:String,path:List<DriveItem>) {
+        val rows=app.sync.auth.oneDrive(account).children(path.lastOrNull()?.id.orEmpty())
+        directory.value=Directory(account,path,rows)
+    }
+    fun oneDriveReturn(uri:Uri)=action { browse(app.sync.auth.finish(uri),emptyList()) }
+    fun openFolder(account:String,path:List<DriveItem>)=action { browse(account,path) }
+    fun selectOneDrive(folder:Directory,file:DriveItem)=action {
+        ensureIdle()
+        val pair=folder.files.filter { it.id==file.id || it.name.equals(companionName(file.name),true) }
+        val drive=app.sync.auth.oneDrive(folder.drive)
+        app.sync.connect("OneDrive",folder.drive,drive,pair)
+        directory.value=null
+    }
+    fun googleResult(result:com.google.android.gms.auth.api.identity.AuthorizationResult)=action {
+        ensureIdle()
+        val ids=result.tokenResponseParams?.getString("picked_file_ids").orEmpty().split(",").filter { it.isNotBlank() }
+        require(ids.size in 1..2) { "Choose your Applications database and the matching Boards file." }
+        val drive=GoogleDrive(app.http,requireNotNull(result.accessToken))
+        val id=drive.driveId()
+        app.vault.put("google:$id",result.toGoogleSignInAccount()?.account?.name.orEmpty())
+        app.sync.connect("Google Drive",id,drive,ids.map { drive.item(it) })
+    }
     init {
+        viewModelScope.launch { app.sync.version.collect { reload();if(boardList.value.isNotEmpty()) loadBoards() } }
         reload()
         viewModelScope.launch { work.getWorkInfosByTagFlow("analysis").collect { values ->
             _state.update { it.copy(runs=values) };reload()
@@ -55,13 +133,13 @@ class ZebbyViewModel(application:Application):AndroidViewModel(application) {
     fun active(job:Job):WorkInfo? = state.value.runs.firstOrNull { "record:${job.id}" in it.tags && !it.state.isFinished }
     fun latest(job:Job):WorkInfo? = state.value.runs.filter { "record:${job.id}" in it.tags }.maxByOrNull { info -> info.tags.firstOrNull { it.startsWith("created:") }?.substringAfter(':')?.toLongOrNull() ?: 0L }
     fun paidPending(job:Job)=app.credits.pending("${app.store.file.name}:${if(job.plan) "plan" else "match"}:${job.id}") || job.plan && app.credits.pending("${app.store.file.name}:resume:${job.id}")
-    fun anyActive()=state.value.runs.any { !it.state.isFinished }
+    fun anyActive()=checks.value.isNotEmpty() || state.value.runs.any { !it.state.isFinished }
     fun ensureIdle() { require(!anyActive()) { "Wait for analysis to finish, or cancel it, before switching or syncing databases." } }
     fun save(job:Job,done:(Job)->Unit={})=action(true) {
         require(active(job)==null) { "This job is being analyzed. Cancel analysis to edit it." }
         val previous=app.store.get(job.plan,job.id)
         require(!paidPending(job) || previous?.source()==job.source()) {"Recover the pending paid analysis before changing this job's source."}
-        val saved=app.store.save(job);withContext(Dispatchers.Main) { done(saved) }
+        val saved=app.store.exclusive {app.store.ensureCurrent(job);app.store.save(job)};withContext(Dispatchers.Main) { done(saved) }
         if(app.preferences.provider!="credits" && previous==null && !job.plan && saved.score==null && saved.description.length>=80 && saved["resume_id"].isNotBlank()) withContext(Dispatchers.Main) {analyze(saved,done)}
     }
     fun analyze(job:Job,done:(Job)->Unit={},tailor:Boolean=false)=action {
@@ -70,20 +148,20 @@ class ZebbyViewModel(application:Application):AndroidViewModel(application) {
         require(!app.credits.pending("${app.store.file.name}:$otherKind:${job.id}")) {"Recover the pending ${if(tailor) "analysis" else "tailored resume"} first."}
         require(!tailor || job.plan && (job.score!=null || job["keywords_json"].length>2)) {"Analyze this plan before creating a tailored resume."}
         require(!paidPending(job) || app.store.get(job.plan,job.id)?.source()==job.source()) {"Recover the pending paid analysis before changing this job's source."}
-        val saved=app.store.save(job)
+        val saved=app.store.exclusive {app.store.ensureCurrent(job);app.store.save(job)}
         require(saved.description.length >= (if(job.plan) 100 else 80) && saved["resume_id"].isNotBlank()) { "Add a job description and a resume to analyze." }
         require(!saved.plan || saved["listing_url"].isNotBlank()) { "Add a job link before analyzing." }
-        val settings=app.preferences;val model=settings.model();val catalog=app.contracts.models.firstOrNull { it.id==model }
+        val settings=app.preferences;val model=settings.model();val catalog=(if(settings.provider=="chatgpt") app.engine.chat.models(settings.target()) else app.contracts.models).firstOrNull { it.id==model }
         require(model.isNotBlank()) { "Choose a model in Settings." }
         val request=OneTimeWorkRequestBuilder<AnalysisWorker>().addTag("analysis").addTag("record:${job.id}").addTag(if(tailor) "tailored-resume" else "job-analysis").addTag("created:${System.currentTimeMillis()}").setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
         app.vault.put("run:${request.id}",JSONObject().put("plan",job.plan).put("record",job.id).put("workspace",app.store.file.name).put("source",saved.source())
-            .put("tailor",tailor).put("provider",settings.provider).put("model",model).put("thinking",settings.thinking(catalog)).put("server",settings["server"]).toString())
+            .put("tailor",tailor).put("provider",settings.provider).put("model",model).put("thinking",settings.thinking(catalog)).put("server",settings.target()).toString())
         work.enqueueUniqueWork("analysis:${app.store.file.name}:${job.id}",ExistingWorkPolicy.KEEP,request)
         withContext(Dispatchers.Main) { done(saved) }
     }
     fun cancel(job:Job) { active(job)?.let { work.cancelWorkById(it.id) } }
     fun fill(job:Job,done:(Job)->Unit)=action { val filled=app.listing.fill(job);withContext(Dispatchers.Main) { done(filled) } }
-    fun move(job:Job,done:(Job)->Unit)=action(true) { require(active(job)==null);val next=app.store.moveToApplied(job);withContext(Dispatchers.Main) { done(next) } }
+    fun move(job:Job,done:(Job)->Unit)=action(true) { require(active(job)==null);val next=app.store.exclusive {app.store.ensureCurrent(job);app.store.moveToApplied(job)};withContext(Dispatchers.Main) { done(next) } }
     fun delete(job:Job,done:()->Unit)=action { require(active(job)==null);require(!paidPending(job)) {"Recover the pending paid analysis before deleting this job."};app.store.delete(job);withContext(Dispatchers.Main) { done() } }
     fun importResume(uri:Uri,done:(Resume)->Unit)=action {
         val name=fileName(uri);val mime=app.contentResolver.getType(uri).orEmpty()

@@ -9,15 +9,20 @@ import org.json.JSONObject
 import java.net.URI
 import kotlin.coroutines.coroutineContext
 
-class AnalysisEngine(private val http:Http,private val contracts:Contracts,private val vault:Secrets) {
+class AnalysisEngine(private val http:Http,private val contracts:Contracts,private val vault:Secrets,val chat:ChatPlan=ChatPlan(http,vault)) {
     suspend fun analyze(provider:String,model:String,thinking:String,server:String,input:JSONObject,plan:Boolean,progress:suspend (String)->Unit):AnalysisResult {
         return AnalysisResult.parse(generate(provider,model,thinking,server,input,if(plan) "plan" else "match",progress),plan)
     }
     suspend fun generate(provider:String,model:String,thinking:String,server:String,input:JSONObject,kind:String,progress:suspend (String)->Unit):JSONObject {
         val contract=contracts.json.getJSONObject(kind);val instructions=contract.getString("instructions");val schema=contract.getJSONObject("schema")
         val limit=contracts.json.getJSONObject("outputLimits").getJSONObject(kind).optInt(thinking,6000)
+        return runModel(provider,model,thinking,server,input,kind,instructions,schema,limit,progress)
+    }
+    suspend fun runModel(provider:String,model:String,thinking:String,server:String,input:JSONObject,kind:String,
+        instructions:String,schema:JSONObject,limit:Int,progress:suspend (String)->Unit):JSONObject {
         progress("Waiting for $model")
         val text=when(provider) {
+            "chatgpt" -> chat.generate(server,model,thinking,instructions,input,kind,schema)
             "openai" -> {
                 val key=vault.get("openai");require(key.isNotBlank()) { "Add your OpenAI key in Settings." }
                 val response=http.json("https://api.openai.com/v1/responses",JSONObject().put("model",model).put("store",false)

@@ -39,22 +39,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Verify and build
         working-directory: android
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease --console=plain
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assemblePreview assembleRelease --console=plain
       - name: Collect preview
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Zebby-Android-preview.apk
+        run: cp android/app/build/outputs/apk/preview/app-preview.apk Zebby-Android-preview.apk
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Verify native resume files
+      - name: Verify native resumes and mobile workspace
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: cd android && ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.desigrit.zebby.TailoredResumeDeviceTest --console=plain
+          script: |
+            cd android && ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.desigrit.zebby.TailoredResumeDeviceTest,com.desigrit.zebby.MobileWorkspaceTest --console=plain
+            mkdir -p android/app/build/reports/welcome
+            for frame in welcome boards account drive; do adb exec-out run-as com.desigrit.zebby.debug cat files/$frame.png > android/app/build/reports/welcome/$frame.png; done
       - uses: actions/upload-artifact@v4
         with:
           name: Zebby-Android-preview

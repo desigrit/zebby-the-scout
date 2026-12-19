@@ -16,6 +16,14 @@ class CloudSync(private val context:Context,private val store:Store) {
     private fun key(name:String)="${store.file.name}:$name"
     val connected get() = p.getString(key("tree"),null)!=null
     val lastSync get() = p.getString(key("time"),"").orEmpty()
+    fun disconnect() {
+        recover()
+        val tree=p.getString(key("tree"),null)
+        check(p.edit().remove(key("tree")).commit())
+        if (tree!=null && !p.all.any { it.key.endsWith(":tree") && it.value==tree }) {
+            runCatching { resolver.releasePersistableUriPermission(Uri.parse(tree),android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+        }
+    }
     fun files(tree:Uri):List<CloudDocument> {
         val children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree))
         return resolver.query(children,arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_FLAGS),android.os.Bundle.EMPTY,null)?.use { c -> buildList {
@@ -24,6 +32,7 @@ class CloudSync(private val context:Context,private val store:Store) {
     }
     fun connect(tree:Uri,document:CloudDocument) {
         require(document.flags and DocumentsContract.Document.FLAG_SUPPORTS_RENAME != 0) { "This cloud provider cannot safely replace a database. Use Import and Export copy instead." }
+        require(databaseChoice(document.name)) { "Choose the Applications database." }
         val originalHash=hash(document.uri)
         store.importDatabase(document.uri,document.name)
         val hash=store.fingerprint()

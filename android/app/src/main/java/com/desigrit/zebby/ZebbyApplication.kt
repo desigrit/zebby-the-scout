@@ -6,7 +6,9 @@ import com.desigrit.zebby.network.*
 import java.io.File
 
 class ZebbyApplication:Application() {
-    val store by lazy { Store(this) }
+    val store by lazy { Store(this).apply { changed = { sync.schedule() } } }
+    val boards by lazy { BoardStore(store) }
+    val sync by lazy { DriveSync(this) }
     val vault by lazy { Vault(this) }
     val preferences by lazy { Preferences(this) }
     val contracts by lazy { Contracts(this) }
@@ -19,6 +21,7 @@ class ZebbyApplication:Application() {
         // Deliberately excludes exception messages, URLs, requests, keys, resumes and job content.
         val folder=File(filesDir,"logs").apply { mkdirs() };val file=File(folder,"zebby.log")
         if(file.length()>512*1024) file.renameTo(File(folder,"zebby-previous.log"))
-        file.appendText("${now()} $event ${error?.javaClass?.simpleName.orEmpty()}\n")
+        val info=(error as? DatabaseImportError)?.diagnostic.orEmpty()
+        file.appendText("$info ${now()} $event ${error?.javaClass?.simpleName.orEmpty()}\n")
     }
 }
