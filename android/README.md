@@ -72,7 +72,9 @@ Job extraction currently covers Greenhouse, structured JobPosting data and reada
 
 ## Company icons
 
-Zebby matches company names on the device. Unknown employers get an initial. No employer lookup service receives job data. The bundled vector marks come from [SVG Logos](https://github.com/gilbarbara/logos) and [Simple Icons](https://github.com/simple-icons/simple-icons/tree/13.21.0), with each source recorded in its drawable.
+Plans, Applications and Boards match saved company names on the device. The 82 built-in marks work immediately. Zebby downloads each larger library once, in the background, when it finds a matching name. Each request uses the same public file for everyone. An initial fills the space until a logo is available.
+
+The [catalog](company-logos/README.md) combines [SVG Logos](https://github.com/gilbarbara/logos) and [Simple Icons](https://github.com/simple-icons/simple-icons). The original bundled vectors retain their individual source references.
 
 ## Build
 

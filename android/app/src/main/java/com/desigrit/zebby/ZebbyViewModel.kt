@@ -40,6 +40,7 @@ class ZebbyViewModel(application:Application):AndroidViewModel(application) {
     }
     fun saveBoard(b:Board?,company:String,url:String,rule:String,done:()->Unit)=action {
         val next=app.boards.save(b,company,url,rule)
+        app.employerLogos.afterSave(next.company)
         withContext(Dispatchers.Main) {
             done();loadBoards()
             if(next.last==0L) checkBoards(listOf(next))
@@ -141,7 +142,9 @@ class ZebbyViewModel(application:Application):AndroidViewModel(application) {
         require(active(job)==null) { "This job is being analyzed. Cancel analysis to edit it." }
         val previous=app.store.get(job.plan,job.id)
         require(!paidPending(job) || previous?.source()==job.source()) {"Recover the pending paid analysis before changing this job's source."}
-        val saved=app.store.exclusive {app.store.ensureCurrent(job);app.store.save(job)};withContext(Dispatchers.Main) { done(saved) }
+        val saved=app.store.exclusive {app.store.ensureCurrent(job);app.store.save(job)}
+        app.employerLogos.afterSave(saved.company)
+        withContext(Dispatchers.Main) { done(saved) }
         if(app.preferences.provider!="credits" && previous==null && !job.plan && saved.score==null && saved.description.length>=80 && saved["resume_id"].isNotBlank()) withContext(Dispatchers.Main) {analyze(saved,done)}
     }
     fun analyze(job:Job,done:(Job)->Unit={},tailor:Boolean=false)=action {
@@ -151,6 +154,7 @@ class ZebbyViewModel(application:Application):AndroidViewModel(application) {
         require(!tailor || job.plan && (job.score!=null || job["keywords_json"].length>2)) {"Analyze this plan before creating a tailored resume."}
         require(!paidPending(job) || app.store.get(job.plan,job.id)?.source()==job.source()) {"Recover the pending paid analysis before changing this job's source."}
         val saved=app.store.exclusive {app.store.ensureCurrent(job);app.store.save(job)}
+        app.employerLogos.afterSave(saved.company)
         require(saved.description.length >= (if(job.plan) 100 else 80) && saved["resume_id"].isNotBlank()) { "Add a job description and a resume to analyze." }
         require(!saved.plan || saved["listing_url"].isNotBlank()) { "Add a job link before analyzing." }
         val settings=app.preferences;val model=settings.model();val catalog=(if(settings.provider=="chatgpt") app.engine.chat.models(settings.target()) else app.contracts.models).firstOrNull { it.id==model }
@@ -163,7 +167,12 @@ class ZebbyViewModel(application:Application):AndroidViewModel(application) {
     }
     fun cancel(job:Job) { active(job)?.let { work.cancelWorkById(it.id) } }
     fun fill(job:Job,done:(Job)->Unit)=action { val filled=app.listing.fill(job);withContext(Dispatchers.Main) { done(filled) } }
-    fun move(job:Job,done:(Job)->Unit)=action(true) { require(active(job)==null);val next=app.store.exclusive {app.store.ensureCurrent(job);app.store.moveToApplied(job)};withContext(Dispatchers.Main) { done(next) } }
+    fun move(job:Job,done:(Job)->Unit)=action(true) {
+        require(active(job)==null)
+        val next=app.store.exclusive {app.store.ensureCurrent(job);app.store.moveToApplied(job)}
+        app.employerLogos.afterSave(next.company)
+        withContext(Dispatchers.Main) { done(next) }
+    }
     fun delete(job:Job,done:()->Unit)=action { require(active(job)==null);require(!paidPending(job)) {"Recover the pending paid analysis before deleting this job."};app.store.delete(job);withContext(Dispatchers.Main) { done() } }
     fun importResume(uri:Uri,done:(Resume)->Unit)=action {
         val name=fileName(uri);val mime=app.contentResolver.getType(uri).orEmpty()

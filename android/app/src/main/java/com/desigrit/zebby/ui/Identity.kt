@@ -11,7 +11,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.desigrit.zebby.ZebbyApplication
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -19,7 +25,6 @@ import com.desigrit.zebby.R
 import java.util.Locale
 
 /** Match whole employer names only. A job host is often a shared hiring platform. */
-private val corporateSuffix = Regex("""(?:[,\s]+(?:incorporated|inc|corporation|corp|llc|ltd|limited|plc|pbc)\.?)+$""")
 private val marks = mapOf(
     "accenture" to R.drawable.employer_accenture,
     "adidas" to R.drawable.employer_adidas,
@@ -121,19 +126,34 @@ private val darkMat = setOf(R.drawable.employer_sony, R.drawable.employer_robinh
 
 
 internal fun employerIcon(company: String): Int? =
-    marks[company.trim().lowercase(Locale.ROOT).replace(corporateSuffix, "")]
+    marks[employerName(company).withoutLegalSuffix()]
+
+@Composable private fun catalogLogo(company: String): EmployerBitmap? = key(company) {
+    val application = LocalContext.current.applicationContext as? ZebbyApplication
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val initial = remember(application) { application?.employerLogos?.cached(company) }
+    val logo by produceState(initial, application, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            if (value == null) value = application?.employerLogos?.load(company)
+        }
+    }
+    logo
+}
 
 @Composable internal fun EmployerMark(company: String) {
     val logo = remember(company) { employerIcon(company) }
+    val remote = if (logo == null) catalogLogo(company) else null
     val frame = Modifier.size(17.dp)
-    if (logo != null) {
+    if (logo != null || remote != null) {
         val night = MaterialTheme.colorScheme.surface.luminance() < 0.5f
         val mat = when {
-            night && logo in lightMat -> Color.White
-            !night && logo in darkMat -> Color(0xff252422)
+            night && (logo in lightMat || remote?.background == "light") -> Color.White
+            !night && (logo in darkMat || remote?.background == "dark") -> Color(0xff252422)
             else -> null
         }
-        Image(painterResource(logo), null,
+        val painter = if (logo != null) painterResource(logo)
+            else remember(remote) { BitmapPainter(checkNotNull(remote).bitmap.asImageBitmap()) }
+        Image(painter, null,
             if (mat != null) frame.background(mat, RoundedCornerShape(4.dp)).padding(2.dp) else frame)
     } else {
         val initial = remember(company) {
