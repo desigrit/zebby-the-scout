@@ -5,24 +5,26 @@ A native Kotlin and Jetpack Compose companion to Zebby for Windows and Mac, in t
 ## A look inside
 
 <p>
-  <img src="../docs/screenshots/android/plan.png" width="30%" alt="Android Plan analysis with match score and individual ATS keywords" />
-  <img src="../docs/screenshots/android/applications.png" width="30%" alt="Android Applications with status chart and job cards" />
-  <img src="../docs/screenshots/android/settings.png" width="30%" alt="Android Settings with provider, model and named thinking choices" />
+  <img src="../docs/screenshots/android/plans.png" width="24%" alt="Plans grouped by last edit with match scores" />
+  <img src="../docs/screenshots/android/applications.png" width="24%" alt="Android Applications with activity and quick status changes" />
+  <img src="../docs/screenshots/android/boards.png" width="24%" alt="Boards with new openings first" />
+  <img src="../docs/screenshots/android/settings.png" width="24%" alt="Android Settings with provider, model and named thinking choices" />
 </p>
 
-[Tablet layout](../docs/screenshots/android/tablet-applications.png).
+[Plan analysis](../docs/screenshots/android/plan.png) · [Tablet layout](../docs/screenshots/android/tablet-applications.png)
 
 ## What is included
 
-- Plan, Applications and Settings, with Ember light and dark themes.
+- Plan, Applications, Boards and Settings, with five themes in light and dark modes.
 - A welcome screen with Create database and Open existing database. Existing workspaces reopen on upgrade.
-- Phone navigation and tablet navigation rail with an application inspector.
+- A compact phone dock with the active destination labeled. Tablets keep a navigation rail and application inspector.
 - Job extraction, reusable PDF/DOCX/text resumes, editable summaries, ATS keywords, resume themes, match explanations and per-item copy.
 - Create tailored Word and PDF resumes from an analyzed Plan. Open each file or save a copy through Android's file picker.
 - Move to Applied reuses the existing score and resume. All application fields remain optional.
-- Search, company/status filters, notes, recent locations and a 30-day stacked activity chart.
+- Plans grouped by local edit date. Applications show the role, employer and match together. Tap a status to change it without opening the application.
+- Tap the compact 30-day chart for daily counts. Search, filter by company or status, or sort by match.
 - Choose a ChatGPT account and model, use an OpenAI or Anthropic key, connect to Ollama, or use Zebby credits.
-- Buy credits and Manage credits sit together in Settings, regardless of the selected analysis provider.
+- Open **Settings > Zebby credits** to buy or manage credits. Open **Settings > Workspace** to connect storage.
 - Background analysis with progress, cancellation and a notification. Only the analyzed record is protected; other screens remain available.
 - Connect OneDrive or Google Drive to sync an existing desktop workspace. Import and export are also available offline.
 - Check job boards from the phone, see new and previously checked listings, and start a Plan from a role.
@@ -66,6 +68,10 @@ ChatGPT supplies its own model list and thinking levels. API and credit models u
 ChatGPT sign-in opens in your system browser. Return to Zebby after approval. Switch accounts or refresh the models available to your plan from Settings. Quotes and reservations use the existing backend. A durable request receipt recovers a completed result after a lost response without a second charge. Recover a pending paid result before editing or deleting its source. Real payments and paid inference have not been exercised from the Android build.
 
 Job extraction currently covers Greenhouse, structured JobPosting data and readable page content. Some sites block automated reading or render their description only in JavaScript; paste the description when extraction cannot retrieve it. The complete set of desktop site-specific adapters is not yet ported.
+
+## Company icons
+
+Zebby matches company names on the device. Unknown employers get an initial. No employer lookup service receives job data. The bundled vector marks come from [SVG Logos](https://github.com/gilbarbara/logos) and [Simple Icons](https://github.com/simple-icons/simple-icons/tree/13.21.0), with each source recorded in its drawable.
 
 ## Build
 

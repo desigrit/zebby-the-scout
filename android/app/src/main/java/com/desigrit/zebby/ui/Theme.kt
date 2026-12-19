@@ -29,9 +29,33 @@ private val dark = darkColorScheme(
     surfaceContainerHigh=Color(0xFF35302D),surfaceVariant=Color(0xFF332D29),onSurfaceVariant=Color(0xFFBDB8B2),
     outline=Color(0xFF89817A),outlineVariant=Color(0xFF4F4A48),error=Color(0xFFF5B3A6),errorContainer=Color(0xFF4C302A),onErrorContainer=Color(0xFFF5B3A6))
 
-@Composable fun ZebbyTheme(appearance:String,content:@Composable ()->Unit) {
+internal data class Palette(val name: String, val accent: Color, val night: Color, val paper: Color, val nightPaper: Color)
+internal val palettes = listOf(
+    Palette("Ember", Color(0xFFA6442B), Color(0xFFFFAC8C), Color(0xFFF8F6F3), Color(0xFF23211F)),
+    Palette("Pine", Color(0xFF236752), Color(0xFF84D7B5), Color(0xFFEFF5EF), Color(0xFF1E2723)),
+    Palette("Ink", Color(0xFF3F5D98), Color(0xFFA2C0FF), Color(0xFFF0F3F9), Color(0xFF1E222C)),
+    Palette("Plum", Color(0xFF79436B), Color(0xFFEBA8D7), Color(0xFFF6F0F4), Color(0xFF2A2028)),
+    Palette("Ochre", Color(0xFF8B5A17), Color(0xFFF2BD7D), Color(0xFFF8F2E8), Color(0xFF27221B))
+)
+internal fun paletteFor(value: String) = palettes.find { it.name == value } ?: palettes.first()
+
+@Composable fun ZebbyTheme(appearance: String, palette: String = "", content: @Composable () -> Unit) {
     val night=appearance=="dark" || appearance!="light" && isSystemInDarkTheme()
-    val colors=if(night) dark else light
+    val base = if (night) dark else light
+    val selected = paletteFor(palette)
+    val accent = if (night) selected.night else selected.accent
+    val paper = if (night) selected.nightPaper else selected.paper
+    fun tint(fraction: Float) = androidx.compose.ui.graphics.lerp(paper, accent, fraction)
+    val colors = base.copy(
+        primary = accent, primaryContainer = tint(if (night) .17f else .095f),
+        onPrimaryContainer = if (night) accent else androidx.compose.ui.graphics.lerp(accent, Color.Black, .24f),
+        background = paper, surface = paper, surfaceTint = accent,
+        surfaceContainerLow = tint(.035f), surfaceContainer = tint(.065f), surfaceContainerHigh = tint(.10f),
+        surfaceVariant = tint(.06f), secondaryContainer = tint(.08f),
+        outlineVariant = androidx.compose.ui.graphics.lerp(paper, base.onSurface, .12f),
+        onSurfaceVariant = if (night) Color(0xffc3bfb9) else Color(0xff68635f),
+        tertiary = if (night) Color(0xff79d1af) else Color(0xff177154)
+    )
     val view=LocalView.current
     if(!view.isInEditMode) SideEffect {
         var context=view.context

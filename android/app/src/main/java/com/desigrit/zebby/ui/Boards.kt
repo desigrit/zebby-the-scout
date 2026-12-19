@@ -17,6 +17,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desigrit.zebby.UiState
 import com.desigrit.zebby.ZebbyViewModel
@@ -39,7 +41,7 @@ internal fun checkedLabel(at:String,now:Instant):String=runCatching {
     }
 }.getOrDefault("Not checked")
 
-@Composable fun BoardsScreen(vm:ZebbyViewModel,state:UiState,plan:(Board,Posting)->Unit) {
+@Composable fun BoardsScreen(vm:ZebbyViewModel,state:UiState,query:String,clear:()->Unit,adding:Boolean,added:()->Unit,plan:(Board,Posting)->Unit) {
     val boards by vm.boardList.collectAsStateWithLifecycle()
     val checks by vm.checks.collectAsStateWithLifecycle()
     var show by remember { mutableStateOf(false) }
@@ -62,30 +64,110 @@ internal fun checkedLabel(at:String,now:Instant):String=runCatching {
         }
     }
     fun edit(board:Board?) { editing=board;show=true;vm.clearError() }
-    if(boards.isEmpty()) EmptyState(Icons.Outlined.ViewAgenda,"Follow a careers page","Keep an eye on openings at your favorite companies.","Add board") { edit(null) }
-    else LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=20.dp,vertical=10.dp)) {
+    LaunchedEffect(adding) { if (adding) { edit(null); added() } }
+    val visible = boards.filter { "${it.company} ${it.newestTitle} ${it.url}".contains(query.trim(), true) }
+    val scroll = rememberLazyListState()
+    LaunchedEffect(query) { if (query.isNotEmpty()) scroll.scrollToItem(0) }
+    if (boards.isEmpty()) EmptyState(Icons.Outlined.ViewAgenda, "Follow a careers page",
+        "Keep an eye on openings at your favorite companies.", "Add board") { edit(null) }
+    else if (visible.isEmpty()) EmptyState(Icons.Outlined.SearchOff, "No matching boards", "Try a different company.", "Clear search", clear)
+    else LazyColumn(Modifier.fillMaxSize(), state = scroll, contentPadding = PaddingValues(horizontal = 20.dp)) {
         item {
-            Row(Modifier.fillMaxWidth().padding(bottom=16.dp),verticalAlignment=Alignment.CenterVertically) {
-                TextButton(onClick={if(checks.isEmpty()) vm.checkBoards(boards) else checks.keys.forEach(vm::stopBoard)}) {
-                    Icon(if(checks.isEmpty()) Icons.Outlined.Refresh else Icons.Outlined.Stop,null,Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if(checks.isEmpty()) "Check all" else "Stop all")
-                }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val count = visible.size
+                SmallLabel("$count " + (if (count == 1) "board" else "boards") + " · ${visible.sumOf { it.added }} new")
                 Spacer(Modifier.weight(1f))
-                Button(onClick={edit(null)},shape=MaterialTheme.shapes.small) {
-                    Icon(Icons.Outlined.Add,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text("Add board")
+                TextButton(onClick = { if (checks.isEmpty()) vm.checkBoards(boards) else checks.keys.forEach(vm::stopBoard) },
+                    contentPadding = PaddingValues(horizontal = 3.dp)) {
+                    Icon(if (checks.isEmpty()) Icons.Outlined.Refresh else Icons.Outlined.Stop, null, Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (checks.isEmpty()) "Check all" else "Stop all")
                 }
             }
         }
-        boards.forEach { board ->
-            item(key=board.id) {
-                HorizontalDivider()
-                BoardHeading(board,tick,checks[board.id],expanded==board.id,
-                    toggle={expanded=if(expanded==board.id) "" else board.id},
-                    edit={edit(board)},check={vm.checkBoards(listOf(board))},stop={vm.stopBoard(board.id)},
-                    remove={vm.action {vm.app.boards.remove(board);vm.loadBoards()}})
+        val groups = visible.groupBy {
+            when {
+                it.added > 0 -> "New listings"
+                it.error.isNotBlank() -> "Check incomplete"
+                it.last == 0L -> "Not checked"
+                else -> "Up to date"
             }
-            if(active==board) {
+        }
+        for (label in listOf("New listings", "Check incomplete", "Not checked", "Up to date")) {
+            val group = groups[label] ?: continue
+            item(key = "heading:$label") { BriefHeading(label) }
+            items(group, key = { it.id }) { board ->
+                val progress = checks[board.id]
+                Row(Modifier.fillMaxWidth().heightIn(min = 65.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).clickable { expanded = board.id }.heightIn(min = 60.dp).padding(vertical = 9.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val fresh = board.added > 0 && board.newestTitle.isNotBlank()
+                            val time = if (progress == null) checkedLabel(board.checked, tick)
+                                else if (board.last == 0L) "Indexing" else progress
+                            if (fresh) {
+                                RoleHeading(board.newestTitle)
+                                EmployerLine(board.company, detail = time)
+                            } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                EmployerMark(board.company)
+                                Column {
+                                    RoleHeading(board.company)
+                                    SmallLabel(time)
+                                }
+                            }
+                            if (board.error.isNotEmpty() && progress == null)
+                                Text(board.error, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (board.last > 0L) Text(if (board.added > 0) "${board.added} new" else "${board.matched} checked",
+                            color = if (board.added > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Icon(Icons.Outlined.ChevronRight, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (progress == null) ActionIcon(Icons.Outlined.Refresh, "Check " + board.company) { vm.checkBoards(listOf(board)) }
+                    else ActionIcon(Icons.Outlined.Stop, "Stop " + board.company) { vm.stopBoard(board.id) }
+                }
+            }
+        }
+    }
+    if (active != null) {
+        val board = active
+        val uri = LocalUriHandler.current
+        var confirm by remember(board.id) { mutableStateOf(false) }
+        ModalBottomSheet(onDismissRequest = { expanded = "" }, containerColor = MaterialTheme.colorScheme.surface,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 22.dp, end = 22.dp, bottom = 26.dp)) {
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(board.company, style = MaterialTheme.typography.titleLarge)
+                            if (board.last > 0L) SmallLabel("${board.matched} " + if (board.matched == 1) "listing checked" else "listings checked")
+                        }
+                        ActionIcon(Icons.Outlined.Edit, "Edit " + board.company, board.id !in checks) { expanded = ""; edit(board) }
+                        Box {
+                            ActionIcon(Icons.Outlined.DeleteOutline, "Remove " + board.company, board.id !in checks) { confirm = true }
+                            DropdownMenu(expanded = confirm, onDismissRequest = { confirm = false }) {
+                                Text("Remove " + board.company + " and its history?", Modifier.widthIn(max = 280.dp).padding(16.dp))
+                                Row(Modifier.align(Alignment.End)) {
+                                    TextButton(onClick = { confirm = false }) { Text("Cancel") }
+                                    TextButton(onClick = {
+                                        confirm = false; expanded = ""
+                                        vm.action { vm.app.boards.remove(board); vm.loadBoards() }
+                                    }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+                                }
+                            }
+                        }
+                        ActionIcon(Icons.Outlined.Close, "Close listings") { expanded = "" }
+                    }
+                    val host = runCatching { publicLink(board.url).host.removePrefix("www.") }.getOrNull()
+                    if (host != null) TextButton(onClick = {
+                        runCatching { uri.openUri(board.url) }.onFailure { vm.action { error("Couldn’t open this board.") } }
+                    }, contentPadding = PaddingValues(0.dp)) {
+                        Text(host, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Icon(Icons.Outlined.OpenInNew, null, Modifier.padding(start = 6.dp).size(15.dp))
+                    }
+                    if (board.error.isNotBlank()) Text(board.error, color = MaterialTheme.colorScheme.error)
+                }
                 val results=listings
                 if(failed) item {
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
@@ -106,12 +188,11 @@ internal fun checkedLabel(at:String,now:Instant):String=runCatching {
                             Row(Modifier.fillMaxWidth().heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Text(if(fresh) "New listings" else "Existing listings checked",Modifier.weight(1f),
                                     style=MaterialTheme.typography.labelLarge,fontWeight=FontWeight.SemiBold)
-                                if(fresh && group.isNotEmpty()) TextButton(onClick={vm.action {vm.app.boards.reviewed(board);vm.loadBoards()}}) { Text("Mark reviewed") }
+                                if(fresh && group.isNotEmpty()) TextButton(onClick={expanded="";vm.action {vm.app.boards.reviewed(board);vm.loadBoards()}}) { Text("Mark reviewed") }
                             }
                             if(group.isEmpty()) SmallLabel("None",Modifier.padding(bottom=12.dp))
                         }
                         items(group) { job ->
-                            val uri=LocalUriHandler.current
                             val valid=remember(job.url) {runCatching { publicLink(job.url) }.isSuccess}
                             Row(Modifier.fillMaxWidth().heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f).clickable(enabled=valid) {
@@ -149,53 +230,5 @@ internal fun checkedLabel(at:String,now:Instant):String=runCatching {
                 }
             }
         }
-    }
-}
-
-@Composable private fun BoardHeading(board:Board,tick:Instant,progress:String?,open:Boolean,
-    toggle:()->Unit,edit:()->Unit,check:()->Unit,stop:()->Unit,remove:()->Unit) {
-    var confirm by remember {mutableStateOf(false)}
-    val uri=LocalUriHandler.current
-    Column(Modifier.padding(vertical=12.dp)) {
-        Row(verticalAlignment=Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(board.company,style=MaterialTheme.typography.titleMedium)
-                val host=runCatching {publicLink(board.url).host.removePrefix("www.")}.getOrNull()
-                if(host!=null) Text(host,Modifier.clickable {runCatching {uri.openUri(board.url)}},style=MaterialTheme.typography.bodySmall,
-                    maxLines=1,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            ActionIcon(Icons.Outlined.Edit,"Edit "+board.company,progress==null,edit)
-            Box {
-                ActionIcon(Icons.Outlined.Close,"Remove "+board.company,progress==null) {confirm=true}
-                DropdownMenu(expanded=confirm,onDismissRequest={confirm=false}) {
-                    Text("Remove "+board.company+" and its history?",Modifier.widthIn(max=280.dp).padding(16.dp))
-                    Row(Modifier.align(Alignment.End)) {
-                        TextButton(onClick={confirm=false}) {Text("Cancel")}
-                        TextButton(onClick={confirm=false;remove()}) {Text("Remove",color=MaterialTheme.colorScheme.error)}
-                    }
-                }
-            }
-        }
-        Row(verticalAlignment=Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).clickable(enabled=board.last>0,onClick=toggle).padding(vertical=10.dp)) {
-                if(progress!=null) Text(if(board.last==0L) "Indexing" else progress,color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelLarge)
-                else if(board.last>0) {
-                    val count=if(board.added==0) "No new listings" else if(board.added==1) "1 new listing" else board.added.toString()+" new listings"
-                    Text(count,color=if(board.added>0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.labelLarge)
-                    Row(verticalAlignment=Alignment.CenterVertically) {
-                        SmallLabel(board.matched.toString()+if(board.matched==1) " listing checked" else " listings checked")
-                        Icon(if(open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,if(open) "Hide listings" else "Show listings",Modifier.size(18.dp))
-                    }
-                }
-                if(board.last!=0L) SmallLabel(checkedLabel(board.checked,tick))
-            }
-            TextButton(onClick=if(progress==null) check else stop) {
-                if(progress==null) Icon(Icons.Outlined.Refresh,null,Modifier.size(17.dp))
-                else CircularProgressIndicator(Modifier.size(15.dp),strokeWidth=2.dp)
-                Spacer(Modifier.width(6.dp))
-                Text(if(progress==null) "Check" else "Stop")
-            }
-        }
-        if(board.error.isNotEmpty() && progress==null) Text("Check incomplete. "+board.error,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
     }
 }

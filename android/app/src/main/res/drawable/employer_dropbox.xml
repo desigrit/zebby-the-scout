@@ -1,0 +1,22 @@
+<!-- Source: github.com/gilbarbara/logos/blob/main/logos/dropbox.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="15.33dp"
+    android:viewportWidth="256"
+    android:viewportHeight="218">
+  <path
+      android:pathData="M63.99,0l-63.99,40.77l63.99,40.77l64.01,-40.77z"
+      android:fillColor="#0061FF"/>
+  <path
+      android:pathData="M192,0l-64,40.78l64,40.78l64,-40.78z"
+      android:fillColor="#0061FF"/>
+  <path
+      android:pathData="M0,122.32l63.99,40.77l64.01,-40.77l-64.01,-40.77z"
+      android:fillColor="#0061FF"/>
+  <path
+      android:pathData="M192,81.55l-64,40.77l64,40.77l64,-40.77z"
+      android:fillColor="#0061FF"/>
+  <path
+      android:pathData="M64,176.77l64.01,40.77l63.99,-40.77l-63.99,-40.77z"
+      android:fillColor="#0061FF"/>
+</vector>

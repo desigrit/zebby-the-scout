@@ -79,44 +79,56 @@ import java.time.format.DateTimeFormatter
 }
 @Composable fun StatusPicker(job: Job, enabled: Boolean, onSelect: (Job) -> Unit) {
     var open by remember(job.id, enabled) { mutableStateOf(false) }
-    var interviews by remember(job.id) { mutableStateOf(false) }
-    var stages by remember(job.id) { mutableStateOf(false) }
-    fun choose(status: JobStatus, stage: RejectionStage? = null) {
-        open = false
-        onSelect(job.withStatus(status, stage))
-    }
     ExposedDropdownMenuBox(expanded = open, onExpandedChange = {
-        if (enabled) { stages = false; interviews=false; open = it }
+        if (enabled) { open = it }
     }) {
         OutlinedTextField(value = job.statusLabel, onValueChange = {}, readOnly = true, enabled = enabled,
             label = { Text("Status") }, modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) })
         ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if(interviews) {
-                DropdownMenuItem(text={Text("Interview scheduled")},leadingIcon={Icon(Icons.Outlined.ArrowBack,"Back to statuses")},onClick={interviews=false})
-                InterviewType.entries.forEach { type ->
-                    DropdownMenuItem(text={Text(type.label)},onClick={open=false;onSelect(job.withStatus(JobStatus.Interview,interview=type))},
-                        trailingIcon={if(job.interviewType==type) Icon(Icons.Outlined.Check,"Selected")})
-                }
-                DropdownMenuItem(text={Text("Type unspecified")},onClick={choose(JobStatus.Interview)})
-            } else if (stages) {
-                DropdownMenuItem(text = { Text("Rejected") }, leadingIcon = { Icon(Icons.Outlined.ArrowBack, "Back to statuses") },
-                    onClick = { stages = false })
-                RejectionStage.entries.forEach { stage ->
-                    DropdownMenuItem(text = { Text(stage.label) }, onClick = { choose(JobStatus.Rejected, stage) },
-                        trailingIcon = { if (job.rejectionStage == stage) Icon(Icons.Outlined.Check, "Selected") })
-                }
-                DropdownMenuItem(text = { Text("Stage unspecified") }, onClick = { choose(JobStatus.Rejected) },
-                    trailingIcon = { if (job.status == JobStatus.Rejected && job.rejectionStage == null) Icon(Icons.Outlined.Check, "Selected") })
-            } else JobStatus.entries.forEach { status ->
-                DropdownMenuItem(text = { Text(status.label) },
-                    onClick = { if (status == JobStatus.Rejected) stages = true else if(status==JobStatus.Interview) interviews=true else choose(status) },
-                    trailingIcon = {
-                        if (status == JobStatus.Rejected || status==JobStatus.Interview) Icon(Icons.Outlined.ChevronRight, "Choose stage")
-                        else if (status == job.status) Icon(Icons.Outlined.Check, "Selected")
-                    })
-            }
+            StatusChoices(job) { open = false; onSelect(it) }
         }
+    }
+}
+
+@Composable internal fun StageIcon(status: JobStatus) {
+    val icon = when (status) {
+        JobStatus.Applied -> Icons.Outlined.Adjust
+        JobStatus.HeardBack -> Icons.Outlined.ChatBubbleOutline
+        JobStatus.Interview -> Icons.Outlined.EventAvailable
+        JobStatus.Rejected -> Icons.Outlined.RemoveCircleOutline
+        JobStatus.Offer -> Icons.Outlined.StarOutline
+    }
+    Icon(icon, null, Modifier.size(16.dp), tint = statusColor(status))
+}
+
+@Composable internal fun StatusChoices(job: Job, onSelect: (Job) -> Unit) {
+    var interviews by remember(job.id) { mutableStateOf(false) }
+    var stages by remember(job.id) { mutableStateOf(false) }
+    fun choose(status: JobStatus, stage: RejectionStage? = null) = onSelect(job.withStatus(status, stage))
+    if(interviews) {
+        DropdownMenuItem(text={Text("Interview scheduled")},leadingIcon={Icon(Icons.Outlined.ArrowBack,"Back to statuses")},onClick={interviews=false})
+        InterviewType.entries.forEach { type ->
+            DropdownMenuItem(text={Text(type.label)},onClick={onSelect(job.withStatus(JobStatus.Interview,interview=type))},
+                trailingIcon={if(job.interviewType==type) Icon(Icons.Outlined.Check,"Selected")})
+        }
+        DropdownMenuItem(text={Text("Type unspecified")},onClick={choose(JobStatus.Interview)})
+    } else if (stages) {
+        DropdownMenuItem(text = { Text("Rejected") }, leadingIcon = { Icon(Icons.Outlined.ArrowBack, "Back to statuses") },
+            onClick = { stages = false })
+        RejectionStage.entries.forEach { stage ->
+            DropdownMenuItem(text = { Text(stage.label) }, onClick = { choose(JobStatus.Rejected, stage) },
+                trailingIcon = { if (job.rejectionStage == stage) Icon(Icons.Outlined.Check, "Selected") })
+        }
+        DropdownMenuItem(text = { Text("Stage unspecified") }, onClick = { choose(JobStatus.Rejected) },
+            trailingIcon = { if (job.status == JobStatus.Rejected && job.rejectionStage == null) Icon(Icons.Outlined.Check, "Selected") })
+    } else JobStatus.entries.forEach { status ->
+        DropdownMenuItem(text = { Text(status.label) }, leadingIcon = { StageIcon(status) },
+            onClick = { if (status == JobStatus.Rejected) stages = true else if(status==JobStatus.Interview) interviews=true else choose(status) },
+            trailingIcon = {
+                if (status == JobStatus.Rejected || status==JobStatus.Interview) Icon(Icons.Outlined.ChevronRight, "Choose stage")
+                else if (status == job.status) Icon(Icons.Outlined.Check, "Selected")
+            })
     }
 }
 

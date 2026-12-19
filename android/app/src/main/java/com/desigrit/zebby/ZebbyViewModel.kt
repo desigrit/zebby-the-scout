@@ -135,7 +135,9 @@ class ZebbyViewModel(application:Application):AndroidViewModel(application) {
     fun paidPending(job:Job)=app.credits.pending("${app.store.file.name}:${if(job.plan) "plan" else "match"}:${job.id}") || job.plan && app.credits.pending("${app.store.file.name}:resume:${job.id}")
     fun anyActive()=checks.value.isNotEmpty() || state.value.runs.any { !it.state.isFinished }
     fun ensureIdle() { require(!anyActive()) { "Wait for analysis to finish, or cancel it, before switching or syncing databases." } }
-    fun save(job:Job,done:(Job)->Unit={})=action(true) {
+    fun save(job:Job,done:(Job)->Unit={})=persist(job,true,done)
+    fun updateStatus(job:Job,done:(Job)->Unit={})=persist(job,false,done)
+    private fun persist(job:Job,notify:Boolean,done:(Job)->Unit)=action(notify) {
         require(active(job)==null) { "This job is being analyzed. Cancel analysis to edit it." }
         val previous=app.store.get(job.plan,job.id)
         require(!paidPending(job) || previous?.source()==job.source()) {"Recover the pending paid analysis before changing this job's source."}

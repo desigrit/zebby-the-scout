@@ -6,13 +6,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -70,100 +65,110 @@ fun thinkingLabel(value:String)=when(value) {"xhigh"->"Extra high";"max"->"Maxim
         withContext(Dispatchers.Main) {modelNames=available;levels=capabilities;serverMessage=if(available.isEmpty()) "Connected. No models are installed on this server." else "Connected · ${available.size} models"}
     } }
     LaunchedEffect(server) {if(server!=settings["server"]) {delay(800);runCatching {com.desigrit.zebby.network.AnalysisEngine.normalizeServer(server)}.onSuccess {settings.put("server",it);settings.put("server-thinking","[]");levels=emptyList();serverMessage=""}}}
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=24.dp).padding(bottom=32.dp),verticalArrangement=Arrangement.spacedBy(28.dp)) {
-        Section("Analysis") {
-            Selector("Analyze with",mapOf("credits" to "Zebby credits","chatgpt" to "ChatGPT plan","openai" to "OpenAI API key","anthropic" to "Anthropic API key","ollama" to "Local server")[provider].orEmpty(),
-                listOf("credits" to "Zebby credits","chatgpt" to "ChatGPT plan","openai" to "OpenAI API key","anthropic" to "Anthropic API key","ollama" to "Local server")) {value -> vm.action {settings.provider=value}}
-            if(provider=="chatgpt") ChatControl(vm,state)
-            if(provider=="ollama") {
-                Field("Server URL",server,keyboard=androidx.compose.ui.text.input.KeyboardType.Uri) {server=it}
-                TextButton(onClick=::testServer,enabled=server.isNotBlank() && !state.busy) {Icon(Icons.Outlined.Cable,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text("Test connection")}
-                if(serverMessage.isNotBlank()) SmallLabel(serverMessage)
-                if(modelNames.isEmpty()) SmallLabel("Use your computer's network address. The server and phone must be able to reach each other.")
-                else Selector("Model",model,modelNames.map {it to it}) {value -> vm.action {settings.setModel(value);val capabilities=vm.app.engine.serverThinking(server,value);settings.put("server-thinking",JSONArray(capabilities).toString());withContext(Dispatchers.Main) {levels=capabilities}}}
-            } else if(options.isNotEmpty()) {
-                val selectedLabel=(selectedModel?.name ?: model)+if(premiumLocked && selectedModel?.premium==true) " · Locked" else ""
-                Selector("Model",selectedLabel,options.map {it.id to (it.name+if(premiumLocked && it.premium) " · Locked" else "")}) {value->
-                    if(premiumLocked && options.any {it.id==value && it.premium}) onBuyPremium() else vm.action {settings.setModel(value)}
-                }
-                if(premiumLocked) SmallLabel(vm.app.contracts.json.getString("premiumPackMessage"))
-            }
-            if(thinking.size>1) ThinkingControl(thinking,settings.thinking(selectedModel)) {value -> vm.action {settings.setThinking(value)}}
-            if(provider in listOf("openai","anthropic")) {
-                KeyControl(provider,vm)
-                SmallLabel("Billed to your API account.")
-            }
-        }
-        HorizontalDivider()
-        Section("Credits") {CreditSummary(vm,onBuy)}
-        HorizontalDivider()
-        Section("Database") {
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {Icon(Icons.Outlined.Storage,null);Column(Modifier.weight(1f)) {Text(if(state.hasDatabase) vm.app.store.name else "No database selected",style=MaterialTheme.typography.bodyLarge);if(state.hasDatabase) SmallLabel("A private working copy on this device")}}
-            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                TextButton(enabled=!vm.anyActive(),onClick={import.launch(arrayOf("*/*"))}) {Icon(Icons.Outlined.FileOpen,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text("Import")}
-                TextButton(enabled=state.hasDatabase && !vm.anyActive(),onClick={export.launch("Zebby-${java.time.LocalDate.now()}.sqlite")}) {Icon(Icons.Outlined.IosShare,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text("Export copy")}
-                TextButton(enabled=!vm.anyActive(),onClick={newDatabase=true}) {Text("Create new")}
-            }
-            TextButton(enabled=!vm.anyActive(),onClick={workspaceList=vm.app.store.workspaces().map {it.name}}) {Text("Saved on this device")}
-            val syncArea=remember { BringIntoViewRequester() }
-            Column(Modifier.bringIntoViewRequester(syncArea),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                DriveControls(vm,state)
-            }
-            LaunchedEffect(showSync) {
-                if(showSync) {
-                    withFrameNanos { }
-                    syncArea.bringIntoView()
-                    onSyncShown()
-                }
-            }
-            if(vm.app.cloud.connected) {
-                SmallLabel("Last synced ${vm.app.cloud.lastSync.take(16).replace('T',' ')}")
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(enabled=!vm.anyActive() && !state.busy,onClick={vm.action(true) {vm.ensureIdle();vm.app.cloud.push()}}) {Text("Save to cloud")}
-                    TextButton(enabled=!vm.anyActive() && !state.busy,onClick={vm.action {vm.ensureIdle();vm.app.cloud.pull()}}) {Text("Load from cloud")}
-                }
-                FlowRow {
-                    TextButton(enabled=!vm.anyActive(),onClick={folder.launch(null)}) { Text("Reconnect folder") }
-                    TextButton(onClick={ vm.action { vm.app.cloud.disconnect() } }) { Text("Disconnect folder") }
-                }
-            }
-            if(vm.app.sync.info().provider.isBlank() && !vm.app.cloud.connected) {
-                TextButton(enabled=!vm.anyActive(),onClick={folder.launch(null)}) {Icon(Icons.Outlined.CloudSync,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text("Use a device folder")}
+    val providers = linkedMapOf("credits" to "Zebby credits", "chatgpt" to "ChatGPT plan", "openai" to "OpenAI API key",
+        "anthropic" to "Anthropic API key", "ollama" to "Local server")
+    val appearance = settings["appearance"].ifBlank { "system" }
+    val sync = vm.app.sync.info()
+    val where = when {
+        sync.conflict != null -> "Resolve conflict"
+        sync.error.isNotBlank() -> "Review sync"
+        sync.paused -> "Paused"
+        sync.provider.isNotBlank() -> sync.provider
+        vm.app.cloud.connected -> "Device folder"
+        else -> "On device"
+    }
+    val wallet = runCatching { vm.app.credits.cachedWallet() }.getOrNull()
+    val creditLabel = if (wallet != null && wallet.optLong("purchased") > 0)
+        credits((wallet.optLong("balance") - wallet.optLong("reserved")).coerceAtLeast(0)) + " left" else "Manage"
+    var panel by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(showSync) {
+        if (showSync) { panel = "Workspace"; onSyncShown() }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 21.dp).padding(bottom = 24.dp)) {
+        GroupLabel("Analysis")
+        ChoiceRow("Analyze with", providers[provider].orEmpty(), providers.toList()) { value -> vm.action { settings.provider = value } }
+        if(provider=="chatgpt") ChatControl(vm,state)
+        if(provider=="ollama") {
+            Field("Server URL",server,keyboard=androidx.compose.ui.text.input.KeyboardType.Uri) {server=it}
+            TextButton(onClick=::testServer,enabled=server.isNotBlank() && !state.busy) {Icon(Icons.Outlined.Cable,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text("Test connection")}
+            if(serverMessage.isNotBlank()) SmallLabel(serverMessage)
+            if(modelNames.isEmpty()) SmallLabel("Use your computer's network address. The server and phone must be able to reach each other.")
+            else ChoiceRow("Model",model,modelNames.map {it to it}) {value -> vm.action {settings.setModel(value);val capabilities=vm.app.engine.serverThinking(server,value);settings.put("server-thinking",JSONArray(capabilities).toString());withContext(Dispatchers.Main) {levels=capabilities}}}
+        } else if(options.isNotEmpty()) {
+            val selectedLabel=(selectedModel?.name ?: model)+if(premiumLocked && selectedModel?.premium==true) " · Locked" else ""
+            ChoiceRow("Model",selectedLabel,options.map {it.id to (it.name+if(premiumLocked && it.premium) " · Locked" else "")}) {value->
+                if(premiumLocked && options.any {it.id==value && it.premium}) onBuyPremium() else vm.action {settings.setModel(value)}
             }
         }
-        HorizontalDivider()
-        Section("Appearance") {Selector("Theme",mapOf("" to "System","system" to "System","light" to "Light","dark" to "Dark")[settings["appearance"]].orEmpty(),listOf("system" to "System","light" to "Light","dark" to "Dark")) {vm.action {settings.put("appearance",it)}}}
-        HorizontalDivider()
-        Section("Help") {
-            TextButton(onClick={logs.launch("Zebby-logs.txt")}) {Icon(Icons.Outlined.BugReport,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text("Export error logs")}
-            TextButton(onClick={uriHandler.openUri("https://github.com/desigrit/zebby-the-scout/issues")}) {Icon(Icons.Outlined.OpenInNew,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text("Report an issue")}
-            SmallLabel("Zebby for Android ${BuildConfig.VERSION_NAME}")
+        if (thinking.size > 1) {
+            val choice = settings.thinking(selectedModel)
+            GroupLabel("Thinking")
+            ThinSegments(thinking, choice) { value -> vm.action { settings.setThinking(value) } }
+        }
+        if(provider in listOf("openai","anthropic")) {
+            KeyControl(provider,vm)
+            SmallLabel("Billed to your API account.")
+        }
+        GroupLabel("Preferences")
+        PreferenceRow("Workspace", where, Icons.Outlined.CloudSync) { panel = "Workspace" }
+        PreferenceRow("Zebby credits", creditLabel, Icons.Outlined.AccountBalanceWallet) { panel = "Zebby credits" }
+        PreferenceRow("Appearance", thinkingLabel(appearance), Icons.Outlined.Contrast) { panel = "Appearance" }
+        ThemeChoices(paletteFor(settings["palette"])) { vm.action { settings.put("palette", it) } }
+        Spacer(Modifier.height(8.dp))
+        PreferenceRow("Help", BuildConfig.VERSION_NAME, Icons.Outlined.HelpOutline) { panel = "Help" }
+    }
+    if (panel.isNotEmpty()) ModalBottomSheet(onDismissRequest = { panel = "" },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(panel, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                ActionIcon(Icons.Outlined.Close, "Close " + panel) { panel = "" }
+            }
+            if (state.error.isNotBlank()) ErrorBanner(state.error, vm::clearError)
+            when (panel) {
+                "Workspace" -> {
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {Icon(Icons.Outlined.Storage,null);Column(Modifier.weight(1f)) {Text(if(state.hasDatabase) vm.app.store.name else "No database selected",style=MaterialTheme.typography.bodyLarge);}}
+                    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        TextButton(enabled=!vm.anyActive(),onClick={import.launch(arrayOf("*/*"))}) {Icon(Icons.Outlined.FileOpen,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text("Import")}
+                        TextButton(enabled=state.hasDatabase && !vm.anyActive(),onClick={export.launch("Zebby-${java.time.LocalDate.now()}.sqlite")}) {Icon(Icons.Outlined.IosShare,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text("Export copy")}
+                        TextButton(enabled=!vm.anyActive(),onClick={newDatabase=true}) {Text("Create new")}
+                    }
+                    TextButton(enabled=!vm.anyActive(),onClick={workspaceList=vm.app.store.workspaces().map {it.name}}) {Text("Saved on this device")}
+                    DriveControls(vm,state)
+                    if(vm.app.cloud.connected) {
+                        SmallLabel("Last synced ${vm.app.cloud.lastSync.take(16).replace('T',' ')}")
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(enabled=!vm.anyActive() && !state.busy,onClick={vm.action(true) {vm.ensureIdle();vm.app.cloud.push()}}) {Text("Save to cloud")}
+                            TextButton(enabled=!vm.anyActive() && !state.busy,onClick={vm.action {vm.ensureIdle();vm.app.cloud.pull()}}) {Text("Load from cloud")}
+                        }
+                        FlowRow {
+                            TextButton(enabled=!vm.anyActive(),onClick={folder.launch(null)}) { Text("Reconnect folder") }
+                            TextButton(onClick={ vm.action { vm.app.cloud.disconnect() } }) { Text("Disconnect folder") }
+                        }
+                    }
+                    if(vm.app.sync.info().provider.isBlank() && !vm.app.cloud.connected) {
+                        TextButton(enabled=!vm.anyActive(),onClick={folder.launch(null)}) {Icon(Icons.Outlined.CloudSync,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text("Use a device folder")}
+                    }
+                }
+                "Zebby credits" -> CreditSummary(vm, onBuy)
+                "Appearance" -> ThinSegments(listOf("system", "light", "dark"), appearance) {
+                    vm.action { settings.put("appearance", it) }
+                }
+                "Help" -> {
+                    PreferenceRow("Export error logs", "", Icons.Outlined.BugReport) { logs.launch("Zebby-logs.txt") }
+                    PreferenceRow("Report an issue", "", Icons.Outlined.OpenInNew) {
+                        uriHandler.openUri("https://github.com/desigrit/zebby-the-scout/issues")
+                    }
+                }
+            }
         }
     }
     if(newDatabase) AlertDialog(onDismissRequest={newDatabase=false},title={Text("Create a blank database?")},text={Text("Your current database stays on this device and in its cloud folder.")},confirmButton={TextButton(onClick={newDatabase=false;vm.action {vm.ensureIdle();vm.app.store.newWorkspace()}}){Text("Create")}},dismissButton={TextButton(onClick={newDatabase=false}){Text("Cancel")}})
     if(importUri!=null) AlertDialog(onDismissRequest={importUri=null},title={Text("Import this database?")},text={Text("Zebby will use a private copy. The original file and your current database will be kept.")},confirmButton={TextButton(onClick={val picked=importUri!!;importUri=null;vm.importDatabase(picked)}){Text("Import")}},dismissButton={TextButton(onClick={importUri=null}){Text("Cancel")}})
     if(cloudFiles!=null) AlertDialog(onDismissRequest={cloudFiles=null},title={Text("Choose a database")},text={Column(Modifier.verticalScroll(rememberScrollState())) {cloudFiles!!.forEach {document->TextButton(onClick={val folderUri=tree!!;cloudFiles=null;vm.action {vm.ensureIdle();vm.app.cloud.connect(folderUri,document)}}){Text(document.name)}}}},confirmButton={},dismissButton={TextButton(onClick={cloudFiles=null}){Text("Cancel")}})
     if(workspaceList!=null) AlertDialog(onDismissRequest={workspaceList=null},title={Text("Saved databases")},text={Column(Modifier.verticalScroll(rememberScrollState())) {workspaceList!!.forEach {name->TextButton(onClick={workspaceList=null;vm.action {vm.ensureIdle();vm.app.store.selectWorkspace(name);vm.app.sync.schedule(true)}}){Text(name)}}}},confirmButton={},dismissButton={TextButton(onClick={workspaceList=null}){Text("Cancel")}})
-}
-@Composable private fun ThinkingControl(levels:List<String>,selected:String,onChange:(String)->Unit) {
-    if(levels.toSet()==setOf("off","on")) {
-        Row(Modifier.fillMaxWidth().heightIn(min=56.dp).toggleable(value=selected=="on",role=Role.Switch,onValueChange={onChange(if(it) "on" else "off")}),verticalAlignment=Alignment.CenterVertically) {
-            Text("Thinking",Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
-            Switch(checked=selected=="on",onCheckedChange=null)
-        }
-    } else Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        SmallLabel("Thinking")
-        FlowRow(Modifier.selectableGroup(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            levels.forEach {level ->
-                val active=selected==level
-                Surface(shape=MaterialTheme.shapes.small,color=if(active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
-                    Box(Modifier.selectable(selected=active,role=Role.RadioButton,onClick={onChange(level)}).heightIn(min=48.dp).padding(horizontal=16.dp,vertical=12.dp),contentAlignment=Alignment.Center) {
-                        Text(thinkingLabel(level),style=MaterialTheme.typography.labelLarge,color=if(active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-    }
 }
 @Composable private fun KeyControl(provider:String,vm:ZebbyViewModel) {
     var key by remember(provider) {mutableStateOf(runCatching {vm.app.vault.get(provider)}.getOrDefault(""))}

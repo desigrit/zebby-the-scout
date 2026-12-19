@@ -1,0 +1,13 @@
+<!-- Source: github.com/gilbarbara/logos/blob/main/logos/miro-icon.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+  <path
+      android:pathData="M0,64C0,28.65 28.65,0 64,0L192,0C227.35,0 256,28.65 256,64L256,192C256,227.35 227.35,256 192,256L64,256C28.65,256 0,227.35 0,192L0,64Z"
+      android:fillColor="#FFDD33"/>
+  <path
+      android:pathData="M170.2,48.8l-23.24,0l19.37,34.03l-42.6,-34.03l-23.24,0l21.3,41.59l-44.54,-41.59l-23.24,0l23.24,52.94l-23.24,105.86l23.24,0l44.54,-113.43l-21.3,113.43l23.24,0l42.6,-120.99l-19.37,120.99l23.24,0l42.6,-132.34z"
+      android:fillColor="#000000"/>
+</vector>

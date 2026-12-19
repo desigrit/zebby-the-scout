@@ -33,6 +33,7 @@ private fun available(wallet:JSONObject)=(wallet.optLong("balance")-wallet.optLo
 private fun fraction(wallet:JSONObject)=(available(wallet).toDouble()/wallet.optLong("purchased").coerceAtLeast(1)).toFloat().coerceIn(0f,1f)
 @Composable fun CreditCompact(vm:ZebbyViewModel,onBuy:()->Unit) {
     val wallet=runCatching {vm.app.credits.cachedWallet()}.getOrNull() ?: return
+    if (wallet.optLong("purchased") <= 0) return
     Column(Modifier.width(72.dp).heightIn(min=48.dp).clickable(onClick=onBuy).padding(horizontal=12.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)) {
         Text("${(fraction(wallet)*100).roundToInt()}%",style=MaterialTheme.typography.labelSmall)
         LinearProgressIndicator(progress={fraction(wallet)},modifier=Modifier.fillMaxWidth().height(3.dp),color=MaterialTheme.colorScheme.onSurfaceVariant,trackColor=MaterialTheme.colorScheme.outlineVariant,drawStopIndicator={})

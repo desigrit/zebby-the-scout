@@ -5,8 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.outlined.SyncProblem
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -16,13 +15,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desigrit.zebby.R
 import com.desigrit.zebby.ZebbyViewModel
 import com.desigrit.zebby.data.Job
-import kotlinx.coroutines.launch
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 
 @Composable fun ZebbyRoot(vm:ZebbyViewModel,sharedText:String?=null) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -37,49 +37,72 @@ import kotlinx.coroutines.launch
     var buyPack by remember { mutableStateOf("starter") }
     var consumedShare by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar=remember { SnackbarHostState() }
-    val scope=rememberCoroutineScope()
+    val pages = rememberSaveableStateHolder()
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var addingBoard by rememberSaveable { mutableStateOf(false) }
+    fun clearSearch() { searching = false; query = "" }
     fun navigate(action:()->Unit) { if(dirty) leave=action else action() }
     fun close() { editor=null;selected="";dirty=false }
+    fun switch(destination: Int) = navigate {
+        snackbar.currentSnackbarData?.dismiss()
+        tab = destination
+        clearSearch()
+        close()
+    }
     fun create() { val summary=runCatching { vm.app.store.lastSummary() }.getOrDefault("");editor=Job.fresh(tab==0,summary).toJson();selected="" }
     LaunchedEffect(sharedText,state.hasDatabase) { if(state.hasDatabase && !sharedText.isNullOrBlank() && consumedShare!=sharedText) {
-        consumedShare=sharedText;tab=0;editor=Job.fresh(true).with("listing_url",Regex("https?://\\S+").find(sharedText)?.value.orEmpty()).let { if(it["listing_url"].isBlank()) it.with("description",sharedText) else it }.toJson()
+        consumedShare=sharedText;clearSearch();tab=0;editor=Job.fresh(true).with("listing_url",Regex("https?://\\S+").find(sharedText)?.value.orEmpty()).let { if(it["listing_url"].isBlank()) it.with("description",sharedText) else it }.toJson()
     } }
     LaunchedEffect(Unit) { vm.notices.collect { snackbar.showSnackbar(it,duration=SnackbarDuration.Short) } }
     BackHandler(enabled=editor!=null || selected.isNotBlank()) { navigate(::close) }
-    ZebbyTheme(vm.app.preferences["appearance"]) {
+    BackHandler(enabled=searching && editor==null && selected.isBlank()) { clearSearch() }
+    ZebbyTheme(vm.app.preferences["appearance"], vm.app.preferences["palette"]) {
         Surface(Modifier.fillMaxSize()) {
             BoxWithConstraints {
                 val expanded=maxWidth>=840.dp
-                val tabs=listOf("Plan","Applications","Boards","Settings")
-                val icons=listOf(Icons.Outlined.ManageSearch,Icons.Outlined.WorkOutline,Icons.Outlined.ViewAgenda,Icons.Outlined.Tune)
+                val tabs = destinations
+                val icons = DockIcons.entries
                 val measurer=rememberTextMeasurer()
-                val slot=if(expanded) 80.dp else (maxWidth-24.dp)/tabs.size
-                val labelWidth=with(LocalDensity.current) { (slot-6.dp).roundToPx() }
-                val compact=measurer.measure(tabs[1],style=MaterialTheme.typography.labelMedium,softWrap=false).size.width>labelWidth
-                val label:@Composable (Int)->Unit={ i ->
-                    if(i==1 && compact) Text("Applied",Modifier.clearAndSetSemantics {contentDescription=tabs[i]},maxLines=1)
-                    else Text(tabs[i],maxLines=1)
-                }
+                val railLabelWidth = with(LocalDensity.current) { 86.dp.roundToPx() }
+                val compact = expanded && measurer.measure(tabs[1], style = MaterialTheme.typography.labelMedium,
+                    softWrap = false).size.width > railLabelWidth
                 Row {
-                    if(expanded) NavigationRail(containerColor=MaterialTheme.colorScheme.surfaceContainerLow,header={
+                    if(expanded) NavigationRail(modifier = Modifier.widthIn(min = 96.dp),
+                        containerColor=MaterialTheme.colorScheme.surfaceContainerLow,header={
                         Image(painterResource(R.drawable.zebby),"Zebby",Modifier.padding(vertical=16.dp).size(40.dp))
-                    }) { tabs.forEachIndexed { i,_ -> NavigationRailItem(selected=tab==i,onClick={navigate {tab=i;close()}},icon={Icon(icons[i],null)},label={label(i)},alwaysShowLabel=true) } }
+                    }) {
+                        tabs.forEachIndexed { i, name ->
+                            NavigationRailItem(selected = tab == i, onClick = { switch(i) },
+                                modifier = Modifier.semantics { contentDescription = name },
+                                icon = { Icon(icons[i], null) },
+                                label = { Text(if (i == 1 && compact) "Applied" else name,
+                                    Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
+                                alwaysShowLabel = true)
+                        }
+                    }
                     Scaffold(modifier=Modifier.weight(1f),containerColor=MaterialTheme.colorScheme.background,
-                        topBar={ TopAppBar(title={ Text(if(!state.hasDatabase && tab<3) "Zebby" else if(editor!=null) { if(Job.fromJson(editor!!).plan) "Plan" else "Application" } else tabs[tab]) },
-                            navigationIcon={ if(editor!=null || selected.isNotBlank()) ActionIcon(Icons.AutoMirrored.Outlined.ArrowBack,"Back") { navigate(::close) }
-                                else if(!expanded) Image(painterResource(R.drawable.zebby),"Zebby",Modifier.padding(start=20.dp,end=12.dp).size(36.dp)) },
-                            actions={ if(runCatching { vm.app.credits.cachedWallet()?.optLong("purchased",0) ?: 0 }.getOrDefault(0)>0) CreditCompact(vm) { buy=true };if(state.busy) CircularProgressIndicator(Modifier.padding(16.dp).size(20.dp),strokeWidth=2.dp) },
-                            colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.background)) },
-                        bottomBar={ if(!expanded) NavigationBar(containerColor=MaterialTheme.colorScheme.surfaceContainerLow,tonalElevation=0.dp) {
-                            tabs.forEachIndexed { i,_ -> NavigationBarItem(selected=tab==i,onClick={navigate {tab=i;close()}},icon={Icon(icons[i],null)},label={label(i)}) }
-                        } },
-                        snackbarHost={ SnackbarHost(snackbar) },
-                        floatingActionButton={ if(state.hasDatabase && tab<2 && editor==null && selected.isBlank()) ExtendedFloatingActionButton(onClick={create()},icon={Icon(Icons.Outlined.Add,null)},text={Text(if(tab==0) "New plan" else "Add application")},containerColor=MaterialTheme.colorScheme.primary,contentColor=MaterialTheme.colorScheme.onPrimary) }
+                        topBar = {
+                            val back = editor != null || selected.isNotBlank()
+                            val title = when {
+                                !state.hasDatabase && tab < 3 -> "Zebby"
+                                editor != null -> if (Job.fromJson(editor!!).plan) "Plan" else "Application"
+                                else -> tabs[tab]
+                            }
+                            MobileHeader(tab, title, back, expanded, state.hasDatabase && tab < 3 && !back, state.busy,
+                                searching && !back, query, { if (it) searching = true else clearSearch() },
+                                { query = it }, { navigate(::close) },
+                                { if (tab == 2) addingBoard = true else create() }) {
+                                CreditCompact(vm) { buyPack = "starter"; buy = true }
+                            }
+                        },
+                        bottomBar = { if (!expanded) MobileDock(tab, ::switch) },
+                        snackbarHost = { SnackbarHost(snackbar) }
                     ) { insets ->
                         Column(Modifier.padding(insets).consumeWindowInsets(insets).imePadding().fillMaxSize()) {
                             if(state.error.isNotBlank()) Box(Modifier.padding(horizontal=20.dp,vertical=8.dp)) { ErrorBanner(state.error,vm::clearError) }
                             if(tab!=3 && sync!=null && (sync.conflict!=null || sync.error.isNotBlank())) {
-                                TextButton(onClick={navigate {showSync=true;tab=3;close()}},modifier=Modifier.padding(horizontal=14.dp)) {
+                                TextButton(onClick={navigate {showSync=true;clearSearch();tab=3;close()}},modifier=Modifier.padding(horizontal=14.dp)) {
                                     Icon(Icons.Outlined.SyncProblem,null,Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text(if(sync.conflict!=null) "Resolve sync conflict in Settings" else "Review sync in Settings")
@@ -92,11 +115,16 @@ import kotlinx.coroutines.launch
                             when {
                                 state.loading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { CircularProgressIndicator() }
                                 !state.hasDatabase && tab<3 -> WelcomeScreen(vm,state)
-                                editing!=null -> JobEditor(vm,editing,state,wide=expanded,onDirty={dirty=it},onSaved={editor=it.toJson();dirty=false},onApplied={tab=1;editor=null;selected=it.id;dirty=false},onClose={close()})
-                                tab==0 -> PlansScreen(state,vm,onSelect={editor=it.toJson()},onNew={create()})
-                                tab==1 -> ApplicationsScreen(state,vm,selected,expanded,onSelect={selected=it},onEdit={editor=it.toJson()},onNew={create()},onClose={selected=""})
-                                tab==2 -> BoardsScreen(vm,state) { board,posting ->
-                                    tab=0
+                                editing!=null -> JobEditor(vm,editing,state,wide=expanded,onDirty={dirty=it},onSaved={editor=it.toJson();dirty=false},onApplied={clearSearch();tab=1;editor=null;selected=it.id;dirty=false},onClose={close()})
+                                tab==0 -> pages.SaveableStateProvider("plans") {
+                                    PlansScreen(state, vm, query, ::clearSearch, onSelect={editor=it.toJson()}, onNew=::create)
+                                }
+                                tab==1 -> pages.SaveableStateProvider("applications") {
+                                    ApplicationsScreen(state, vm, selected, expanded, query, ::clearSearch,
+                                        onSelect={selected=it}, onEdit={editor=it.toJson()}, onNew=::create, onClose={selected=""})
+                                }
+                                tab==2 -> BoardsScreen(vm, state, query, ::clearSearch, addingBoard, { addingBoard=false }) { board,posting ->
+                                    clearSearch();tab=0
                                     editor=Job.fresh(true,vm.app.store.lastSummary()).with("listing_url",posting.url)
                                         .with("company",board.company).with("title",posting.title)
                                         .with("team",posting.department).with("locations",posting.location).toJson()

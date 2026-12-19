@@ -32,8 +32,10 @@ import kotlinx.coroutines.withContext
         }
         select(id)
     }
-    if(accounts.isNotEmpty()) Selector("Account",active?.second ?: "Choose account",accounts,!state.busy) { id -> vm.action {select(id)} }
-    FlowRow {
+    if(accounts.isNotEmpty()) ChoiceRow("Account",active?.second ?: "Choose account",accounts,!state.busy) { id -> vm.action {select(id)} }
+    var menu by remember { mutableStateOf(false) }
+    if (active != null) TextButton(onClick = { menu = !menu }) { Text("Manage accounts") }
+    if (active == null || menu) FlowRow {
         TextButton(enabled=!state.busy,onClick={signIn()}) { Text(if(accounts.isEmpty()) "Connect ChatGPT" else "Add account") }
         if(active!=null) {
             TextButton(enabled=!state.busy,onClick={vm.action {select(current)}}) { Text("Refresh models") }

@@ -70,14 +70,15 @@ What you bring
         rule.onNodeWithText("Senior Product Manager").performClick();capture("phone-plan-results")
         rule.onNodeWithText("Job & resume").performClick();capture("phone-plan-inputs")
         rule.onNodeWithContentDescription("Back").performClick()
-        rule.onNodeWithText("Applications").performClick();capture("phone-applications")
+        rule.onNodeWithContentDescription("Applications").performClick();capture("phone-applications")
         rule.onAllNodesWithText("Senior Product Manager").onFirst().performClick();capture("phone-application-detail")
         rule.onNodeWithContentDescription("Why this score").assertDoesNotExist()
         rule.onNodeWithText("Why this score").assertExists()
         rule.onNodeWithContentDescription("Close application").performClick()
-        rule.onNodeWithText("Settings").performClick();capture("phone-settings")
+        rule.onNodeWithContentDescription("Settings").performClick();capture("phone-settings")
         rule.onNodeWithText("OpenAI API key").performClick();rule.onNodeWithText("Local server").performClick();capture("phone-settings-server")
         rule.onNodeWithText("Local server").performClick();rule.onNodeWithText("Zebby credits").performClick()
+        rule.onAllNodesWithText("Zebby credits").onLast().performScrollTo().performClick()
         rule.onNodeWithText("Manage credits").performScrollTo().performClick()
         rule.onNodeWithText("Restore credits").performClick()
         rule.onNodeWithText("Code").performTextInput("invalid-synthetic-code")
@@ -110,11 +111,11 @@ What you bring
         }.apply {isDaemon=true;start()}
         try {
             app().preferences.provider="ollama";app().preferences.put("server","http://127.0.0.1:${server.localPort}");app().preferences.setModel("fixture-model")
-            rule.onNodeWithText("Applications").performClick()
+            rule.onNodeWithContentDescription("Applications").performClick()
             rule.onAllNodesWithText("Senior Product Manager").onFirst().performClick()
             rule.onNodeWithContentDescription("Analyze match").performClick()
             rule.waitUntil(15000) {received.count==0L}
-            rule.onNodeWithText("Settings").performClick()
+            rule.onNodeWithContentDescription("Settings").performClick()
             rule.onNodeWithText("Analysis").assertExists()
             org.junit.Assert.assertFalse(app().store.all(false).any {it.score==73})
             release.countDown()
@@ -123,7 +124,7 @@ What you bring
     }
     @Test fun optionalApplicationCanBeSaved() {
         app().store.newWorkspace();rule.activityRule.scenario.recreate()
-        rule.onNodeWithText("Applications").performClick()
+        rule.onNodeWithContentDescription("Applications").performClick()
         rule.waitUntil(10000) {rule.onAllNodesWithText("Add an application").fetchSemanticsNodes().isNotEmpty()}
         rule.onNodeWithText("Add an application").performClick()
         rule.onNodeWithText("Save",useUnmergedTree=true).performClick()
