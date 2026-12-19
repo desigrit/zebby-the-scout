@@ -12,7 +12,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desigrit.zebby.R
@@ -22,7 +26,9 @@ import kotlinx.coroutines.launch
 
 @Composable fun ZebbyRoot(vm:ZebbyViewModel,sharedText:String?=null) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val sync=remember(state.version) { if(state.hasDatabase) vm.app.sync.info() else null }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var showSync by remember { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf("") }
     var editor by rememberSaveable { mutableStateOf<String?>(null) }
     var dirty by remember { mutableStateOf(false) }
@@ -44,37 +50,58 @@ import kotlinx.coroutines.launch
         Surface(Modifier.fillMaxSize()) {
             BoxWithConstraints {
                 val expanded=maxWidth>=840.dp
-                val tabs=listOf("Plan","Applications","Settings")
-                val icons=listOf(Icons.Outlined.ManageSearch,Icons.Outlined.WorkOutline,Icons.Outlined.Tune)
+                val tabs=listOf("Plan","Applications","Boards","Settings")
+                val icons=listOf(Icons.Outlined.ManageSearch,Icons.Outlined.WorkOutline,Icons.Outlined.ViewAgenda,Icons.Outlined.Tune)
+                val measurer=rememberTextMeasurer()
+                val slot=if(expanded) 80.dp else (maxWidth-24.dp)/tabs.size
+                val labelWidth=with(LocalDensity.current) { (slot-6.dp).roundToPx() }
+                val compact=measurer.measure(tabs[1],style=MaterialTheme.typography.labelMedium,softWrap=false).size.width>labelWidth
+                val label:@Composable (Int)->Unit={ i ->
+                    if(i==1 && compact) Text("Applied",Modifier.clearAndSetSemantics {contentDescription=tabs[i]},maxLines=1)
+                    else Text(tabs[i],maxLines=1)
+                }
                 Row {
                     if(expanded) NavigationRail(containerColor=MaterialTheme.colorScheme.surfaceContainerLow,header={
                         Image(painterResource(R.drawable.zebby),"Zebby",Modifier.padding(vertical=16.dp).size(40.dp))
-                    }) { tabs.forEachIndexed { i,title -> NavigationRailItem(selected=tab==i,onClick={navigate {tab=i;close()}},icon={Icon(icons[i],title)},label={Text(title)},alwaysShowLabel=true) } }
+                    }) { tabs.forEachIndexed { i,_ -> NavigationRailItem(selected=tab==i,onClick={navigate {tab=i;close()}},icon={Icon(icons[i],null)},label={label(i)},alwaysShowLabel=true) } }
                     Scaffold(modifier=Modifier.weight(1f),containerColor=MaterialTheme.colorScheme.background,
-                        topBar={ TopAppBar(title={ Text(if(!state.hasDatabase && tab<2) "Zebby" else if(editor!=null) { if(Job.fromJson(editor!!).plan) "Plan" else "Application" } else tabs[tab]) },
+                        topBar={ TopAppBar(title={ Text(if(!state.hasDatabase && tab<3) "Zebby" else if(editor!=null) { if(Job.fromJson(editor!!).plan) "Plan" else "Application" } else tabs[tab]) },
                             navigationIcon={ if(editor!=null || selected.isNotBlank()) ActionIcon(Icons.AutoMirrored.Outlined.ArrowBack,"Back") { navigate(::close) }
                                 else if(!expanded) Image(painterResource(R.drawable.zebby),"Zebby",Modifier.padding(start=20.dp,end=12.dp).size(36.dp)) },
                             actions={ if(runCatching { vm.app.credits.cachedWallet()?.optLong("purchased",0) ?: 0 }.getOrDefault(0)>0) CreditCompact(vm) { buy=true };if(state.busy) CircularProgressIndicator(Modifier.padding(16.dp).size(20.dp),strokeWidth=2.dp) },
                             colors=TopAppBarDefaults.topAppBarColors(containerColor=MaterialTheme.colorScheme.background)) },
                         bottomBar={ if(!expanded) NavigationBar(containerColor=MaterialTheme.colorScheme.surfaceContainerLow,tonalElevation=0.dp) {
-                            tabs.forEachIndexed { i,title -> NavigationBarItem(selected=tab==i,onClick={navigate {tab=i;close()}},icon={Icon(icons[i],null)},label={Text(title)}) }
+                            tabs.forEachIndexed { i,_ -> NavigationBarItem(selected=tab==i,onClick={navigate {tab=i;close()}},icon={Icon(icons[i],null)},label={label(i)}) }
                         } },
                         snackbarHost={ SnackbarHost(snackbar) },
                         floatingActionButton={ if(state.hasDatabase && tab<2 && editor==null && selected.isBlank()) ExtendedFloatingActionButton(onClick={create()},icon={Icon(Icons.Outlined.Add,null)},text={Text(if(tab==0) "New plan" else "Add application")},containerColor=MaterialTheme.colorScheme.primary,contentColor=MaterialTheme.colorScheme.onPrimary) }
                     ) { insets ->
                         Column(Modifier.padding(insets).consumeWindowInsets(insets).imePadding().fillMaxSize()) {
                             if(state.error.isNotBlank()) Box(Modifier.padding(horizontal=20.dp,vertical=8.dp)) { ErrorBanner(state.error,vm::clearError) }
+                            if(tab!=3 && sync!=null && (sync.conflict!=null || sync.error.isNotBlank())) {
+                                TextButton(onClick={navigate {showSync=true;tab=3;close()}},modifier=Modifier.padding(horizontal=14.dp)) {
+                                    Icon(Icons.Outlined.SyncProblem,null,Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(if(sync.conflict!=null) "Resolve sync conflict in Settings" else "Review sync in Settings")
+                                }
+                            }
                             val editing=editor?.let(Job::fromJson)
                             Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) {
-                            val contentWidth=if(tab==2 && editing==null) 840.dp else if(tab==0 && editing==null) 840.dp else 1240.dp
+                            val contentWidth=if(tab>=2 && editing==null) 840.dp else if(tab==0 && editing==null) 840.dp else 1240.dp
                             Box(Modifier.widthIn(max=contentWidth).fillMaxSize()) {
                             when {
                                 state.loading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { CircularProgressIndicator() }
-                                !state.hasDatabase && tab<2 -> WelcomeScreen(vm,state)
+                                !state.hasDatabase && tab<3 -> WelcomeScreen(vm,state)
                                 editing!=null -> JobEditor(vm,editing,state,wide=expanded,onDirty={dirty=it},onSaved={editor=it.toJson();dirty=false},onApplied={tab=1;editor=null;selected=it.id;dirty=false},onClose={close()})
                                 tab==0 -> PlansScreen(state,vm,onSelect={editor=it.toJson()},onNew={create()})
                                 tab==1 -> ApplicationsScreen(state,vm,selected,expanded,onSelect={selected=it},onEdit={editor=it.toJson()},onNew={create()},onClose={selected=""})
-                                else -> SettingsScreen(vm,state,onBuy={buyPack="starter";buy=true},onBuyPremium={buyPack="regular";buy=true})
+                                tab==2 -> BoardsScreen(vm,state) { board,posting ->
+                                    tab=0
+                                    editor=Job.fresh(true,vm.app.store.lastSummary()).with("listing_url",posting.url)
+                                        .with("company",board.company).with("title",posting.title)
+                                        .with("team",posting.department).with("locations",posting.location).toJson()
+                                }
+                                else -> SettingsScreen(vm,state,showSync=showSync,onSyncShown={showSync=false},onBuy={buyPack="starter";buy=true},onBuyPremium={buyPack="regular";buy=true})
                             }
                             }
                             }

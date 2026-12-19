@@ -9,11 +9,18 @@ import java.io.File
 import java.io.InputStream
 
 class Store(private val context: Context) {
+    var changed: () -> Unit = {}
+    val boardFile get() = File(File(context.filesDir, "boards").apply { mkdirs() }, file.name)
+    @Synchronized fun ensureCurrent(job:Job) {
+        val stored=get(job.plan,job.id)
+        if(stored!=null) require(stored["updated_at"]==job["updated_at"]) { "This job changed. Reopen it before saving." }
+        else require(job.fields["_loaded"].isNullOrEmpty()) { "This job was removed on another device." }
+    }
     private val preferences = context.getSharedPreferences("workspace", Context.MODE_PRIVATE)
     private val folder = File(context.filesDir, "workspaces").apply { mkdirs() }
-    var file: File = File(folder, preferences.getString("file", "Applications.sqlite")!!); private set
+    @Volatile var file: File = File(folder, preferences.getString("file", "Applications.sqlite")!!); private set
     var startupError = ""; private set
-    private var connection:SQLiteDatabase? = try {
+    @Volatile private var connection:SQLiteDatabase? = try {
         if (file.exists()) open(file)
         else { if (preferences.contains("file")) startupError="The previous database could not be found. Open a database to continue."; null }
     } catch(e:Exception) { startupError=e.message ?: "The database could not be opened.";null }
@@ -39,6 +46,7 @@ class Store(private val context: Context) {
         db.beginTransaction()
         try {
             val previous = get(job.plan, job.id)
+            if (expectedSource!=null) ensureCurrent(job)
             if (expectedSource != null) require(previous?.source() == expectedSource) { "This job changed during analysis. The newer version was kept." }
             var next = job.with("updated_at", now())
             if (!analysis && previous != null && previous.source() != job.source()) {
@@ -60,6 +68,19 @@ class Store(private val context: Context) {
                     }
                 }
             }
+            if(!job.plan && next["interview_type"].isNotEmpty()) {
+                if(next.status!=JobStatus.Interview) next=next.with("interview_type","")
+                else {
+                    require(next.interviewType!=null) { "Choose an interview type." }
+                    if("interview_type" !in known) {
+                        db.execSQL("ALTER TABLE applications ADD COLUMN interview_type TEXT NOT NULL DEFAULT ''")
+                        db.execSQL("""CREATE TRIGGER IF NOT EXISTS clear_interview_type AFTER UPDATE OF status ON applications
+                            WHEN NEW.status <> 'Interview scheduled' AND NEW.interview_type <> ''
+                            BEGIN UPDATE applications SET interview_type = '' WHERE id = NEW.id; END;""")
+                        known=known+"interview_type"
+                    }
+                }
+            }
             val values = ContentValues().apply { next.fields.filterKeys { it in known }.forEach { (k, v) ->
                 if ((k == "match_strength" || k == "resume_id") && v.isBlank()) putNull(k) else put(k, v)
             } }
@@ -70,10 +91,10 @@ class Store(private val context: Context) {
                 db.insertOrThrow(table(job.plan), null, values)
             }
             if (job.plan) db.execSQL("INSERT OR REPLACE INTO workspace_preferences(key,value) VALUES('last_current_overview', ?)", arrayOf(job["current_overview"]))
-            db.setTransactionSuccessful(); return next
+            db.setTransactionSuccessful(); changed(); return next.with("_loaded","1")
         } finally { db.endTransaction() }
     }
-    @Synchronized fun delete(job: Job) { db.delete(table(job.plan), "id=?", arrayOf(job.id)) }
+    @Synchronized fun delete(job: Job) { ensureCurrent(job);db.delete(table(job.plan), "id=?", arrayOf(job.id)); changed() }
     @Synchronized fun duplicate(url: String, excluding: String = ""): Job? = if (url.isBlank()) null else all(false).firstOrNull { it.id != excluding && canonicalUrl(it["listing_url"]) == canonicalUrl(url) }
     @Synchronized fun moveToApplied(plan: Job): Job {
         require(plan.plan)
@@ -125,6 +146,7 @@ class Store(private val context: Context) {
         require(bytes.isNotEmpty() && bytes.size <= 10 * 1024 * 1024) { "Choose a resume up to 10 MB." }
         val resume = Resume(id(), name, bytes.size.toLong(), mime)
         db.insertOrThrow("resumes", null, ContentValues().apply { put("id",resume.id);put("filename",name);put("content_type",mime);put("size",bytes.size);put("file_data",bytes);put("created_at",now()) })
+        changed()
         return resume
     }
     @Synchronized fun exportTo(output:java.io.OutputStream) {require(!db.inTransaction());file.inputStream().use {it.copyTo(output,65536)};output.flush()}
@@ -134,31 +156,62 @@ class Store(private val context: Context) {
     @Synchronized fun newWorkspace() { val next = File(folder, "Applications-${id()}.sqlite"); val connection = open(next,create=true); switch(next, connection, "Applications.sqlite") }
     /** Only reads the selected URI. No delete, rename, overwrite, or write permission is requested. */
     @Synchronized fun importDatabase(uri: Uri, displayName: String) {
-        val next = File(folder, "Imported-${System.currentTimeMillis()}.sqlite")
+        val next = File.createTempFile("import", ".stage", folder)
         try {
-            context.contentResolver.openInputStream(uri).use { input -> requireNotNull(input) { "Could not read this file." }; next.outputStream().use { output ->
-                val buffer = ByteArray(65536); var total = 0L
-                while (true) { val n = input.read(buffer); if(n < 0) break; total += n; require(total <= 512L * 1024 * 1024) { "This database is larger than 512 MB." }; output.write(buffer,0,n) }
-            } }
-            // Validate the private copy read-only before opening it for writes.
-            SQLiteDatabase.openDatabase(next.path, null, SQLiteDatabase.OPEN_READONLY, preserveCorruptFile).use { verify(it) }
-            val connection = open(next); switch(next, connection, displayName)
-        } catch (e: Exception) { next.delete(); throw e }
+            context.contentResolver.openInputStream(uri).use { input ->
+                requireNotNull(input) { "Could not read this file." }.copyDatabase(next)
+            }
+            importPair(next, displayName, null)
+        } finally { next.delete() }
+    }
+
+    @Synchronized fun importPair(apps: File, displayName: String, boards: File?): String {
+        apps.validateDatabase()
+        boards?.validateDatabase(true)
+        val next = File(folder, "Imported-" + id() + ".sqlite")
+        val companion = File(File(context.filesDir, "boards").apply { mkdirs() }, next.name)
+        try {
+            apps.copyTo(next)
+            boards?.copyTo(companion)
+            val connection = open(next)
+            try { switch(next, connection, displayName) } catch (e: Exception) { connection.close(); throw e }
+            return next.name
+        } catch (e: Exception) { next.delete(); companion.delete(); throw e }
+    }
+
+    // Caller holds the workspace lock and has checked both revisions.
+    @Synchronized fun acceptRemote(incoming: File, boards: Boolean) {
+        val target = if (boards) boardFile else file
+        val backup = File(target.parentFile, target.name + ".previous")
+        if (!boards) connection?.close()
+        try {
+            target.copyTo(backup, overwrite=true)
+            incoming.replaceFile(target)
+            if (!boards) connection = open(target)
+        } catch (e: Exception) {
+            if (!incoming.exists() && backup.exists()) backup.replaceFile(target)
+            if (!boards) connection = open(target)
+            throw e
+        }
     }
     private fun switch(next: File, connection: SQLiteDatabase, name: String) {
-        require(preferences.edit().putString("file", next.name).putString("name", name).commit()) { "Could not save the database selection." }
+        require(preferences.edit().putString("file", next.name).putString("name", name).putString("label:"+next.name, name).commit()) { "Could not save the database selection." }
         this.connection?.close(); this.connection = connection; file = next;startupError=""
     }
     @Synchronized fun workspaces(): List<File> = folder.listFiles()?.filter { it.extension == "sqlite" }?.sortedByDescending { it.lastModified() }.orEmpty()
-    @Synchronized fun selectWorkspace(name: String) { val next = workspaces().firstOrNull { it.name == name } ?: error("Database not found."); val connection = open(next); switch(next,connection,next.name) }
+    @Synchronized fun selectWorkspace(name: String) { val next = workspaces().firstOrNull { it.name == name } ?: error("Database not found."); val connection = open(next); switch(next,connection,preferences.getString("label:"+next.name, next.name)!!) }
     companion object {
         // Android's default handler deletes corrupt databases. Retain the file for recovery instead.
         private val preserveCorruptFile=android.database.DatabaseErrorHandler {throw android.database.sqlite.SQLiteException("This database could not be read. Its file has been retained for recovery.")}
         fun table(plan: Boolean) = if(plan) "plans" else "applications"
-        private fun row(c: Cursor, plan: Boolean) = Job(plan, c.columnNames.associateWith { name -> val i=c.getColumnIndexOrThrow(name); if(c.isNull(i)) "" else c.getString(i) })
+        private fun row(c: Cursor, plan: Boolean) = Job(plan, c.columnNames.associateWith { name -> val i=c.getColumnIndexOrThrow(name); if(c.isNull(i)) "" else c.getString(i) }).with("_loaded","1")
         fun columns(db: SQLiteDatabase, table: String): Set<String> = db.rawQuery("PRAGMA table_info($table)", null).use { c -> buildSet { while(c.moveToNext()) add(c.getString(1)) } }
         fun verify(db: SQLiteDatabase) {
-            require(db.version == 10) { "Open this database in the latest desktop Zebby first. Android supports database version 10." }
+            require(db.version == 10) { when {
+                db.version > 10 -> "Database version " + db.version + " needs a newer version of Zebby for Android."
+                db.version == 0 -> "This file has no Zebby version. Check that the download finished."
+                else -> "Open this version " + db.version + " database in desktop Zebby to update it first."
+            } }
             db.rawQuery("PRAGMA quick_check",null).use { require(it.moveToFirst() && it.getString(0) == "ok") { "The database did not pass its integrity check. Your original file was not changed." } }
             for(table in listOf("applications","plans","resumes","workspace_preferences")) require(columns(db,table).isNotEmpty()) { "This is not a Zebby database." }
             require(columns(db,"applications").containsAll(listOf("id","company","title","job_description","notes","match_strength","resume_id","status","applied_date","updated_at"))) { "The Applications schema is incomplete." }

@@ -21,40 +21,39 @@ A native Kotlin and Jetpack Compose companion to Zebby for Windows and Mac, in t
 - Create tailored Word and PDF resumes from an analyzed Plan. Open each file or save a copy through Android's file picker.
 - Move to Applied reuses the existing score and resume. All application fields remain optional.
 - Search, company/status filters, notes, recent locations and a 30-day stacked activity chart.
-- OpenAI and Anthropic keys, an Ollama server, and the existing Zebby guest credit wallet and checkout service.
+- Choose a ChatGPT account and model, use an OpenAI or Anthropic key, connect to Ollama, or use Zebby credits.
 - Buy credits and Manage credits sit together in Settings, regardless of the selected analysis provider.
 - Background analysis with progress, cancellation and a notification. Only the analyzed record is protected; other screens remain available.
-- SQLite import/export and explicit cloud sync with conflict checks and retained recovery copies.
+- Connect OneDrive or Google Drive to sync an existing desktop workspace. Import and export are also available offline.
+- Check job boards from the phone, see new and previously checked listings, and start a Plan from a role.
+- Track recruiter screens, pre-loops and full loops in Applications.
 
 Models that run directly on the phone are deferred. There is no automatic application updater in this preview.
 
 ## Install the preview
 
-Android 8.0 or newer is required. Transfer `app-debug.apk` to your phone, open it and allow installation from that source when Android asks. The preview uses `com.desigrit.zebby.debug`, so it can coexist with a future stable build.
+Android 8.0 or newer is required. Transfer `app-preview.apk` to your phone, open it and allow installation from that source when Android asks. The preview uses `com.desigrit.zebby.debug`, so it can coexist with a future stable build.
 
 The preview is signed with the build computer's development certificate. Rebuilding elsewhere may produce a different certificate. Export your database and save your credits recovery code before uninstalling or changing signing certificates. Android removes private app data on uninstall.
 
 ## Use your desktop database
 
-On first launch, choose **Create database** to start on this device or **Open existing database** to import a file from your device or cloud drive. Opening a file makes a private working copy and preserves the original. Use Settings for explicit cloud sync or export.
+1. Close Zebby on your computer and wait for your drive to finish uploading.
+2. Choose **OneDrive** or **Google Drive** on the welcome screen or under **Settings > Database**.
+3. For OneDrive, select your Applications file. Zebby finds its Boards companion in the same folder. For Google Drive, select both files together, such as `Applications.sqlite` and `Applications-boards.sqlite`. Choosing only Applications keeps Boards on the phone.
+4. Changes sync after saves, when you return to Zebby and periodically while connected. Check **Last synced** before moving between devices. The refresh icon syncs immediately.
 
-Zebby uses desktop database schema **10**, including embedded resume files. Open an older database in current desktop Zebby before importing it.
+Zebby works on a private phone copy of the desktop Applications (version 10) and Boards (version 1 or 2) files. If both copies changed, choose the phone or drive version. Find the other copy under **Saved on this device**. Each database syncs separately. Use **Pause sync** to work offline.
 
-1. Close Zebby on your computer and let OneDrive finish syncing.
-2. On Android, open **Settings > Database > Connect cloud folder**. Choose the OneDrive folder, then your SQLite file.
-3. Work on the private copy held by Android.
-4. Choose **Save to cloud** before switching devices. Wait for completion and for OneDrive to sync on the computer.
-5. After desktop changes, close desktop Zebby, wait for OneDrive and choose **Load from cloud** on Android.
+**OneDrive** uses Microsoft Graph with delegated file read and write access. Only the selected databases sync. **Google Drive** uses Google Picker and per-file access. Google sign-in is limited to approved testers during this preview. Each person signs into their own drive. Reconnecting the same files keeps pending changes on the phone.
 
-**OneDrive support depends on the Android file provider.** It must expose folder selection, sibling creation and rename. Those capabilities have been tested with a synthetic DocumentsProvider, not a real OneDrive account. If OneDrive does not offer the folder or the required capabilities, use **Import** and **Export copy** to transfer the database explicitly. Full direct OneDrive integration would need a Microsoft Graph app registration and a separate authentication flow.
+**Open existing database** imports a private copy. **Use a device folder** retains the manual folder workflow for Android file providers that support safe replacement.
 
-A cloud drive cannot merge simultaneous SQLite edits. If the cloud file changed, Zebby stops rather than overwriting it. Export the phone's copy before loading the other version. The preview does not merge conflicting rows.
+## Boards
 
-### What sync changes
+Add a public careers link and optional tracking instructions. The first check establishes a baseline. Later checks surface new roles and preserve the last complete results if a page is unavailable. Tap a listing to visit the employer or use its Plan action.
 
-Import only reads the source. Cloud save uploads and verifies a sibling first, checks that the original is unchanged, retains the old file as `*-before-Android-*.sqlite`, then gives the verified copy the original filename. A small local journal supports recovery if a rename is interrupted. No cloud delete operation is used. Some providers may show the retained version as a rename in their activity feed.
-
-Keep recovery copies until you have checked the new database. Cloud provider operations are not an atomic cross-device transaction, so keep Zebby closed on other devices during sync. Previous local workspaces are also retained under **Saved on this device**.
+The phone reads supported Greenhouse, Lever, Ashby and Canva feeds directly. For other pages, an Android web view loads the site and the selected model identifies listing links and pagination controls. The model can also apply your tracking instructions. Board checks can use provider allowances or Zebby credits. The desktop app can stay closed.
 
 ## Analysis
 
@@ -62,9 +61,9 @@ Choose a method in Settings. Personal keys and wallet credentials are encrypted 
 
 For Ollama, enter the computer's LAN or private-network address, for example `http://192.168.1.20:11434`. `localhost` on the phone refers to the phone. Your server must accept the phone's connection. Use a trusted private network; do not expose an unauthenticated Ollama port to the public internet. HTTPS is required for credentialed provider requests.
 
-Model choices, supported thinking levels, prompts and response schemas are exported from the existing desktop sources. The app never substitutes a weaker provider silently. Unsupported thinking controls stay hidden. Malformed results are rejected instead of inventing a score.
+ChatGPT supplies its own model list and thinking levels. API and credit models use the desktop contracts. The app never substitutes a weaker provider silently. Unsupported thinking controls stay hidden. Malformed results are rejected instead of inventing a score.
 
-Paid analysis starts only when you choose Analyze or refresh. Quotes and reservations use the existing backend. A durable request receipt recovers a completed result after a lost response without a second charge. Recover a pending paid result before editing or deleting its source. Real payments and paid inference have not been exercised from the Android build.
+ChatGPT sign-in opens in your system browser. Return to Zebby after approval. Switch accounts or refresh the models available to your plan from Settings. Quotes and reservations use the existing backend. A durable request receipt recovers a completed result after a lost response without a second charge. Recover a pending paid result before editing or deleting its source. Real payments and paid inference have not been exercised from the Android build.
 
 Job extraction currently covers Greenhouse, structured JobPosting data and readable page content. Some sites block automated reading or render their description only in JavaScript; paste the description when extraction cannot retrieve it. The complete set of desktop site-specific adapters is not yet ported.
 
@@ -76,10 +75,10 @@ Install Android Studio, JDK 17 and Android SDK 36. Let Android Studio create the
 # From the repository root, with Node 22.18 or newer
 node scripts/export-android-contracts.mjs
 cd android
-./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease
+./gradlew testDebugUnitTest lintDebug assembleDebug assemblePreview assembleRelease
 ```
 
-- Installable preview: `app/build/outputs/apk/debug/app-debug.apk`
+- Installable preview: `app/build/outputs/apk/preview/app-preview.apk`
 - Unsigned optimized build: `app/build/outputs/apk/release/app-release-unsigned.apk`
 - Tests: `app/build/reports/tests/testDebugUnitTest/index.html`
 - Lint: `app/build/reports/lint-results-debug.html`
