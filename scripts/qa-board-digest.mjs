@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { defaultSchedule } from "../shared/board-digest.ts";
-import { digestMessage } from "../desktop/board-digest-mail.ts";
+import { emailRenderer } from "../credits-service/board-email-template.ts";
+import { emailArtwork } from "./build-board-email.mjs";
 
 export async function checkDigestRenderer(page, nav, output) {
   await page.evaluate(initial => {
@@ -10,8 +11,9 @@ export async function checkDigestRenderer(page, nav, output) {
     Object.assign(window.desktop, {
       boardSchedule: async () => status,
       onBoardSchedule: () => () => {},
-      saveBoardSchedule: async (schedule, password) => {
-        if (!status.verified && password !== "fixture") throw new Error("Check the app password.");
+      requestBoardCode: async email => { if (email !== "reader@example.org") throw new Error("Check the address."); },
+      saveBoardSchedule: async (schedule, code) => {
+        if (!status.verified && code !== "123456") throw new Error("Check the code.");
         status = { ...blank, schedule, verified: true, next: schedule.enabled ? Date.now() + 86400000 : null };
         return status;
       },
@@ -32,14 +34,18 @@ export async function checkDigestRenderer(page, nav, output) {
   await frequency.selectOption("custom");
   await section.getByRole("button", { name: "Saturday" }).click();
   await section.getByRole("textbox", { name: /Email new openings to/ }).fill("reader@example.org");
-  await section.getByRole("combobox", { name: /Send with/ }).selectOption("smtp.gmail.com");
-  await section.locator('input[type="password"]').fill("fixture");
+  await section.getByRole("button", { name: "Send code" }).click();
+  const code = section.getByRole("textbox", { name: "Verification code" });
+  await code.fill("654321");
+  await section.getByRole("button", { name: "Verify and save" }).click();
+  await section.getByRole("alert").filter({ hasText: "Check the code." }).waitFor();
+  await code.fill("123456");
   if (output) await section.screenshot({ path: path.join(output, "boards-schedule-setup.png") });
   await section.getByRole("button", { name: "Verify and save" }).click();
-  await section.getByText("Sending from reader@example.org", { exact: false }).waitFor();
+  await section.getByText(/Next check/).waitFor();
   const saved = await page.evaluate(() => window.desktop.boardSchedule());
   assert.deepEqual(saved.schedule.days, [1,2,3,4,5,6]);
-  assert.equal(saved.schedule.smtp.port, 465);
+  assert.equal(saved.schedule.email, "reader@example.org");
   assert.equal(await section.locator('input[type="password"]').count(), 0);
   await frequency.selectOption("weekdays");
   await section.getByRole("button", { name: "Save schedule" }).click();
@@ -53,10 +59,10 @@ export async function checkDigestRenderer(page, nav, output) {
   await nav.getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("main", { name: "Plan", exact: true }).waitFor();
   await page.evaluate(() => {
-    for (const key of ["boardSchedule","onBoardSchedule","saveBoardSchedule","removeBoardSchedule"]) delete window.desktop[key];
+    for (const key of ["boardSchedule","requestBoardCode","onBoardSchedule","saveBoardSchedule","removeBoardSchedule"]) delete window.desktop[key];
   });
 
-  const mail = await digestMessage({ ...saved.schedule, frequency: "weekdays" }, {
+  const mail = emailRenderer(await emailArtwork())({ ...saved.schedule, frequency: "weekdays" }, {
     id: "preview", date: "2026-12-21", checked: 14,
     listings: [
       ["Figma", "Product Manager, Design Systems", "San Francisco, CA"],
@@ -64,9 +70,9 @@ export async function checkDigestRenderer(page, nav, output) {
       ["Stripe", "Product Manager, Billing", "Seattle, WA"],
       ["Google", "Product Manager, Search", "Mountain View, CA"],
     ].map(([company, title, location], i) => ({ company, title, location, url: "https://example.org/job/" + i })),
-  }, path.resolve("desktop-dist"));
+  });
   let html = mail.html;
-  for (const part of mail.attachments) html = html.replace("cid:" + part.cid, "data:" + part.contentType + ";base64," + part.content.toString("base64"));
+  for (const part of mail.attachments) html = html.replace("cid:" + part.content_id, "data:" + part.content_type + ";base64," + part.content);
   const view = await page.context().browser().newPage();
   try {
     for (const width of [720, 375]) {

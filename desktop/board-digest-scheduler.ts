@@ -1,12 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
-import { defaultSchedule, localDate, nextBoardCheck, scheduleSchema, scheduledDays,
+import { DeliveryError } from "./board-digest-mail.ts";
+import { boardEmail, defaultSchedule, localDate, nextBoardCheck, scheduleSchema, scheduledDays,
   type BoardDigest, type BoardSchedule, type DigestListing, type ScheduleStatus } from "../shared/board-digest.ts";
 import { writeProfileSettings } from "./settings-persistence.ts";
 
-type Delivery = { digest: BoardDigest; attempts: number; retryAt: number };
-type RecordFile = { schedule: BoardSchedule; credential: string; configuredAt: number; lastRun: string;
+type Delivery = { schedule: BoardSchedule; digest: BoardDigest; attempts: number; retryAt: number };
+type RecordFile = { version: 2; schedule: BoardSchedule; credential: string; configuredAt: number; lastRun: string;
   pending: Delivery[]; notice: string; error: string };
 export type DigestDependencies = {
   profile: string;
@@ -14,12 +15,14 @@ export type DigestDependencies = {
   reveal(value: string): string;
   ready(): boolean;
   check(): Promise<{ checked: number; total: number; listings: DigestListing[] }>;
-  verify(schedule: BoardSchedule, password: string): Promise<void>;
+  requestCode(email: string): Promise<string>;
+  verify(email: string, challenge: string, code: string): Promise<string>;
+  revoke(token: string): Promise<void>;
   send(credential: string, schedule: BoardSchedule, digest: BoardDigest): Promise<void>;
   changed(): void;
   now?(): Date;
 };
-const blank = (): RecordFile => ({ schedule: defaultSchedule, credential: "", configuredAt: 0, lastRun: "", pending: [], notice: "", error: "" });
+const blank = (): RecordFile => ({ version: 2, schedule: defaultSchedule, credential: "", configuredAt: 0, lastRun: "", pending: [], notice: "", error: "" });
 const minute = 60_000;
 
 export function uniqueOpenings(listings: DigestListing[]) {
@@ -39,6 +42,7 @@ export function uniqueOpenings(listings: DigestListing[]) {
 // Each profile has a private encrypted schedule for each Boards file. Neither
 // the email address nor delivery credentials travel with a synced database.
 export class BoardDigestScheduler {
+  private challenge?: { email: string; value: string };
   private file = "";
   private record = blank();
   private task?: Promise<void>;
@@ -58,6 +62,7 @@ export class BoardDigestScheduler {
 
   async open(workspace: string) {
     const version = ++this.revision;
+    this.challenge = undefined;
     this.file = "";
     this.record = blank();
     if (!workspace) return;
@@ -68,7 +73,16 @@ export class BoardDigestScheduler {
       await this.writes;
       const parsed: RecordFile = JSON.parse(this.deps.reveal(await readFile(file, "utf8")));
       if (version !== this.revision) return;
-      if (!scheduleSchema.safeParse(parsed.schedule).success || !parsed.credential || !Array.isArray(parsed.pending)) throw new Error();
+      if (parsed.version !== 2) {
+        // Only carry forward the user's scheduling preferences. Never send or
+        // reuse a previous mail provider credential, queue or sender details.
+        const { time, frequency, days, email } = parsed.schedule;
+        const schedule = scheduleSchema.parse({ time, frequency, days, email, enabled: false });
+        await this.save({ ...blank(), schedule }, version);
+        return;
+      }
+      if (!scheduleSchema.safeParse(parsed.schedule).success || !Array.isArray(parsed.pending)
+        || (parsed.credential ? !/^[a-f0-9]{64}$/.test(parsed.credential) : parsed.schedule.enabled)) throw new Error();
       this.record = parsed;
     } catch (error) {
       if (version === this.revision && (error as NodeJS.ErrnoException).code !== "ENOENT") {
@@ -86,24 +100,43 @@ export class BoardDigestScheduler {
     if (this.revision === revision) this.record = value;
   }
 
-  async configure(input: unknown, credential?: string) {
+  async requestCode(input: unknown) {
+    if (!this.file || this.saving) throw new Error("Wait for your Boards settings to load.");
+    const parsed = boardEmail.safeParse(input);
+    if (!parsed.success) throw new Error("Enter a valid email address.");
+    const revision = this.revision;
+    this.saving = true;
+    try {
+      const value = await this.deps.requestCode(parsed.data);
+      if (this.stopped || revision !== this.revision) throw new Error("The Boards file changed. Try again.");
+      this.challenge = { email: parsed.data, value };
+    } finally { this.saving = false; }
+  }
+
+  async configure(input: unknown, code?: string) {
     if (!this.file) throw new Error("Open a Boards file first.");
     if (this.saving) throw new Error("Wait for the schedule to finish saving.");
     const parsed = scheduleSchema.safeParse(input);
     if (!parsed.success) throw new Error("Check your email address, time and days.");
     const schedule = parsed.data;
     const same = schedule.email === this.record.schedule.email;
-    const sameServer = JSON.stringify(schedule.smtp) === JSON.stringify(this.record.schedule.smtp);
-    const key = credential || (sameServer && this.record.credential);
-    if (!key || typeof key !== "string" || key.length > 2048 || /[\r\n\0]/.test(key)) throw new Error("Enter your outgoing mail password.");
+    const old = this.record.credential;
+    let key = same ? old : "";
+    const attempt = this.challenge;
     if (this.task && schedule.enabled) throw new Error("Wait for the current check to finish.");
     this.saving = true;
     const workspace = this.revision;
     try {
-      if (credential) await this.deps.verify(schedule, key);
+      if (!key) {
+        if (!attempt || attempt.email !== schedule.email || typeof code !== "string" || !/^\d{6}$/.test(code))
+          throw new Error("Request a code and enter all six digits.");
+        key = await this.deps.verify(schedule.email, attempt.value, code);
+      }
       if (this.stopped || workspace !== this.revision) throw new Error("The Boards file changed. Try again.");
       await this.save({ ...this.record, schedule, credential: key, configuredAt: this.now().getTime(),
         pending: same && schedule.enabled ? this.record.pending : [], error: "", notice: "" }, ++this.revision);
+      this.challenge = undefined;
+      if (old && old !== key) void this.deps.revoke(old).catch(() => {});
     } finally { this.saving = false; this.deps.changed(); }
     return this.status;
   }
@@ -111,11 +144,13 @@ export class BoardDigestScheduler {
   async remove() {
     if (this.saving || !this.file) throw new Error("Wait for your Boards settings to load.");
     this.saving = true;
-    const revision = ++this.revision, file = this.file;
+    const revision = ++this.revision, file = this.file, token = this.record.credential;
+    this.challenge = undefined;
     try {
       await this.writes;
       await rm(file, { force: true });
       if (revision === this.revision) this.record = blank();
+      if (token) void this.deps.revoke(token).catch(() => {});
       return this.status;
     } finally { this.saving = false; this.deps.changed(); }
   }
@@ -157,7 +192,7 @@ export class BoardDigestScheduler {
       if (this.revision !== revision) return;
       const listings = uniqueOpenings(result.listings);
       const pending = this.record.pending.filter(entry => this.now().getTime() - Date.parse(entry.digest.date + "T00:00:00") < 7 * 86400000);
-      if (listings.length) pending.push({ digest: { id: randomUUID(), date: day, checked: result.checked, listings }, retryAt: 0, attempts: 0 });
+      if (listings.length) pending.push({ schedule: this.record.schedule, digest: { id: randomUUID(), date: day, checked: result.checked, listings }, retryAt: 0, attempts: 0 });
       await this.save({ ...this.record, pending,
         notice: !result.total ? "Add a board to start automatic checks." : !listings.length && result.checked ? "No new openings at the last check." : "",
         error: result.checked < result.total ? "Some boards couldn’t be checked. See Boards for details." : "" }, revision);
@@ -165,9 +200,20 @@ export class BoardDigestScheduler {
     for (const entry of this.record.pending) {
       if (!current() || entry.retryAt > this.now().getTime()) continue;
       try {
-        await this.deps.send(this.record.credential, this.record.schedule, entry.digest);
-      } catch {
+        await this.deps.send(this.record.credential, entry.schedule, entry.digest);
+      } catch (error) {
         if (this.revision !== revision) return;
+        if (error instanceof DeliveryError && error.status === 401) {
+          await this.save({ ...this.record, credential: "", pending: [], schedule: { ...this.record.schedule, enabled: false },
+            error: "Verify your email again to resume scheduled checks." }, revision);
+          return;
+        }
+        if ((error instanceof DeliveryError && [400, 409, 413].includes(error.status))
+          || this.now().getTime() - Date.parse(entry.digest.date + "T00:00:00") > 7 * 86400000) {
+          await this.save({ ...this.record, pending: this.record.pending.filter(item => item !== entry),
+            error: "Couldn’t confirm delivery. See Boards for new openings." }, revision);
+          continue;
+        }
         const attempts = entry.attempts + 1;
         const retryAt = this.now().getTime() + Math.min(360, 5 * 2 ** Math.min(attempts - 1, 7)) * minute;
         await this.save({ ...this.record, pending: this.record.pending.map(item => item === entry ? { ...item, attempts, retryAt } : item),

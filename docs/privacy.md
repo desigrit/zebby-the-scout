@@ -57,9 +57,11 @@ The credits service processes job and resume text for the requested analysis. Ra
 
 ## Scheduled Boards emails
 
-When you enable scheduled checks, Zebby encrypts the schedule, addresses, SMTP credentials and pending emails on this computer using the operating system’s secure storage. They stay out of the synced databases.
+Zebby encrypts your schedule, recipient address, delivery token and pending emails on this computer. They stay out of the synced databases.
 
-Zebby sends the digest through your mail provider over an encrypted connection. The provider receives the sender, recipient, schedule summary, check date, board count and new openings with their companies, titles, locations and links. The email contains no resumes or application notes. To delete the saved settings and queued mail, turn off scheduled checks in **Settings > Boards** and choose **Remove schedule**.
+When you request a code, Zebby and its email provider, Resend, receive your address to verify it. For each digest they receive your address, schedule, check date, board count and new openings with companies, titles, locations and links. Emails exclude resumes, application notes and custom instructions.
+
+The Zebby service stores hashes for verification, delivery access, rate limits and duplicate prevention. Codes expire after 10 minutes, delivery records after 14 days and rate limits after 32 days. Delivery access expires after 180 days of inactivity. To delete the local schedule and pending mail, pause scheduled checks in **Settings > Boards** and choose **Remove schedule**.
 
 ## Keys, logs, and network requests
 

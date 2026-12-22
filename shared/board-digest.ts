@@ -1,25 +1,17 @@
 import { z } from "zod";
 
-const address = z.string().trim().max(254).email();
-export const smtpSchema = z.object({
-  from: address,
-  host: z.string().trim().toLowerCase().max(253).regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/),
-  port: z.union([z.literal(465), z.literal(587)]),
-  username: z.string().trim().min(1).max(254).regex(/^[^\r\n\0]+$/),
-}).strict();
+export const boardEmail = z.string().trim().max(254).email();
 export const scheduleSchema = z.object({
   enabled: z.boolean(),
   frequency: z.enum(["weekdays", "daily", "weekly", "custom"]),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   days: z.array(z.number().int().min(0).max(6)).min(1).max(7),
-  email: address,
-  smtp: smtpSchema,
+  email: boardEmail,
 }).strict().refine(value => new Set(value.days).size === value.days.length &&
   (value.frequency !== "weekly" || value.days.length === 1));
 
 export type BoardSchedule = z.infer<typeof scheduleSchema>;
-export const defaultSchedule: BoardSchedule = { enabled: false, frequency: "weekdays", time: "11:00", days: [1, 2, 3, 4, 5], email: "",
-  smtp: { from: "", host: "", port: 587, username: "" } };
+export const defaultSchedule: BoardSchedule = { enabled: false, frequency: "weekdays", time: "11:00", days: [1, 2, 3, 4, 5], email: "" };
 export type DigestListing = { company: string; title: string; location: string; url: string };
 export type BoardDigest = { id: string; date: string; checked: number; listings: DigestListing[] };
 export type ScheduleStatus = {

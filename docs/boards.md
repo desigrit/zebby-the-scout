@@ -36,7 +36,9 @@ Visual reading is available with the supported online models or an Ollama model 
 
 In **Settings > Boards**, turn on **Check all boards automatically**. Choose weekdays, every day, weekly or specific days. Checks start at 11 AM local time by default. Keep this computer awake with Zebby open and the right database selected. Minimized works.
 
-Enter the recipient and choose Gmail, iCloud Mail, Yahoo Mail or **Other SMTP**. Use an app password from your email provider. For a custom server, choose TLS on port 465 or STARTTLS on port 587. **Verify and save** checks sign-in without sending a message.
+Enter your email address, choose **Send code**, then enter the six digits and choose **Verify and save**. The code expires in 10 minutes. You can change the time and days without another code.
+
+If you set up email in 2.12.0, turn scheduled checks back on and verify your address. Zebby keeps your days and time and removes the old mail password when you open the workspace.
 
 Scheduled checks use your normal analysis settings and allowance. Zebby emails new matches grouped by company. It skips the first index of each board and sends nothing when there are no new matches. If delivery fails, Zebby retries the email without repeating the check.
 

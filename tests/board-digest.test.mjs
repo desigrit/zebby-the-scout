@@ -3,26 +3,26 @@ import assert from "node:assert/strict";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createTransport } from "nodemailer";
+import { DeliveryError } from "../desktop/board-digest-mail.ts";
 import { defaultSchedule, localDate, nextBoardCheck, scheduleSchema } from "../shared/board-digest.ts";
 import { BoardDigestScheduler, uniqueOpenings } from "../desktop/board-digest-scheduler.ts";
-import { smtpOptions, digestMessage } from "../desktop/board-digest-mail.ts";
-
-const smtp = { host:"smtp.example.com", port:587, from:"sender@example.com", username:"sender@example.com" };
-const setup = {...defaultSchedule,enabled:true,email:"person@example.com",smtp};
+const setup = {...defaultSchedule,enabled:true,email:"person@example.com"};
 const monday = new Date(2026,11,21,11);
 const job = {company:"Figma",title:"Product Manager",location:"Seattle, WA",url:"https://example.org/jobs/42"};
 const batch = {total:3,checked:3,listings:[job]};
-const secret = "local-password-fixture";
+const secret = "a".repeat(64);
 async function fixture(t, overrides={}) {
   const profile=await mkdtemp(path.join(tmpdir(),"zebby-digest-"));
   t.after(()=>rm(profile,{recursive:true,force:true}));
   const calls = {checks:0,verified:0,messages:[],now:new Date(+monday-60_000)};
   const deps = { profile, protect:str=>Buffer.from(str).toString("base64"), reveal:str=>Buffer.from(str,"base64").toString(),
-    changed(){}, ready:()=>true, now:()=>calls.now, verify:async()=>{calls.verified++},
+    changed(){}, ready:()=>true, now:()=>calls.now, requestCode:async()=>"challenge",
+    verify:async(email,challenge,code)=>{assert.equal(code,"123456");assert.equal(challenge,"challenge");calls.verified++;return secret},
+    revoke:async()=>{},
     check:async()=>{calls.checks++;return batch},send:async(_pw,_schedule,msg)=>{calls.messages.push(msg)}, ...overrides };
   const scheduler=new BoardDigestScheduler(deps);
   await scheduler.open("test.sqlite");
+  await scheduler.requestCode(setup.email);
   return {scheduler,profile,calls,deps};
 }
 test("new installs are opt-in and weekdays advance by local calendar day",()=>{
@@ -33,13 +33,13 @@ test("new installs are opt-in and weekdays advance by local calendar day",()=>{
   assert.equal(nextBoardCheck({...setup,frequency:"weekly",days:[1]},monday),+new Date(2026,11,28,11));
   assert.equal(localDate(new Date(2027,0,1,0,0)),"2027-01-01");
   for (const invalid of [{days:[]},{days:[1,1]},{time:"24:30"},{email:"foo@example.com,bar@example.com"},
-    {smtp:{...smtp,host:"http://localhost"}},{smtp:{...smtp,port:25}},{smtp:{...smtp,username:"x\ninjected"}}]) {
+    {email:"person@example.com\nBcc: person@example.org"},{sender:"another@example.org"}]) {
     assert.equal(scheduleSchema.safeParse({...setup,...invalid}).success,false);
   }
 });
 test("a due check is claimed before model work, runs once and never leaks credentials into the UI",async t=>{
   const {scheduler,profile,calls,deps}=await fixture(t);
-  await scheduler.configure(setup,secret);
+  await scheduler.configure(setup,"123456");
   assert.equal(calls.verified,1);
   assert.equal(JSON.stringify(scheduler.status).includes(secret),false);
   const disk=await readFile(path.join(profile,(await readdir(profile))[0]),"utf8");
@@ -58,7 +58,7 @@ test("a due check is claimed before model work, runs once and never leaks creden
   assert.equal(reopened.status.verified,false);
   assert.equal(reopened.enabled,false);
   await reopened.open("test.sqlite");
-  await assert.rejects(reopened.configure({...setup,smtp:{...smtp,host:"another.smtp.test"}}), /password/);
+  await assert.rejects(reopened.configure({...setup,email:"another@example.org"}), /code/);
   await reopened.configure({...setup,enabled:false});
   assert.equal(reopened.enabled,false);
   await reopened.remove();
@@ -67,7 +67,7 @@ test("a due check is claimed before model work, runs once and never leaks creden
 test("no jobs, busy sessions and late wake-ups do not create duplicate mail or catch-up charges",async t=>{
   let ready=false,checks=0;
   const {scheduler,calls}=await fixture(t,{ready:()=>ready,check:async()=>{checks++;return {...batch,listings:[]}}});
-  await scheduler.configure(setup,secret);
+  await scheduler.configure(setup,"123456");
   calls.now=monday;await scheduler.tick();assert.equal(checks,0);
   ready=true;await scheduler.tick();assert.equal(checks,1);
   assert.deepEqual(calls.messages,[]);
@@ -78,7 +78,7 @@ test("mail retries survive restart with the same message and no second check",as
   const {scheduler,calls,deps}=await fixture(t,{send:async(_pw,_schedule,msg)=>{
     ids.push(msg.id);if(ids.length===1)throw new Error("synthetic mail failure")
   }});
-  await scheduler.configure(setup,secret);
+  await scheduler.configure(setup,"123456");
   calls.now=monday;await scheduler.tick();
   assert.match(scheduler.status.error,/retry/);
   const next=new BoardDigestScheduler(deps);
@@ -91,37 +91,41 @@ test("mail retries survive restart with the same message and no second check",as
 test("turning off a running check prevents its queued email",async t=>{
   const started=Promise.withResolvers(),hold=Promise.withResolvers();
   const {scheduler,calls}=await fixture(t,{check:()=>{started.resolve();return hold.promise}});
-  await scheduler.configure(setup,secret);
+  await scheduler.configure(setup,"123456");
   calls.now=monday;const pending=scheduler.tick();await started.promise;
   await scheduler.configure({...setup,enabled:false});hold.resolve(batch);await pending;
   assert.deepEqual(calls.messages,[]);
 });
-test("only unique HTTPS openings are eligible and SMTP always requires certificate verification",()=>{
+test("only unique HTTPS openings are eligible",()=>{
   assert.deepEqual(uniqueOpenings([job,{...job,url:job.url+"?utm_source=jobs"},{...job,url:"javascript:bad"},
     {...job,url:"https://user:pwd@example.com"},{...job,url:"http://example.com"}]),[job]);
-  for (const port of [465,587]) {
-    const options=smtpOptions({...setup,smtp:{...smtp,port}},secret);
-    assert.equal(options.requireTLS,true);assert.equal(options.secure,port===465);
-    assert.equal(options.tls.rejectUnauthorized,true);
-    assert(options.disableFileAccess && options.disableUrlAccess);
-  }
 });
-test("email renders one company group with two roles, escaped titles, accessible plain text and embedded art",async t=>{
-  const {profile}=await fixture(t);
-  for(const name of ["brand","bridge"])await writeFile(path.join(profile,"digest-"+name+".png"),"image-fixture");
-  const data={id:"abc123",date:"2026-12-21",checked:14,listings:[
-    job,{...job,title:'AI & <script>bad</script>',url:job.url+'?x=1&y=2'}]};
-  const msg=await digestMessage(setup,data,profile);
-  assert.equal(msg.subject,"2 new openings at Figma");
-  assert.equal(msg.to.length,1);assert.equal(msg.to[0].address,setup.email);
-  assert.match(msg.html,/14 boards checked/);assert.match(msg.html,/AI &amp; &lt;script&gt;/);
-  assert.match(msg.html,/x=1&amp;y=2/);assert.equal(msg.html.includes("<script>"),false);
-  assert.equal((msg.html.match(/class="company"/g)||[]).length,1);
-  assert.match(msg.text,/Product Manager/);assert.match(msg.text,/https:\/\/example.org\/jobs\/42/);
-  assert.equal(msg.attachments.length,2);assert(!JSON.stringify(msg).includes(secret));
-  const transport=createTransport({streamTransport:true,buffer:true});
-  const result=await transport.sendMail(msg);
-  assert.match(result.message.toString(),/multipart\/related/);
-  assert.match(result.message.toString(),/Content-ID: <bay.png.abc123@zebbythescout.com>/i);
-  await assert.rejects(digestMessage(setup,{...data,listings:[]},profile),/No new/);
+test("a legacy schedule is paused and stripped of its previous credentials and queue before any requests",async t=>{
+  const {profile,scheduler,deps,calls}=await fixture(t);
+  await scheduler.configure(setup,"123456");
+  const file=path.join(profile,(await readdir(profile))[0]);
+  const legacy={schedule:{...setup,smtp:{host:"old.example.org"}},credential:"old-password",pending:[{digest:{id:"old-job"}}]};
+  await writeFile(file,deps.protect(JSON.stringify(legacy)));
+  await scheduler.open("test.sqlite");
+  assert.deepEqual(scheduler.status.schedule,{...setup,enabled:false});
+  assert.equal(scheduler.status.verified,false);
+  assert.doesNotMatch(deps.reveal(await readFile(file,"utf8")),/old-password|old-job|old.example/);
+  await assert.rejects(scheduler.configure(setup,"123456"),/code/);
+  calls.now=monday;await scheduler.tick();
+  assert.equal(calls.checks,0);assert.equal(calls.messages.length,0);
+  await scheduler.requestCode(setup.email);
+  await scheduler.configure(setup,"123456");
+  await scheduler.configure({...setup, time:"12:30"});
+  assert.equal(calls.verified,2);
+});
+test("verification is bound to the recipient and workspace, and expired access pauses checks",async t=>{
+  const {scheduler,calls}=await fixture(t,{send:async()=>{throw new DeliveryError(401,"expired")}});
+  await assert.rejects(scheduler.configure({...setup,email:"other@example.org"},"123456"),/code/);
+  await scheduler.open("another.sqlite");
+  await assert.rejects(scheduler.configure(setup,"123456"),/code/);
+  await scheduler.requestCode(setup.email);
+  await scheduler.configure(setup,"123456");
+  calls.now=monday;await scheduler.tick();
+  assert.equal(scheduler.status.verified,false);assert.equal(scheduler.enabled,false);
+  assert.match(scheduler.status.error,/Verify/);
 });

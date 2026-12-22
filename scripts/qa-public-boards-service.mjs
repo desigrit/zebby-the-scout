@@ -15,6 +15,7 @@ async function request(path, body, status = 200) {
 }
 const health = await request("/health");
 assert.equal(health.mode, "live"); assert.equal(health.commit, expectedCommit);
+assert.equal((await request("/v1/board-email/status")).available, true, "Set up the verified Boards sender before releasing.");
 const catalog = await request("/v1/catalog");
 assert.ok(catalog.boardsReaderVersion >= 3, "The deployed service must support thorough Boards reading.");
 for (const kind of ["plan", "match", "resume", "board_extract"]) assert.ok(catalog.analysisKinds.includes(kind));

@@ -4,6 +4,19 @@ import { createService, ServiceError } from "./service.ts";
 import { ZodError } from "zod";
 import { clientAddress } from "./client-address.ts";
 import { OnlineAnalysisError } from "../desktop/online-response.ts";
+import { boardEmailService, resendDelivery } from "./board-email.ts";
+import type { Artwork } from "./board-email-template.ts";
+declare const ZEBBY_EMAIL_ART: Artwork;
+
+function openMail() {
+  const key = process.env.RESEND_API_KEY?.trim();
+  if (!key?.startsWith("re_")) return;
+  try {
+    return boardEmailService({ art: ZEBBY_EMAIL_ART, deliver: resendDelivery(key),
+      file: process.env.ZEBBY_BOARD_MAIL_DB || "/var/lib/zebby-board-mail/delivery.sqlite" });
+  } catch { console.error("Could not open Boards email storage."); }
+}
+const mail = openMail();
 const config = serviceConfig(), service = createService(config);
 // Public release identifiers only. Never expose the rest of the host environment.
 const version = /^\d+\.\d+\.\d+$/.test(process.env.ZEBBY_SERVICE_VERSION || "") ? process.env.ZEBBY_SERVICE_VERSION : "development";
@@ -26,11 +39,17 @@ const server = createServer(async (request, response) => {
     const bodyLimit = ["/v1/quotes", "/v1/analysis"].includes(path) ? 2_000_000 : 512000;
     for await (const chunk of request) { size += chunk.length; if (size > bodyLimit) throw new ServiceError("Request is too large.", 413); chunks.push(chunk); }
     const raw = Buffer.concat(chunks);
-    const result = path === "/v1/stripe/webhook" && request.method === "POST"
+    const ip = clientAddress(request.socket.remoteAddress, request.headers["x-forwarded-for"], config.trustedProxyHops);
+    const token = String(request.headers.authorization || "").replace(/^Bearer /, "");
+    const method = request.method || "GET";
+    const json = () => raw.length ? JSON.parse(raw.toString("utf8")) : undefined;
+    const result = path.startsWith("/v1/board-email/")
+      ? mail ? await mail.handle(method, path, json(), token, ip)
+        : method === "GET" && path === "/v1/board-email/status" ? { available: false }
+        : await Promise.reject(new ServiceError("Email delivery is temporarily unavailable.", 503))
+      : path === "/v1/stripe/webhook" && request.method === "POST"
       ? await service.webhook(raw, String(request.headers["stripe-signature"] || ""))
-      : await service.handle(request.method || "GET", path, raw.length ? JSON.parse(raw.toString("utf8")) : undefined,
-        String(request.headers.authorization || "").replace(/^Bearer /, ""), controller.signal,
-        clientAddress(request.socket.remoteAddress, request.headers["x-forwarded-for"], config.trustedProxyHops));
+      : await service.handle(method, path, json(), token, controller.signal, ip);
     const payload = path === "/health" && request.method === "GET" ? { ...(result as Record<string, unknown>), version, ...(commit ? { commit } : {}) } : result;
     response.setHeader("Content-Type", "application/json"); response.end(JSON.stringify(payload));
   } catch (error) {
@@ -46,6 +65,8 @@ const server = createServer(async (request, response) => {
 });
 server.requestTimeout = 30000; server.headersTimeout = 15000;
 server.listen(config.port, config.bindAddress, () => console.info(`Zebby credits service listening on ${config.port}, ${config.live ? "live" : "test"} mode`));
-const cleanup = setInterval(() => { void service.cleanup().catch(() => console.error("Credit hold cleanup failed")); }, 60000);
+const cleanup = setInterval(() => {
+  try { mail?.cleanup(); } catch { console.error("Boards email cleanup failed"); }
+  void service.cleanup().catch(() => console.error("Credit hold cleanup failed")); }, 60000);
 cleanup.unref(); void service.cleanup().catch(() => console.error("Credit hold cleanup failed"));
-for (const signal of ["SIGTERM", "SIGINT"] as const) process.on(signal, () => { clearInterval(cleanup); server.close(); });
+for (const signal of ["SIGTERM", "SIGINT"] as const) process.on(signal, () => { clearInterval(cleanup); server.close(() => mail?.close()); });
