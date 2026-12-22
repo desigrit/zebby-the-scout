@@ -32,6 +32,16 @@ Successful navigation steps are saved as a shortcut for later thorough checks. T
 
 Visual reading is available with the supported online models or an Ollama model that reports vision support. Downloaded text models continue to handle text-based checks. If a page requires vision, choose a compatible model in Settings and retry. Zebby keeps your selected provider until you change it. Very large or ambiguous boards may need a more specific results link.
 
+## Email digest
+
+In **Settings > Boards**, turn on **Check all boards automatically**. Choose weekdays, every day, weekly or specific days. Checks start at 11 AM local time by default. Keep this computer awake with Zebby open and the right database selected. Minimized works.
+
+Enter the recipient and choose Gmail, iCloud Mail, Yahoo Mail or **Other SMTP**. Use an app password from your email provider. For a custom server, choose TLS on port 465 or STARTTLS on port 587. **Verify and save** checks sign-in without sending a message.
+
+Scheduled checks use your normal analysis settings and allowance. Zebby emails new matches grouped by company. It skips the first index of each board and sends nothing when there are no new matches. If delivery fails, Zebby retries the email without repeating the check.
+
+Turn the switch off to pause. Choose **Remove schedule** to delete the saved mail settings on this computer.
+
 ## Storage
 
 Choose your Applications file at setup. If it is named `Job Search.sqlite` or `Job Search.db`, Boards uses `Job Search-boards.sqlite` in the same folder. Settings shows both paths. Wait for both files to sync before switching computers.

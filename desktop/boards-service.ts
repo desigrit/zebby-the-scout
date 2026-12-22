@@ -12,6 +12,8 @@ import { chatGPTUsageError } from "../shared/chatgpt-plan";
 import { BoardRuns } from "./board-runs";
 import { boardScope, newBoardCheckpoint, thoroughlyScanBoard, BoardReadLimit, type BoardCheckpoint } from "./board-thorough";
 import type { BoardCheckOptions } from "../shared/board-exploration";
+import type { DigestListing } from "../shared/board-digest";
+import { boardListingTitle } from "../shared/board-listing-title";
 
 export type BoardSelection = { provider: AnalysisProvider; model: string; thinkingLevel: string; ollamaUrl?: string; account?: string };
 type BoardRequestContext = { boardId: string; revision: number; batchId?: string };
@@ -40,7 +42,16 @@ export class BoardsService<Selection extends BoardSelection> {
   preview(id: string) { return this.runs.preview(this.store.status.filePath, this.store.get(id)); }
   changed() { this.dependencies.changed(); }
   assertIdle(id?: string) { if (id ? this.pending.has(id) : this.busy) throw new Error("Finish or cancel the board check before changing this selection."); }
-  check(ids?: string[], options: BoardCheckOptions = {}) {
+  async scheduledCheck() {
+    this.assertIdle();
+    const batch = { checked: 0, total: this.store.list().length, listings: [] as DigestListing[] };
+    this.check(undefined, {}, batch);
+    // check() enqueues work and returns progress immediately. Capture this
+    // batch's tail, without waiting for future manual checks.
+    await this.queue;
+    return batch;
+  }
+  check(ids?: string[], options: BoardCheckOptions = {}, digest?: { checked: number; listings: DigestListing[] }) {
     if (!options || typeof options !== "object" || Object.keys(options).some(key => !["thorough", "resume"].includes(key)) ||
         [options.thorough, options.resume].some(value => value !== undefined && typeof value !== "boolean")) throw new Error("Choose a supported check mode.");
     if (ids !== undefined && (!Array.isArray(ids) || ids.length > 100 || ids.some(id => typeof id !== "string"))) throw new Error("Choose up to 100 saved boards.");
@@ -166,7 +177,12 @@ export class BoardsService<Selection extends BoardSelection> {
             const id = createHash("sha256").update(JSON.stringify({ board: board.id, revision: board.revision, priorCheck: board.lastCheckId, scan })).digest("hex");
             scan.receipt = { id, digest: id };
           }
-          await this.store.complete(board.id, board.revision, generation, scan);
+          const fresh = await this.store.complete(board.id, board.revision, generation, scan, Boolean(digest));
+          if (digest && fresh) {
+            digest.checked++;
+            for (const job of fresh) digest.listings.push({ company: board.company, url: job.url,
+              title: boardListingTitle(job.title, job.url) || job.department || "View opening", location: job.location || "" });
+          }
           const resolved = checkpoint || this.runs.latest(workspace, board);
           if (resolved) {
             resolved.status = "complete"; resolved.updatedAt = new Date().toISOString(); resolved.message = "Check completed and saved";

@@ -38,6 +38,8 @@ import { maskedApiKey, onlineThinkingCapability, selectedThinking, thinkingKey, 
 import { writeProfileSettings } from "./settings-persistence";
 import { BoardsStore } from "./boards-store";
 import { BoardsService } from "./boards-service";
+import { BoardDigestScheduler } from "./board-digest-scheduler";
+import { verifySender, sendDigest } from "./board-digest-mail";
 import { BoardBrowser } from "./board-browser";
 import { BOARD_VISION_MESSAGE, boardModelContract, type BoardInput, type BoardListingFilter } from "../shared/boards";
 import { restoreStartupDatabase } from "./startup-database";
@@ -72,6 +74,8 @@ let startupError = "";
 let modelDownloads: LocalModelDownloads;
 let modelEngine: LocalModelEngine;
 let shuttingDown = false;
+let digest: BoardDigestScheduler;
+let digestTimer: ReturnType<typeof setInterval> | undefined;
 let selfUpdater: SelfUpdater | undefined;
 let installingUpdate = false;
 let activeApiRequests = 0;
@@ -247,6 +251,7 @@ async function openPairedBoards() {
     boards.error = error instanceof Error ? error.message : "The Boards companion could not be opened.";
     logDiagnostic("Could not open the paired Boards database", error);
   }
+  await digest.open(boardsStore.status.filePath);
 }
 
 async function chooseDatabase(kind: "open" | "create") {
@@ -673,7 +678,7 @@ function registerIpc() {
     ipcMain.handle(channel, async (event, ...args: Args) => {
       const started = Date.now();
       const trace = !["desktop:state", "desktop:refresh-credits", "desktop:credit-checkout-status"].includes(channel);
-      const changing = !["boards:state", "boards:listings", "desktop:state", "desktop:check-updates", "desktop:open-store-updates", "desktop:download-update", "desktop:install-update",
+      const changing = !["boards:state", "boards:schedule", "boards:listings", "desktop:state", "desktop:check-updates", "desktop:open-store-updates", "desktop:download-update", "desktop:install-update",
         "desktop:list-ollama-models", "desktop:ollama-thinking-capability", "desktop:open-logs", "desktop:open-model-folder", "desktop:download-resume",
         "desktop:warm-credits-service"].includes(channel);
       if (switchingWorkspace) {
@@ -721,6 +726,9 @@ function registerIpc() {
     finally { boards.changed(); }
   }
   handle("boards:state", () => boards.state);
+  handle("boards:schedule", () => digest.status);
+  handle("boards:save-schedule", (_event, schedule: unknown, password?: string) => digest.configure(schedule, password));
+  handle("boards:remove-schedule", () => digest.remove());
   handle("boards:listings", (_event, id: string, checkId: number, filter: BoardListingFilter, offset?: number) => boardsStore.listings(id, checkId, filter, offset));
   handle("boards:import-history", async () => {
     boards.assertIdle();
@@ -737,7 +745,10 @@ function registerIpc() {
     boards.assertIdle();
     if (!store.status.filePath) throw new Error("Open a workspace first.");
     return changeCompanion(async () => {
-      try { await boardsStore.createMissingCompanion(store.status.filePath); }
+      try {
+        await boardsStore.createMissingCompanion(store.status.filePath);
+        await digest.open(boardsStore.status.filePath);
+      }
       catch (error) {
         if (["ENOENT", "EACCES", "EPERM", "ENOSPC", "EBUSY"].includes((error as NodeJS.ErrnoException).code || "")) {
           logDiagnostic("Could not create the Boards file", error);
@@ -1159,6 +1170,25 @@ else {
         return { value, acknowledge: selected.provider === "chatgpt" ? () => chatgpt!.jobs.applied(value, context?.batchId) : undefined };
       },
     });
+    digest = new BoardDigestScheduler({
+      profile: app.getPath("userData"),
+      protect(value) {
+        if (!safeStorage.isEncryptionAvailable()) throw new Error("Secure storage is unavailable.");
+        return safeStorage.encryptString(value).toString("base64");
+      },
+      reveal: value => safeStorage.decryptString(Buffer.from(value, "base64")),
+      ready: () => !switchingWorkspace && !installingUpdate && !shuttingDown && !boards.busy && !boardsStore.status.dirty
+        && !boardsStore.status.fileMissing && Boolean(boardsStore.status.filePath) && !activeSettingsRequests && !analysisRequests.busy,
+      check: () => {
+        if (settings.analysisProvider === "chatgpt") chatgpt?.resume();
+        return boards.scheduledCheck();
+      },
+      verify: verifySender,
+      send: (password, schedule, message) => sendDigest(schedule, password, message, appRoot),
+      changed: () => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("boards:schedule-changed", digest.status);
+      },
+    });
     if (store.status.filePath) await openPairedBoards();
     nativeTheme.themeSource = settings.appearance === "auto" || !settings.appearance ? "system" : settings.appearance;
     nativeTheme.on("updated", updateWindowAppearance);
@@ -1197,6 +1227,13 @@ else {
     createMenu();
     createWindow();
     void modelEngine.detectHardware();
+    // Keep scheduling in the main process, independent of renderer throttling,
+    // Settings navigation and the currently selected tab.
+    const checkSchedule = () => { if (digest.enabled && !shuttingDown && !installingUpdate && !switchingWorkspace) void digest.tick(); };
+    digestTimer = setInterval(checkSchedule, 15_000);
+    digestTimer.unref();
+    powerMonitor.on("resume", checkSchedule);
+    checkSchedule();
     powerMonitor.on("suspend", () => {
       logEvent("System sleeping; releasing local inference memory");
       void modelEngine.stop(true).catch((error) => logDiagnostic("Could not release local model memory", error));
@@ -1218,7 +1255,8 @@ else {
       logEvent("Zebby closing; stopping model workers and flushing logs");
       analysisRequests.cancelAll();
       chatgpt?.stop();
-      void Promise.all([boards?.stop(), modelDownloads?.pause(), modelEngine?.shutdown(), selfUpdater?.cancel()])
+      clearInterval(digestTimer);
+      void Promise.all([boards?.stop(), digest?.stop(), modelDownloads?.pause(), modelEngine?.shutdown(), selfUpdater?.cancel()])
         .catch((error) => logDiagnostic("Could not stop the local model", error))
         .then(async () => { store?.close(); await boardsStore?.close(); await diagnosticLog.flush(); })
         .finally(() => app.quit());

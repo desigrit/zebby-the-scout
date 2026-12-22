@@ -17,6 +17,14 @@ contextBridge.exposeInMainWorld("desktop", {
       return () => ipcRenderer.removeListener("chatgpt:changed", listener);
     },
   boardsState: () => ipcRenderer.invoke("boards:state"),
+  boardSchedule: () => ipcRenderer.invoke("boards:schedule"),
+  saveBoardSchedule: (schedule: unknown, password?: string) => ipcRenderer.invoke("boards:save-schedule", schedule, password),
+  removeBoardSchedule: () => ipcRenderer.invoke("boards:remove-schedule"),
+  onBoardSchedule: (callback: (status: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, status: unknown) => callback(status);
+    ipcRenderer.on("boards:schedule-changed", listener);
+    return () => ipcRenderer.removeListener("boards:schedule-changed", listener);
+  },
   boardListings: (id: string, checkId: number, filter: string, offset?: number) => ipcRenderer.invoke("boards:listings", id, checkId, filter, offset),
   importBoardsHistory: () => ipcRenderer.invoke("boards:import-history"),
   retryBoardsSave: () => ipcRenderer.invoke("boards:retry-save"),

@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { chromium } from "playwright-core";
 import { checkBoardsRenderer } from "./qa-boards-renderer.mjs";
+import { checkDigestRenderer } from "./qa-board-digest.mjs";
 import { LOCAL_MODELS } from "../desktop/local-model-catalog.ts";
 import { importanceForTerms } from "../desktop/plan-importance.ts";
 import { parseLocations } from "../lib/locations.ts";
@@ -554,6 +555,7 @@ try {
   const nav = page.getByRole("navigation", { name: "Workspace" });
   await page.getByRole("main", { name: "Plan", exact: true }).waitFor();
   await checkBoardsRenderer(page, nav);
+  await checkDigestRenderer(page, nav, captureImages ? output : "");
   const originalDatabase = await page.evaluate(() => window.desktop.state());
   for (const platform of ["win32", "darwin"]) {
     await page.evaluate(platform => {

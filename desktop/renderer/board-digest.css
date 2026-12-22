@@ -1,0 +1,45 @@
+.digest-heading { display: flex; align-items: center; gap: 2px; align-self: start; }
+.digest-heading h2 { line-height: 21px; }
+.digest-info, .digest-toggle, .digest-link { background: none; border: 0; color: var(--ink); padding: 0; }
+.digest-info { display: grid; place-items: center; width: 26px; height: 26px; color: var(--ink-soft); border-radius: 6px; margin-top: 2px; }
+.digest-info:hover, .digest-info:focus-visible { color: var(--accent); }
+.digest-settings { container-type: inline-size; font-size: 13px; }
+.digest-toggle { position: relative; display: inline-flex; gap: 11px; align-items: center; min-height: 30px; text-align: left; font-weight: 550; border-radius: 6px; }
+.digest-toggle .thinking-switch { width: 37px; min-width: 37px; height: 21px; }
+.digest-toggle .thinking-switch::after { width: 15px; height: 15px; }
+.digest-ripple { position: absolute; pointer-events: none; transform: translate(-50%, -50%); width: 56px; height: 56px; }
+.digest-ripple svg [stroke]:not([stroke="none"]) { stroke: var(--accent); }
+.digest-ripple svg [fill]:not([fill="none"]) { fill: var(--accent); }
+.digest-settings fieldset { padding: 0; margin: 14px 0 0; border: 0; min-width: 0; }
+.digest-grid { display: grid; grid-template-columns: minmax(135px, 1fr) minmax(140px, 1fr) minmax(190px, 1.5fr); gap: 14px; }
+.digest-grid .field { grid-column: auto; gap: 6px; margin: 0; }
+.digest-grid .field > span:first-child { font-weight: 550; font-size: 12.5px; }
+.digest-grid .field :is(input, select) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 36px; height: 36px; padding: 6px 10px; }
+.digest-days { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 5px; }
+.digest-days button { border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 7px; height: 33px; min-width: 48px; padding: 0 10px; font-size: 12px; }
+.digest-days button:hover { border-color: var(--accent); }
+.digest-days button[aria-pressed=true] { background: var(--accent); color: var(--button-ink); border-color: var(--accent); font-weight: 650; }
+.digest-mail { margin-top: 16px; }
+.digest-sender, .digest-next, .digest-note, .digest-warning { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; color: var(--ink-soft); margin-top: 12px; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.digest-settings .settings-actions { margin-top: 16px; }
+.digest-link { text-decoration: underline; text-underline-offset: 3px; color: var(--accent); font-size: 12px; }
+.digest-link:hover { color: var(--accent-hover); }
+.digest-next { font-variant-numeric: tabular-nums; }
+.digest-warning { color: var(--danger-ink); }
+.digest-note { margin-top: 5px; }
+@media (prefers-reduced-motion: no-preference) {
+  .digest-settings fieldset:not([hidden]), .digest-mail, .digest-days { animation: digest-enter 265ms cubic-bezier(.17,.87,.25,1); }
+  .digest-toggle .thinking-switch::after { transition: transform 185ms cubic-bezier(.24,.85,.4,1.32); }
+  .digest-toggle .thinking-switch[aria-checked=true] { animation: digest-glow 320ms ease-out; }
+  .digest-days button:active { transform: scale(.96); }
+}
+@keyframes digest-enter { from { opacity: 0; transform: translateY(10px); } 75% { opacity: 1; } to { transform: translateY(0); } }
+@keyframes digest-glow { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 26%, transparent); } to { box-shadow: 0 0 0 7px transparent; } }
+@container (max-width: 510px) {
+  .digest-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .digest-grid .field:nth-child(3n) { grid-column: 1/-1; }
+}
+@container (max-width: 325px) { .digest-grid { grid-template-columns: minmax(0,1fr); } }
+@media (pointer: coarse) {
+  .digest-info, .digest-days button, .digest-toggle, .digest-link { min-height: 44px; min-width: 44px; }
+}

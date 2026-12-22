@@ -55,6 +55,12 @@ Stripe processes checkout and payment details. Zebby's database stores transacti
 
 The credits service processes job and resume text for the requested analysis. Raw input text is not saved as a separate database record. Generated analysis can contain information from your resume and is retained so an interrupted response can be recovered without another charge. Results become eligible for automatic cleanup after 24 hours and are cleared when the service next runs cleanup. Request hashes and financial, device, and usage records remain for wallet operation, payment reconciliation, and abuse prevention.
 
+## Scheduled Boards emails
+
+When you enable scheduled checks, Zebby encrypts the schedule, addresses, SMTP credentials and pending emails on this computer using the operating system’s secure storage. They stay out of the synced databases.
+
+Zebby sends the digest through your mail provider over an encrypted connection. The provider receives the sender, recipient, schedule summary, check date, board count and new openings with their companies, titles, locations and links. The email contains no resumes or application notes. To delete the saved settings and queued mail, turn off scheduled checks in **Settings > Boards** and choose **Remove schedule**.
+
 ## Keys, logs, and network requests
 
 Saved API keys and wallet credentials use the operating system's protected storage. If protected storage is unavailable, personal API keys can be kept for the current session; paid credits require protected storage.
