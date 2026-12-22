@@ -67,7 +67,7 @@ export async function checkDigestRenderer(page, nav, output) {
   }, path.resolve("desktop-dist"));
   let html = mail.html;
   for (const part of mail.attachments) html = html.replace("cid:" + part.cid, "data:" + part.contentType + ";base64," + part.content.toString("base64"));
-  const view = await page.context().newPage();
+  const view = await page.context().browser().newPage();
   try {
     for (const width of [720, 375]) {
       await view.setViewportSize({ width, height: 820 });
