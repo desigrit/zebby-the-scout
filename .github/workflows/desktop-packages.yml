@@ -124,6 +124,8 @@ jobs:
       - run: npm run credits:build
       - run: npx electron-builder --win nsis --x64 --publish never -c electron-builder.local.cjs
       - run: npm run test:chatgpt:package
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: node scripts/qa-self-update-windows.mjs
       - run: node scripts/qa-packaged-engine.mjs
       - run: node scripts/qa-packaged-engine.mjs lfm25-350m
@@ -193,6 +195,8 @@ jobs:
           ZEBBY_MAC_COMPARE_RELEASE: ${{ inputs.compare_mac_release }}
           GH_TOKEN: ${{ github.token }}
       - run: npm run test:chatgpt:package
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: node --experimental-strip-types scripts/qa-self-update-mac.mjs
       - run: node scripts/qa-packaged-engine.mjs
       - run: node scripts/qa-packaged-engine.mjs lfm25-350m
