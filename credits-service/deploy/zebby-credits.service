@@ -9,6 +9,8 @@ StartLimitBurst=5
 Type=simple
 User=zebby
 Group=zebby
+StateDirectory=zebby-board-mail
+StateDirectoryMode=0700
 WorkingDirectory=/opt/zebby/current
 EnvironmentFile=/etc/zebby/credits.env
 ExecStart=/opt/zebby/node/bin/node --max-old-space-size=256 /opt/zebby/current/server.mjs

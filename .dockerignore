@@ -15,3 +15,13 @@ credits-service/dist/
 !desktop/analysis-contracts.ts
 !scripts/
 !scripts/build-credits-service.mjs
+!scripts/build-board-email.mjs
+!lib/
+!lib/company-logos.ts
+!public/
+!public/brand-icon.png
+!public/company-logos/
+!public/company-logos/index.json
+!public/company-logos/artwork.bin
+!build/
+!build/board-digest-bridge.svg

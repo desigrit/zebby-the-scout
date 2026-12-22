@@ -59,7 +59,8 @@ export type DesktopBridge = {
   onChatGPTChanged?(callback: (state: DesktopState) => void): () => void;
   boardsState(): Promise<BoardsState>;
   boardSchedule(): Promise<ScheduleStatus>;
-  saveBoardSchedule(schedule: BoardSchedule, password?: string): Promise<ScheduleStatus>;
+  requestBoardCode(email: string): Promise<void>;
+  saveBoardSchedule(schedule: BoardSchedule, code?: string): Promise<ScheduleStatus>;
   removeBoardSchedule(): Promise<ScheduleStatus>;
   onBoardSchedule(callback: (status: ScheduleStatus) => void): () => void;
   importBoardsHistory(): Promise<BoardsState | null>;

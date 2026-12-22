@@ -18,7 +18,8 @@ contextBridge.exposeInMainWorld("desktop", {
     },
   boardsState: () => ipcRenderer.invoke("boards:state"),
   boardSchedule: () => ipcRenderer.invoke("boards:schedule"),
-  saveBoardSchedule: (schedule: unknown, password?: string) => ipcRenderer.invoke("boards:save-schedule", schedule, password),
+  requestBoardCode: (email: string) => ipcRenderer.invoke("boards:request-code", email),
+  saveBoardSchedule: (schedule: unknown, code?: string) => ipcRenderer.invoke("boards:save-schedule", schedule, code),
   removeBoardSchedule: () => ipcRenderer.invoke("boards:remove-schedule"),
   onBoardSchedule: (callback: (status: unknown) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, status: unknown) => callback(status);

@@ -39,7 +39,7 @@ import { writeProfileSettings } from "./settings-persistence";
 import { BoardsStore } from "./boards-store";
 import { BoardsService } from "./boards-service";
 import { BoardDigestScheduler } from "./board-digest-scheduler";
-import { verifySender, sendDigest } from "./board-digest-mail";
+import { requestCode, verifyCode, sendDigest, revokeDelivery } from "./board-digest-mail";
 import { BoardBrowser } from "./board-browser";
 import { BOARD_VISION_MESSAGE, boardModelContract, type BoardInput, type BoardListingFilter } from "../shared/boards";
 import { restoreStartupDatabase } from "./startup-database";
@@ -727,7 +727,8 @@ function registerIpc() {
   }
   handle("boards:state", () => boards.state);
   handle("boards:schedule", () => digest.status);
-  handle("boards:save-schedule", (_event, schedule: unknown, password?: string) => digest.configure(schedule, password));
+  handle("boards:request-code", (_event, email: unknown) => digest.requestCode(email));
+  handle("boards:save-schedule", (_event, schedule: unknown, code?: string) => digest.configure(schedule, code));
   handle("boards:remove-schedule", () => digest.remove());
   handle("boards:listings", (_event, id: string, checkId: number, filter: BoardListingFilter, offset?: number) => boardsStore.listings(id, checkId, filter, offset));
   handle("boards:import-history", async () => {
@@ -1183,8 +1184,7 @@ else {
         if (settings.analysisProvider === "chatgpt") chatgpt?.resume();
         return boards.scheduledCheck();
       },
-      verify: verifySender,
-      send: (password, schedule, message) => sendDigest(schedule, password, message, appRoot),
+      requestCode, verify: verifyCode, send: sendDigest, revoke: revokeDelivery,
       changed: () => {
         if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("boards:schedule-changed", digest.status);
       },

@@ -33,8 +33,6 @@ await buildEsbuild({
 });
 await mkdir("build", { recursive: true });
 const iconSource = await readFile("public/brand-icon.png");
-await sharp(iconSource).resize(96, 96).png().toFile("desktop-dist/digest-brand.png");
-await sharp("build/board-digest-bridge.svg").png().toFile("desktop-dist/digest-bridge.png");
 const iconOutput = await sharp(iconSource).resize(1024, 1024).png().toBuffer();
 // Keep the source artwork's prompt provenance when converting it for packaging.
 // Sharp strips PNG text chunks, so copy those ancillary chunks without changing

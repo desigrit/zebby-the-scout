@@ -19,7 +19,12 @@
 .digest-days button { border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 7px; height: 33px; min-width: 48px; padding: 0 10px; font-size: 12px; }
 .digest-days button:hover { border-color: var(--accent); }
 .digest-days button[aria-pressed=true] { background: var(--accent); color: var(--button-ink); border-color: var(--accent); font-weight: 650; }
-.digest-mail { margin-top: 16px; }
+.digest-mail { display: flex; align-items: end; gap: 14px; flex-wrap: wrap; margin-top: 16px; }
+.digest-mail .field { min-width: 0; margin: 0; gap: 6px; font-size: 12.5px; overflow-wrap: anywhere; }
+.digest-mail input { font-size: 15px; font-variant-numeric: tabular-nums; letter-spacing: .22em; width: 144px; height: 36px; }
+.digest-mail input::placeholder { letter-spacing: normal; font-size: 13px; }
+.digest-mail .digest-link { min-height: 36px; font-variant-numeric: tabular-nums; }
+.digest-mail .digest-link:disabled { text-decoration: none; color: var(--ink-soft); cursor: default; }
 .digest-sender, .digest-next, .digest-note, .digest-warning { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; color: var(--ink-soft); margin-top: 12px; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .digest-settings .settings-actions { margin-top: 16px; }
 .digest-link { text-decoration: underline; text-underline-offset: 3px; color: var(--accent); font-size: 12px; }

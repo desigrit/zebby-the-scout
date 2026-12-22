@@ -89,3 +89,11 @@ To roll back, point `current` at the previous release and restart the service. K
 The desktop client recognizes only the explicitly approved Render and Azure origins as the same wallet service. It retains the original encrypted storage origin, allowing older installers to read the same wallet after a rollback. Unrelated origins cannot receive saved credentials. Wallets, recovery codes and pending analysis receipts stay intact.
 
 Keep the old service and its Stripe destination active while installed clients still use it. Both destinations can deliver the same Stripe event: the Supabase ledger deduplicates payment and refund events. Set `ZEBBY_CREDITS_SERVICE_URL` to the new origin for future desktop builds, and update Android's `CREDITS_URL` alongside its release.
+
+## Scheduled Boards emails
+
+Verify the sending domain `updates.zebbythescout.com` in Resend. Create a sending-only key restricted to that domain. Put `RESEND_API_KEY` only in the server's protected environment file and restart the service. The sender is `Zebby <jobs@updates.zebbythescout.com>`. Leave tracking off.
+
+Use the systemd unit's private `StateDirectory=zebby-board-mail` and `StateDirectoryMode=0700`, then reload systemd. A single service process keeps a SQLite file in that directory, outside the release symlink. Set `ZEBBY_BOARD_MAIL_DB` to override its location on persistent storage. Back it up with owner-only permissions. Losing this file requires recipients to verify again.
+
+Check `GET /v1/board-email/status` for availability and verify delivery with a Resend test address before desktop rollout. Without a configured sender the email routes stay unavailable and wallet operations continue. Email limits include verification codes. The service reserves at most 100 attempts per UTC day and 3,000 per month across all users.
