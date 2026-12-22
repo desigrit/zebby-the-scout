@@ -146,7 +146,7 @@ function companyFromUrl(value: string) {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-function BoardTooltipButton({ content, children, className, label, above = false, disabled = false, busy = false, onClick }: {
+export function BoardTooltipButton({ content, children, className, label, above = false, disabled = false, busy = false, onClick }: {
   content: string; children: ReactNode; className: string; label?: string; above?: boolean; disabled?: boolean; busy?: boolean; onClick?(): void;
 }) {
   const id = useId(), trigger = useRef<HTMLButtonElement>(null), tooltip = useRef<HTMLDivElement>(null);

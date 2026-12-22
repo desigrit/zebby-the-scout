@@ -3,6 +3,7 @@ import { ArrowRight, ArrowUpRight, Check, FileText, FolderOpen,
   LoaderCircle, Monitor, Moon, Plus, RefreshCw, RotateCw, Search, Sparkles, Sun, Trash2 } from "lucide-react";
 import ApplicationDashboard from "./ApplicationDashboard";
 import BoardsView, { BoardsDatabaseSettings } from "./BoardsView";
+import BoardDigestSettings from "./BoardDigestSettings";
 import LocationEditor from "./LocationEditor";
 import ResumePicker from "./ResumePicker";
 import AnalysisErrorBanner from "./AnalysisErrorBanner";
@@ -606,6 +607,7 @@ function SettingsView({ state, onState, accentColor, onAccentChange, onUpdate, o
       <div className="settings-content"><AnalysisSettings state={state} onState={onState} openCredits={openCredits} /></div>
     </section>
     {!(state.analysisProvider === "chatgpt") && <CreditsSettings />}
+    {state.filePath && window.desktop?.boardSchedule && <BoardDigestSettings key={state.filePath} />}
     <section className="settings-section" aria-labelledby="appearance-settings">
       <div className="settings-section-heading"><h2 id="appearance-settings">Appearance</h2></div>
       <div className="settings-content"><div className="appearance-options" role="radiogroup" aria-label="Appearance">

@@ -1,4 +1,5 @@
 import type { AccentColor } from "./accent-colors";
+import type { BoardSchedule, ScheduleStatus } from "../shared/board-digest";
 import type { LocalModelStatus } from "./local-model-catalog";
 import type { ComputeBackend, LocalCompute } from "./local-compute";
 import type { UpdateState } from "./release-updates";
@@ -57,6 +58,10 @@ export type DesktopBridge = {
   openChatGPTJobs(id?: string): Promise<void>;
   onChatGPTChanged?(callback: (state: DesktopState) => void): () => void;
   boardsState(): Promise<BoardsState>;
+  boardSchedule(): Promise<ScheduleStatus>;
+  saveBoardSchedule(schedule: BoardSchedule, password?: string): Promise<ScheduleStatus>;
+  removeBoardSchedule(): Promise<ScheduleStatus>;
+  onBoardSchedule(callback: (status: ScheduleStatus) => void): () => void;
   importBoardsHistory(): Promise<BoardsState | null>;
   retryBoardsSave(): Promise<BoardsState>;
   createBoardsFile(): Promise<BoardsState>;

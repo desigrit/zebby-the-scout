@@ -64,6 +64,17 @@ const jobs = (...ids) => ids.map(id => boardJobIdentity(`https://jobs.uber.com/e
 const scan = (...ids) => ({ jobs: jobs(...ids).map(job => ({ ...job, matches: true })), pages: 1, provider: "openai", model: "selected-model" });
 const complete = (store, id, ...ids) => store.complete(id, store.get(id).revision, store.generation, scan(...ids));
 
+test("digest discoveries belong to the committed check, independent of the unread queue", () => fixture(async ({store}) => {
+  const [id] = await store.add([saved]);
+  const batch = (...ids) => store.complete(id, 1, store.generation, scan(...ids), true);
+  assert.deepEqual(await batch(1,2), []);
+  await complete(store, id, 1,2,3);
+  assert.deepEqual((await batch(1,2,3,4)).map(job => job.key), jobs(4).map(job=>job.key));
+  assert.equal(store.get(id).newCount, 2);
+  assert.deepEqual(await batch(3,4), []);
+  assert.equal(store.get(id).newCount, 2);
+}));
+
 const googleResults = "https://www.google.com/about/careers/applications/jobs/results/";
 const googleRole = "100321672476664518-product-manager-ii-google-play-monetization";
 
@@ -460,6 +471,25 @@ test("coordinator deduplicates concurrent checks and reuses validated extraction
   assert.equal(runs, 1); assert.equal(calls, 1); assert.equal(acknowledgements, 1); assert.equal(store.get(id).totalCount, 1);
   service.check([id]); while (service.busy) await new Promise(resolve => setTimeout(resolve, 10));
   assert.equal(runs, 2); assert.equal(calls, 1); assert.equal(store.get(id).newCount, 0);
+  await service.stop();
+}));
+
+test("scheduled Check all waits for the batch and leaves previous discoveries unread", () => fixture(async ({ store, profile }) => {
+  const [id] = await store.add([saved]);
+  let jobs = [1];
+  const service = new BoardsService(store, { profile, selection: () => ({ provider: "credits", model: "chosen", thinkingLevel: "low" }),
+    reader: () => readerFor([page(jobs)]), changed() {},
+    extract: async (_selection, input) => ({ value: await allLinks(input) }) });
+  assert.deepEqual(await service.scheduledCheck(), { checked: 1, total: 1, listings: [] });
+  jobs = [1, 2];
+  const first = await service.scheduledCheck();
+  assert.equal(first.listings.length, 1);
+  assert.equal(first.listings[0].company, saved.company);
+  jobs = [1, 2, 3];
+  const second = await service.scheduledCheck();
+  assert.equal(second.listings.length, 1);
+  assert.notEqual(second.listings[0].url, first.listings[0].url);
+  assert.equal(store.get(id).newCount, 2);
   await service.stop();
 }));
 

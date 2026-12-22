@@ -375,7 +375,7 @@ export class BoardsStore {
       db.prepare("UPDATE boards SET reviewed_through=MAX(reviewed_through,?) WHERE id=?").run(through, id);
     });
   }
-  async complete(id: string, revision: number, generation: number, scan: BoardScan) {
+  async complete(id: string, revision: number, generation: number, scan: BoardScan, collectNew = false) {
     return this.write(db => {
       if (hasAnalysisReceipt(db, scan.receipt, `board:${id}`)) return;
       const board = this.get(id);
@@ -402,6 +402,12 @@ export class BoardsStore {
       db.prepare("UPDATE boards SET last_check_id=?,last_checked_at=?,last_attempt_at=?,total_count=?,error='',reviewed_through=CASE WHEN last_check_id=0 THEN ? ELSE reviewed_through END WHERE id=?")
         .run(check, now, now, total, check, id);
       recordAnalysisReceipt(db, scan.receipt, `board:${id}`);
+      if (!collectNew || !board.lastCheckId) return [];
+      // The unread count spans checks. Only include matches inserted by this
+      // commit, regardless of when the user last marked this board reviewed.
+      const discovered = new Set(db.prepare("SELECT identity FROM board_jobs WHERE board_id=? AND revision=? AND matches=1 AND first_check_id=?")
+        .all(id, revision, check).map(row => String(row.identity)));
+      return jobs.filter(job => discovered.has(job.key));
     });
   }
   async failed(id: string, revision: number, generation: number, message: string) {

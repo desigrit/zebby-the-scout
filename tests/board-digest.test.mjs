@@ -1,0 +1,127 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { createTransport } from "nodemailer";
+import { defaultSchedule, localDate, nextBoardCheck, scheduleSchema } from "../shared/board-digest.ts";
+import { BoardDigestScheduler, uniqueOpenings } from "../desktop/board-digest-scheduler.ts";
+import { smtpOptions, digestMessage } from "../desktop/board-digest-mail.ts";
+
+const smtp = { host:"smtp.example.com", port:587, from:"sender@example.com", username:"sender@example.com" };
+const setup = {...defaultSchedule,enabled:true,email:"person@example.com",smtp};
+const monday = new Date(2026,11,21,11);
+const job = {company:"Figma",title:"Product Manager",location:"Seattle, WA",url:"https://example.org/jobs/42"};
+const batch = {total:3,checked:3,listings:[job]};
+const secret = "local-password-fixture";
+async function fixture(t, overrides={}) {
+  const profile=await mkdtemp(path.join(tmpdir(),"zebby-digest-"));
+  t.after(()=>rm(profile,{recursive:true,force:true}));
+  const calls = {checks:0,verified:0,messages:[],now:new Date(+monday-60_000)};
+  const deps = { profile, protect:str=>Buffer.from(str).toString("base64"), reveal:str=>Buffer.from(str,"base64").toString(),
+    changed(){}, ready:()=>true, now:()=>calls.now, verify:async()=>{calls.verified++},
+    check:async()=>{calls.checks++;return batch},send:async(_pw,_schedule,msg)=>{calls.messages.push(msg)}, ...overrides };
+  const scheduler=new BoardDigestScheduler(deps);
+  await scheduler.open("test.sqlite");
+  return {scheduler,profile,calls,deps};
+}
+test("new installs are opt-in and weekdays advance by local calendar day",()=>{
+  assert.equal(nextBoardCheck(defaultSchedule,monday),null);
+  assert.equal(nextBoardCheck(setup,new Date(2026,11,18,11)),+monday);
+  assert.equal(nextBoardCheck({...setup,frequency:"daily"},new Date(2026,11,20,12)),+monday);
+  assert.equal(nextBoardCheck({...setup,frequency:"custom",days:[3,5],time:"16:30"},monday),+new Date(2026,11,23,16,30));
+  assert.equal(nextBoardCheck({...setup,frequency:"weekly",days:[1]},monday),+new Date(2026,11,28,11));
+  assert.equal(localDate(new Date(2027,0,1,0,0)),"2027-01-01");
+  for (const invalid of [{days:[]},{days:[1,1]},{time:"24:30"},{email:"foo@example.com,bar@example.com"},
+    {smtp:{...smtp,host:"http://localhost"}},{smtp:{...smtp,port:25}},{smtp:{...smtp,username:"x\ninjected"}}]) {
+    assert.equal(scheduleSchema.safeParse({...setup,...invalid}).success,false);
+  }
+});
+test("a due check is claimed before model work, runs once and never leaks credentials into the UI",async t=>{
+  const {scheduler,profile,calls,deps}=await fixture(t);
+  await scheduler.configure(setup,secret);
+  assert.equal(calls.verified,1);
+  assert.equal(JSON.stringify(scheduler.status).includes(secret),false);
+  const disk=await readFile(path.join(profile,(await readdir(profile))[0]),"utf8");
+  assert(!disk.includes(secret) && !disk.includes(setup.email));
+  await scheduler.tick();
+  assert.equal(calls.checks,0);
+  calls.now=monday;
+  await Promise.all([scheduler.tick(),scheduler.tick()]);
+  const reopened=new BoardDigestScheduler(deps);
+  await reopened.open("test.sqlite");
+  await reopened.tick();
+  assert.equal(calls.checks,1);
+  assert.equal(calls.messages.length,1);
+  assert.equal(calls.messages[0].checked,3);
+  await reopened.open("other.sqlite");
+  assert.equal(reopened.status.verified,false);
+  assert.equal(reopened.enabled,false);
+  await reopened.open("test.sqlite");
+  await assert.rejects(reopened.configure({...setup,smtp:{...smtp,host:"another.smtp.test"}}), /password/);
+  await reopened.configure({...setup,enabled:false});
+  assert.equal(reopened.enabled,false);
+  await reopened.remove();
+  assert.deepEqual(await readdir(profile),[]);
+});
+test("no jobs, busy sessions and late wake-ups do not create duplicate mail or catch-up charges",async t=>{
+  let ready=false,checks=0;
+  const {scheduler,calls}=await fixture(t,{ready:()=>ready,check:async()=>{checks++;return {...batch,listings:[]}}});
+  await scheduler.configure(setup,secret);
+  calls.now=monday;await scheduler.tick();assert.equal(checks,0);
+  ready=true;await scheduler.tick();assert.equal(checks,1);
+  assert.deepEqual(calls.messages,[]);
+  calls.now=new Date(2026,11,22,13);await scheduler.tick();assert.equal(checks,1);
+});
+test("mail retries survive restart with the same message and no second check",async t=>{
+  const ids=[];
+  const {scheduler,calls,deps}=await fixture(t,{send:async(_pw,_schedule,msg)=>{
+    ids.push(msg.id);if(ids.length===1)throw new Error("synthetic mail failure")
+  }});
+  await scheduler.configure(setup,secret);
+  calls.now=monday;await scheduler.tick();
+  assert.match(scheduler.status.error,/retry/);
+  const next=new BoardDigestScheduler(deps);
+  await next.open("test.sqlite");
+  await next.tick();assert.equal(ids.length,1);
+  calls.now=new Date(+monday+5*60_000);await next.tick();
+  assert.equal(ids.length,2);assert.equal(ids[0],ids[1]);assert.equal(calls.checks,1);
+  assert.equal(next.status.error,"");
+});
+test("turning off a running check prevents its queued email",async t=>{
+  const started=Promise.withResolvers(),hold=Promise.withResolvers();
+  const {scheduler,calls}=await fixture(t,{check:()=>{started.resolve();return hold.promise}});
+  await scheduler.configure(setup,secret);
+  calls.now=monday;const pending=scheduler.tick();await started.promise;
+  await scheduler.configure({...setup,enabled:false});hold.resolve(batch);await pending;
+  assert.deepEqual(calls.messages,[]);
+});
+test("only unique HTTPS openings are eligible and SMTP always requires certificate verification",()=>{
+  assert.deepEqual(uniqueOpenings([job,{...job,url:job.url+"?utm_source=jobs"},{...job,url:"javascript:bad"},
+    {...job,url:"https://user:pwd@example.com"},{...job,url:"http://example.com"}]),[job]);
+  for (const port of [465,587]) {
+    const options=smtpOptions({...setup,smtp:{...smtp,port}},secret);
+    assert.equal(options.requireTLS,true);assert.equal(options.secure,port===465);
+    assert.equal(options.tls.rejectUnauthorized,true);
+    assert(options.disableFileAccess && options.disableUrlAccess);
+  }
+});
+test("email renders one company group with two roles, escaped titles, accessible plain text and embedded art",async t=>{
+  const {profile}=await fixture(t);
+  for(const name of ["brand","bridge"])await writeFile(path.join(profile,"digest-"+name+".png"),"image-fixture");
+  const data={id:"abc123",date:"2026-12-21",checked:14,listings:[
+    job,{...job,title:'AI & <script>bad</script>',url:job.url+'?x=1&y=2'}]};
+  const msg=await digestMessage(setup,data,profile);
+  assert.equal(msg.subject,"2 new openings at Figma");
+  assert.equal(msg.to.length,1);assert.equal(msg.to[0].address,setup.email);
+  assert.match(msg.html,/14 boards checked/);assert.match(msg.html,/AI &amp; &lt;script&gt;/);
+  assert.match(msg.html,/x=1&amp;y=2/);assert.equal(msg.html.includes("<script>"),false);
+  assert.equal((msg.html.match(/class="company"/g)||[]).length,1);
+  assert.match(msg.text,/Product Manager/);assert.match(msg.text,/https:\/\/example.org\/jobs\/42/);
+  assert.equal(msg.attachments.length,2);assert(!JSON.stringify(msg).includes(secret));
+  const transport=createTransport({streamTransport:true,buffer:true});
+  const result=await transport.sendMail(msg);
+  assert.match(result.message.toString(),/multipart\/related/);
+  assert.match(result.message.toString(),/Content-ID: <bay.png.abc123@zebbythescout.com>/i);
+  await assert.rejects(digestMessage(setup,{...data,listings:[]},profile),/No new/);
+});

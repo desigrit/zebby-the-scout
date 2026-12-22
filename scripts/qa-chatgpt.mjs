@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { chromium } from "playwright-core";
 import { LOCAL_MODELS } from "../desktop/local-model-catalog.ts";
+import { defaultSchedule } from "../shared/board-digest.ts";
 
 assert.equal(process.env.GITHUB_ACTIONS, "true", "Run ChatGPT browser checks on an isolated GitHub runner.");
 
@@ -42,7 +43,7 @@ try {
     assert.ok(data, `Unexpected API: ${pathname}`);
     return route.fulfill({ json: data });
   });
-  await page.addInitScript(initial => {
+  await page.addInitScript(({ initial, schedule }) => {
     const listeners = new Set(), snapshot = () => structuredClone(initial);
     const update = change => { Object.assign(initial.chatgpt, change); for (const listener of listeners) listener(snapshot()); return snapshot(); };
     const updateListeners = new Set();
@@ -51,6 +52,8 @@ try {
     const boards = { filePath: "C:/Workspace/Applications-boards.sqlite", filename: "Applications-boards.sqlite", dirty: false, error: "", boards: [], progress: [] };
     window.desktop = new Proxy({
       state: async () => snapshot(), boardsState: async () => boards,
+      boardSchedule: async () => ({ schedule, verified: false, next: null, error: "", notice: "", running: false }),
+      onBoardSchedule: () => () => {},
       confirmUpdateLoaded: async () => undefined,
       onChatGPTChanged: listener => { listeners.add(listener); return () => listeners.delete(listener); },
       setAnalysisProvider: async provider => { initial.analysisProvider = provider; return snapshot(); },
@@ -79,7 +82,7 @@ try {
       downloadUpdate: async () => { window.chatGPTQA.downloads++; return setUpdates({ download: { phase: "downloading", received: 50, total: 100, error: "" } }); },
       installUpdate: async () => { window.chatGPTQA.installs++; setUpdates({ download: { phase: "installing", received: 100, total: 100, error: "" } }); },
     }, { get: (target, property) => property in target ? target[property] : String(property).startsWith("on") ? () => () => {} : () => { throw new Error(`Unexpected bridge call: ${String(property)}`); } });
-  }, state);
+  }, { initial: state, schedule: defaultSchedule });
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   assert.equal(await page.getByLabel("Analyze with", { exact: true }).locator('option[value="chatgpt"]').innerText(), "ChatGPT plan");
