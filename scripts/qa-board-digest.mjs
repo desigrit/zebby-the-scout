@@ -27,13 +27,13 @@ export async function checkDigestRenderer(page, nav, output) {
   await toggle.click();
   const time = section.locator('input[type="time"]');
   assert.equal(await time.inputValue(), "11:00");
-  const frequency = section.getByLabel("Frequency", { exact: true });
+  const frequency = section.getByRole("combobox", { name: /Frequency/ });
   assert.equal(await frequency.inputValue(), "weekdays");
   await frequency.selectOption("custom");
   await section.getByRole("button", { name: "Saturday" }).click();
-  await section.getByLabel("Email new openings to").fill("reader@example.org");
-  await section.getByLabel("Send with").selectOption("smtp.gmail.com");
-  await section.getByLabel("App password").fill("fixture");
+  await section.getByRole("textbox", { name: /Email new openings to/ }).fill("reader@example.org");
+  await section.getByRole("combobox", { name: /Send with/ }).selectOption("smtp.gmail.com");
+  await section.locator('input[type="password"]').fill("fixture");
   if (output) await section.screenshot({ path: path.join(output, "boards-schedule-setup.png") });
   await section.getByRole("button", { name: "Verify and save" }).click();
   await section.getByText("Sending from reader@example.org", { exact: false }).waitFor();
