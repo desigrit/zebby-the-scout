@@ -61,7 +61,9 @@ Zebby encrypts your schedule, recipient address, delivery token and pending emai
 
 When you request a code, Zebby and its email provider, Resend, receive your address to verify it. For each digest they receive your address, schedule, check date, board count and new openings with companies, titles, locations and links. Emails exclude resumes, application notes and custom instructions.
 
-The Zebby service stores hashes for verification, delivery access, rate limits and duplicate prevention. Codes expire after 10 minutes, delivery records after 14 days and rate limits after 32 days. Delivery access expires after 180 days of inactivity. To delete the local schedule and pending mail, pause scheduled checks in **Settings > Boards** and choose **Remove schedule**.
+The Zebby service stores hashes for verification, delivery access, unsubscribe links, rate limits and duplicate prevention. Codes expire after 10 minutes, delivery records after 14 days and rate limits after 32 days. Delivery access expires after 180 days of inactivity.
+
+Unsubscribing revokes delivery access for that address on every computer. Before a scheduled check, Zebby confirms access using the delivery token. If access was revoked, it pauses the schedule and clears pending emails. To delete the local schedule, pause scheduled checks in **Settings > Boards** and choose **Remove schedule**.
 
 ## Keys, logs, and network requests
 

@@ -42,7 +42,9 @@ If you set up email in 2.12.0, turn scheduled checks back on and verify your add
 
 Scheduled checks use your normal analysis settings and allowance. Zebby emails new matches grouped by company. It skips the first index of each board and sends nothing when there are no new matches. If delivery fails, Zebby retries the email without repeating the check.
 
-Turn the switch off to pause. Choose **Remove schedule** to delete the saved mail settings on this computer.
+Turn the switch off to pause this computer. Choose **Remove schedule** to delete its saved mail settings.
+
+To stop Boards emails on all computers, choose **Unsubscribe** in a digest and confirm. This works even when Zebby is closed. To start again, verify your address in **Settings > Boards** on each computer you want to use.
 
 ## Storage
 

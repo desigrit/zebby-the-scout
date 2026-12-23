@@ -67,10 +67,10 @@ export async function checkDigestRenderer(page, nav, output) {
     listings: [
       ["Figma", "Product Manager, Design Systems", "San Francisco, CA"],
       ["Figma", "Product Manager, Developer Tools", "Remote, US"],
-      ["Stripe", "Product Manager, Billing", "Seattle, WA"],
-      ["Google", "Product Manager, Search", "Mountain View, CA"],
+      ["Lyft", "Product Manager, Core Rider", "San Francisco, CA"],
+      ["Reddit", "Product Manager, Developer Ecosystem", "Remote, US"],
     ].map(([company, title, location], i) => ({ company, title, location, url: "https://example.org/job/" + i })),
-  });
+  }, "https://example.org/unsubscribe");
   let html = mail.html;
   for (const part of mail.attachments) html = html.replace("cid:" + part.content_id, "data:" + part.content_type + ";base64," + part.content);
   const view = await page.context().browser().newPage();
@@ -79,6 +79,8 @@ export async function checkDigestRenderer(page, nav, output) {
       await view.setViewportSize({ width, height: 820 });
       await view.setContent(html);
       assert.equal(await view.locator("a[href^='https://example.org/job/']").count(), 4);
+      assert.equal(await view.getByRole("link", { name: "Unsubscribe" }).getAttribute("href"), "https://example.org/unsubscribe");
+      assert.equal(await view.locator(".small").innerText(), "Monday, December 21");
       assert.ok(await view.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
         Array.from(document.images).every(image => image.complete && image.naturalWidth > 0)));
       if (output) await view.screenshot({ path: path.join(output, "boards-digest-" + width + ".png"), fullPage: true });

@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { boardEmail, scheduleSchema } from "../shared/board-digest.ts";
 import { emailRenderer, verificationMessage, type Artwork, type Message } from "./board-email-template.ts";
+import { unsubscribePath } from "./board-unsubscribe.ts";
 import { ServiceError } from "./errors.ts";
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -49,6 +50,7 @@ export function resendDelivery(apiKey: string, post = fetch) {
 
 type Options = {
   file: string;
+  publicUrl: string;
   art: Artwork;
   now?: () => number;
   deliver: ReturnType<typeof resendDelivery>;
@@ -56,12 +58,19 @@ type Options = {
 
 // One service process owns this database. All quota checks and claims happen
 // synchronously before the first network await. No message bodies are stored.
-export function boardEmailService({ file, art, now = Date.now, deliver }: Options) {
+export function boardEmailService({ file, publicUrl, art, now = Date.now, deliver }: Options) {
   const compose = emailRenderer(art);
+  const endpoint = new URL(unsubscribePath, publicUrl);
+  if (endpoint.protocol !== "https:") throw new Error("Email links require HTTPS.");
   const db = new DatabaseSync(file);
   db.exec("PRAGMA busy_timeout=3000; " +
     "CREATE TABLE IF NOT EXISTS challenges (id TEXT PRIMARY KEY, recipient TEXT, proof TEXT, tries INTEGER, expires INTEGER);" +
     "CREATE TABLE IF NOT EXISTS devices (token TEXT PRIMARY KEY, recipient TEXT, active INTEGER);" +
+    "CREATE INDEX IF NOT EXISTS devices_recipient ON devices(recipient);" +
+    "CREATE TABLE IF NOT EXISTS unsubscribe_links (proof TEXT PRIMARY KEY, recipient TEXT NOT NULL);" +
+    "CREATE TRIGGER IF NOT EXISTS remove_unused_links AFTER DELETE ON devices " +
+    "WHEN NOT EXISTS (SELECT 1 FROM devices WHERE recipient=OLD.recipient) BEGIN " +
+    "DELETE FROM unsubscribe_links WHERE recipient=OLD.recipient; END;" +
     "CREATE TABLE IF NOT EXISTS deliveries (id TEXT PRIMARY KEY, recipient TEXT, payload TEXT, created INTEGER, sent INTEGER);" +
     "CREATE TABLE IF NOT EXISTS requests (kind TEXT, recipient TEXT, source TEXT, created INTEGER);" +
     "CREATE INDEX IF NOT EXISTS request_time ON requests(created);");
@@ -90,6 +99,21 @@ export function boardEmailService({ file, art, now = Date.now, deliver }: Option
     } else if (totals.by_address >= 12) throw limited();
     db.prepare("INSERT INTO requests VALUES (?,?,?,?)").run(kind, recipient, source, t);
   }
+  function unsubscribe(key: string) {
+    const link = db.prepare("SELECT recipient FROM unsubscribe_links WHERE proof=?").get(hash(key));
+    if (!link) return false;
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.prepare("DELETE FROM challenges WHERE recipient=?").run(link.recipient);
+      // The last device also invalidates the links, including after a later opt-in.
+      db.prepare("DELETE FROM devices WHERE recipient=?").run(link.recipient);
+      db.exec("COMMIT");
+      return true;
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
   async function handle(method: string, path: string, input: unknown, token: string, ip: string) {
     if (method === "GET" && path === "/v1/board-email/status") return { available: true };
     if (method !== "POST") throw new ServiceError("Unknown email request.", 404);
@@ -99,9 +123,14 @@ export function boardEmailService({ file, art, now = Date.now, deliver }: Option
       const recipient = hash(email.toLowerCase());
       reserve("code", recipient, ip);
       const challenge = opaque(), code = randomInt(1_000_000).toString().padStart(6, "0");
-      await deliver(email, verificationMessage(code), "board-code/" + hash(challenge));
+      // Unsubscribe must invalidate even a code that is still in transit.
       db.prepare("INSERT INTO challenges VALUES (?,?,?,0,?)")
         .run(hash(challenge), recipient, hash(challenge + code), t + 10 * minute);
+      try { await deliver(email, verificationMessage(code), "board-code/" + hash(challenge)); }
+      catch (error) {
+        db.prepare("DELETE FROM challenges WHERE id=?").run(hash(challenge));
+        throw error;
+      }
       return { challenge };
     }
     if (path === "/v1/board-email/verify") {
@@ -120,9 +149,10 @@ export function boardEmailService({ file, art, now = Date.now, deliver }: Option
       db.prepare("DELETE FROM devices WHERE token=?").run(hash(token));
       return { removed: true };
     }
-    if (path !== "/v1/board-email/send") throw new ServiceError("Unknown email request.", 404);
+    if (path !== "/v1/board-email/send" && path !== "/v1/board-email/subscription") throw new ServiceError("Unknown email request.", 404);
     const device = db.prepare("SELECT recipient FROM devices WHERE token=? AND active>=?").get(hash(token), t - 180 * day);
     if (!device) throw invalidToken();
+    if (path === "/v1/board-email/subscription") return { active: true };
     const { schedule, digest } = sendBody.parse(input);
     const recipient = hash(schedule.email.toLowerCase());
     if (device.recipient !== recipient) throw invalidToken();
@@ -140,10 +170,14 @@ export function boardEmailService({ file, art, now = Date.now, deliver }: Option
     reserve("digest", recipient, ip);
     db.prepare("INSERT OR IGNORE INTO deliveries VALUES (?,?,?,?,0)").run(id, recipient, payload, t);
     db.prepare("UPDATE devices SET active=? WHERE token=?").run(t, hash(token));
-    await deliver(schedule.email, compose(schedule, digest), "board-digest/" + id);
+    // A separate, single-purpose key keeps retries identical without exposing
+    // the delivery credential, recipient address or any board data in the link.
+    const key = hash("boards-unsubscribe/" + token);
+    db.prepare("INSERT OR IGNORE INTO unsubscribe_links VALUES (?,?)").run(hash(key), recipient);
+    await deliver(schedule.email, compose(schedule, digest, endpoint.href + "?key=" + key), "board-digest/" + id);
     db.prepare("UPDATE deliveries SET sent=1 WHERE id=?").run(id);
     return { sent: true };
   }
   cleanup();
-  return { handle, cleanup, close: () => db.close() };
+  return { handle, unsubscribe, cleanup, close: () => db.close() };
 }

@@ -39,7 +39,7 @@ import { writeProfileSettings } from "./settings-persistence";
 import { BoardsStore } from "./boards-store";
 import { BoardsService } from "./boards-service";
 import { BoardDigestScheduler } from "./board-digest-scheduler";
-import { requestCode, verifyCode, sendDigest, revokeDelivery } from "./board-digest-mail";
+import { requestCode, verifyCode, sendDigest, revokeDelivery, checkSubscription } from "./board-digest-mail";
 import { BoardBrowser } from "./board-browser";
 import { BOARD_VISION_MESSAGE, boardModelContract, type BoardInput, type BoardListingFilter } from "../shared/boards";
 import { restoreStartupDatabase } from "./startup-database";
@@ -1184,7 +1184,7 @@ else {
         if (settings.analysisProvider === "chatgpt") chatgpt?.resume();
         return boards.scheduledCheck();
       },
-      requestCode, verify: verifyCode, send: sendDigest, revoke: revokeDelivery,
+      requestCode, verify: verifyCode, send: sendDigest, revoke: revokeDelivery, checkSubscription,
       changed: () => {
         if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("boards:schedule-changed", digest.status);
       },

@@ -18,6 +18,7 @@ export type DigestDependencies = {
   requestCode(email: string): Promise<string>;
   verify(email: string, challenge: string, code: string): Promise<string>;
   revoke(token: string): Promise<void>;
+  checkSubscription(token: string): Promise<void>;
   send(credential: string, schedule: BoardSchedule, digest: BoardDigest): Promise<void>;
   changed(): void;
   now?(): Date;
@@ -49,6 +50,7 @@ export class BoardDigestScheduler {
   private revision = 0;
   private saving = false;
   private stopped = false;
+  private retrySubscriptionAt = 0;
   private writes: Promise<void> = Promise.resolve();
   private deps: DigestDependencies;
   constructor(deps: DigestDependencies) { this.deps = deps; }
@@ -62,6 +64,7 @@ export class BoardDigestScheduler {
 
   async open(workspace: string) {
     const version = ++this.revision;
+    this.retrySubscriptionAt = 0;
     this.challenge = undefined;
     this.file = "";
     this.record = blank();
@@ -135,6 +138,7 @@ export class BoardDigestScheduler {
       if (this.stopped || workspace !== this.revision) throw new Error("The Boards file changed. Try again.");
       await this.save({ ...this.record, schedule, credential: key, configuredAt: this.now().getTime(),
         pending: same && schedule.enabled ? this.record.pending : [], error: "", notice: "" }, ++this.revision);
+      this.retrySubscriptionAt = 0;
       this.challenge = undefined;
       if (old && old !== key) void this.deps.revoke(old).catch(() => {});
     } finally { this.saving = false; this.deps.changed(); }
@@ -163,7 +167,7 @@ export class BoardDigestScheduler {
     const due = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minuteOfHour).getTime();
     const elapsed = now.getTime() - due;
     const run = day !== lastRun && scheduledDays(schedule).includes(now.getDay()) && configuredAt <= due
-      && elapsed >= 0 && elapsed < 5 * minute && this.deps.ready();
+      && elapsed >= 0 && elapsed < 5 * minute && now.getTime() >= this.retrySubscriptionAt && this.deps.ready();
     if (!run && !pending.some(entry => entry.retryAt <= now.getTime())) return;
     const revision = this.revision;
     this.task = this.process(revision, run ? day : "").catch(() => {
@@ -173,9 +177,26 @@ export class BoardDigestScheduler {
     return this.task;
   }
 
+  private async pauseDelivery(revision: number) {
+    this.challenge = undefined;
+    await this.save({ ...this.record, credential: "", pending: [], notice: "", schedule: { ...this.record.schedule, enabled: false },
+      error: "Verify your email again to resume scheduled checks." }, revision);
+  }
+
   private async process(revision: number, day: string) {
     const current = () => this.revision === revision && !this.stopped;
     if (day) {
+      // An unsubscribe may have happened on another device while this PC was
+      // offline. Check before spending any model allowance, even on quiet days.
+      try { await this.deps.checkSubscription(this.record.credential); }
+      catch (error) {
+        if (!current()) return;
+        if (error instanceof DeliveryError && error.status === 401) return this.pauseDelivery(revision);
+        this.retrySubscriptionAt = this.now().getTime() + minute;
+        this.record.error = "Couldn’t confirm your email schedule. Check your connection.";
+        return;
+      }
+      if (!current()) return;
       // Claim the local date before any provider work, even if Zebby restarts.
       await this.save({ ...this.record, lastRun: day, notice: "", error: "" }, revision);
       if (!current()) return;
@@ -203,11 +224,7 @@ export class BoardDigestScheduler {
         await this.deps.send(this.record.credential, entry.schedule, entry.digest);
       } catch (error) {
         if (this.revision !== revision) return;
-        if (error instanceof DeliveryError && error.status === 401) {
-          await this.save({ ...this.record, credential: "", pending: [], schedule: { ...this.record.schedule, enabled: false },
-            error: "Verify your email again to resume scheduled checks." }, revision);
-          return;
-        }
+        if (error instanceof DeliveryError && error.status === 401) return this.pauseDelivery(revision);
         if ((error instanceof DeliveryError && [400, 409, 413].includes(error.status))
           || this.now().getTime() - Date.parse(entry.digest.date + "T00:00:00") > 7 * 86400000) {
           await this.save({ ...this.record, pending: this.record.pending.filter(item => item !== entry),

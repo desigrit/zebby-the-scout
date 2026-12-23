@@ -4,8 +4,10 @@ import { randomUUID } from "node:crypto";
 import { readFile, mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
+import sharp from "sharp";
 import { defaultSchedule } from "../shared/board-digest.ts";
 import { boardEmailService, resendDelivery } from "../credits-service/board-email.ts";
+import { unsubscribeResponse } from "../credits-service/board-unsubscribe.ts";
 import { emailArtwork } from "../scripts/build-board-email.mjs";
 
 const art = await emailArtwork();
@@ -23,17 +25,22 @@ function fixture(t, file=":memory:") {
     if (fail) return Response.json({error:"private provider message"},{status:500});
     return Response.json({id:randomUUID()});
   });
-  const open = () => boardEmailService({art,deliver,now:()=>now,file});
+  const open = () => boardEmailService({art,deliver,now:()=>now,file,publicUrl:"https://mail.example.org"});
   let service = open();
   t.after(()=>service.close());
   const call = (path,body,token="",ip="192.0.2.15")=>service.handle("POST","/v1/board-email/"+path,body,token,ip);
-  async function request() {
-    const {challenge}=await call("request",{email});
+  async function request(address=email) {
+    const {challenge}=await call("request",{email:address});
     const code=mails.at(-1).text.match(/\d{6}/)[0];
-    return {challenge,code,email};
+    return {challenge,code,email:address};
   }
-  async function verify() { return (await call("verify",await request())).token; }
-  return { mails, call, request, verify, advance:ms=>{now+=ms}, fail:value=>{fail=value},
+  async function verify(address=email) { return (await call("verify",await request(address))).token; }
+  async function visit(url, body) {
+    const form=new Response(body);
+    return unsubscribeResponse(new URL(url),body ? "POST" : "GET",form.headers.get("content-type") || "",
+      new Uint8Array(await form.arrayBuffer()),service.unsubscribe);
+  }
+  return { mails, call, request, verify, visit, advance:ms=>{now+=ms}, fail:value=>{fail=value},
     restart:()=>{service.close();service=open()} };
 }
 
@@ -71,7 +78,8 @@ test("server renders the fixed sender, escaped text, links and inline artwork on
   assert.deepEqual(message.to,[email]);
   assert.equal(message.subject,"2 new openings at Figma");
   assert.match(message.text,/Product Manager/);
-  assert.match(message.html,/14 boards checked/);
+  assert.match(message.html,/Monday, December 21<\/div>/);
+  assert.doesNotMatch(message.html + message.text,/boards? checked|saved boards?/i);
   assert.match(message.html,/AI &amp; &lt;script&gt;/);
   assert.match(message.html,/x=1&amp;y=2/);
   assert.doesNotMatch(message.html,/<script>/);
@@ -96,9 +104,81 @@ test("provider retries share one idempotency key and successful deliveries survi
   fail(false);
   await send();
   assert.equal(mails[1].key,mails[2].key);
+  assert.deepEqual(mails[1].headers,mails[2].headers);
   restart();
   assert.deepEqual(await send(),{sent:true});
   assert.equal(mails.length,3);
   const stored=await readFile(file);
-  for (const datum of [email,job.url,job.title,token]) assert.ok(!stored.includes(datum));
+  const key = new URL(mails[1].headers["List-Unsubscribe"].slice(1,-1)).searchParams.get("key");
+  for (const datum of [email,job.url,job.title,token,key]) assert.ok(!stored.includes(datum));
+});
+
+test("digest marks are opaque PNGs with paper-colored corners, including light-on-dark artwork",async t=>{
+  const {verify,call,mails}=fixture(t);
+  const listings=["Figma","Lyft","Reddit","Activeloop"].map((company,i)=>({...job,company,url:job.url+i}));
+  await call("send",{schedule,digest:{...digest,listings}},await verify());
+  const marks=mails.at(-1).attachments.filter(a=>a.filename.startsWith("mark-"));
+  assert.equal(marks.length,4);
+  for (const part of marks) {
+    assert.equal(part.content_type,"image/png");
+    const image=sharp(Buffer.from(part.content,"base64"));
+    assert.equal((await image.metadata()).format,"png");
+    const {data,info}=await image.raw().toBuffer({resolveWithObject:true});
+    assert.deepEqual([info.width,info.height,info.channels],[42,42,3]);
+    assert.deepEqual([...data.subarray(0,3)],[255,254,252]);
+    assert.ok(data.some(x=>x<200));
+  }
+});
+
+test("the footer confirms on POST, revokes all schedules only at this address and cannot undo a later opt-in",async t=>{
+  const {call,verify,request,mails,advance,visit}=fixture(t);
+  const a=await verify();
+  assert.equal(mails[0].headers,undefined);
+  advance(61_000);
+  const b=await verify(email.toUpperCase());
+  const other=await verify("second@example.org");
+  await call("send",{schedule,digest},a);
+  const message=mails.at(-1);
+  const link=message.headers["List-Unsubscribe"].slice(1,-1);
+  assert.match(link,/^https:\/\/mail\.example\.org\/v1\/board-email\/unsubscribe\?key=[a-f0-9]{64}$/);
+  assert.ok(message.text.includes(link) && message.html.includes('href="'+link+'"'));
+  assert.ok(!link.includes(a) && !link.includes(email));
+  assert.equal(message.headers["List-Unsubscribe-Post"],"List-Unsubscribe=One-Click");
+  const confirm=new URLSearchParams({confirm:"unsubscribe"});
+  assert.match(await visit(link),/<form method="post">/);
+  await assert.rejects(visit(link,new URLSearchParams({confirm:"no"})),{status:400});
+  await assert.rejects(visit(link.slice(0,-1),confirm),{status:400});
+  assert.match(await visit(link.replace(/key=.*/,"key="+"a".repeat(64)),confirm),/no longer active/);
+  assert.deepEqual(await call("subscription",{},a),{active:true});
+  advance(61_000);
+  const pending=await request();
+  assert.match(await visit(link,confirm),/You’re unsubscribed/);
+  await assert.rejects(call("verify",pending),{status:400});
+  for(const token of [a,b]){
+    await assert.rejects(call("subscription",{},token),{status:401});
+    await assert.rejects(call("send",{schedule,digest:{...digest,id:randomUUID()}},token),{status:401});
+  }
+  assert.deepEqual(await call("subscription",{},other),{active:true});
+  advance(61_000);
+  const fresh=await verify();
+  assert.match(await visit(link,confirm),/no longer active/);
+  assert.deepEqual(await call("subscription",{},fresh),{active:true});
+});
+
+test("one-click mail client POSTs are idempotent for both supported form encodings across restarts",async t=>{
+  const dir=await mkdtemp(path.join(tmpdir(),"zebby-unsubscribe-"));
+  const {call,verify,mails,visit,advance,restart}=fixture(t,path.join(dir,"db.sqlite"));
+  t.after(()=>rm(dir,{recursive:true,force:true,maxRetries:3}));
+  for(const body of [new FormData(),new URLSearchParams()]){
+    const key=await verify();
+    await call("send",{schedule,digest:{...digest,id:randomUUID()}},key);
+    const link=mails.at(-1).headers["List-Unsubscribe"].slice(1,-1);
+    body.set("List-Unsubscribe","One-Click");
+    restart();
+    assert.equal(await visit(link,body),"");
+    restart();
+    assert.equal(await visit(link,body),"");
+    await assert.rejects(call("subscription",{},key),{status:401});
+    advance(61_000);
+  }
 });
