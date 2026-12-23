@@ -16,12 +16,20 @@ import kotlinx.coroutines.withContext
     val chat=vm.app.engine.chat
     val context=LocalContext.current
     val handler=LocalUriHandler.current
+    var revision by remember { mutableIntStateOf(0) }
     val current=settings["chat-account"]
-    val accounts=remember(state.version,current) { runCatching { chat.accounts() }.getOrDefault(emptyList()) }
+    val saved=remember(state.version,current,revision) { runCatching { chat.accounts() }.getOrNull() }
+    if (saved == null) {
+        TextButton(onClick = { revision++ }) { Text("Retry loading accounts") }
+        return
+    }
+    val accounts=saved
     val active=accounts.find { it.first==current }
     var disconnect by remember { mutableStateOf(false) }
     suspend fun select(id:String) {
         settings.put("chat-account",id)
+        // The account is already connected while the model catalog loads.
+        withContext(Dispatchers.Main) { revision++ }
         val models=chat.refresh(id)
         if(settings.provider=="chatgpt" && settings.target()==id && models.none { it.id==settings.model() })
             settings.setModel(models.first().id)
@@ -32,11 +40,17 @@ import kotlinx.coroutines.withContext
         }
         select(id)
     }
-    if(accounts.isNotEmpty()) ChoiceRow("Account",active?.second ?: "Choose account",accounts,!state.busy) { id -> vm.action {select(id)} }
-    var menu by remember { mutableStateOf(false) }
+    if (accounts.isEmpty()) {
+        TextButton(enabled = !state.busy, onClick = { signIn() }) {
+            Text(if (current.isBlank()) "Connect ChatGPT" else "Reconnect")
+        }
+        return
+    }
+    ChoiceRow("Account",active?.second ?: "Choose account",accounts,!state.busy) { id -> vm.action {select(id)} }
+    var menu by remember(current) { mutableStateOf(false) }
     if (active != null) TextButton(onClick = { menu = !menu }) { Text("Manage accounts") }
     if (active == null || menu) FlowRow {
-        TextButton(enabled=!state.busy,onClick={signIn()}) { Text(if(accounts.isEmpty()) "Connect ChatGPT" else "Add account") }
+        TextButton(enabled=!state.busy,onClick={signIn()}) { Text("Add account") }
         if(active!=null) {
             TextButton(enabled=!state.busy,onClick={vm.action {select(current)}}) { Text("Refresh models") }
             TextButton(enabled=!state.busy,onClick={signIn(current)}) { Text("Reconnect") }
