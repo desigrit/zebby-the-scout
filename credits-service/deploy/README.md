@@ -97,3 +97,5 @@ Verify the sending domain `updates.zebbythescout.com` in Resend. Create a sendin
 Use the systemd unit's private `StateDirectory=zebby-board-mail` and `StateDirectoryMode=0700`, then reload systemd. A single service process keeps a SQLite file in that directory, outside the release symlink. Set `ZEBBY_BOARD_MAIL_DB` to override its location on persistent storage. Back it up with owner-only permissions. Losing this file requires recipients to verify again.
 
 Check `GET /v1/board-email/status` for availability and verify delivery with a Resend test address before desktop rollout. Without a configured sender the email routes stay unavailable and wallet operations continue. Email limits include verification codes. The service reserves at most 100 attempts per UTC day and 3,000 per month across all users.
+
+Keep `ZEBBY_PUBLIC_SERVICE_URL` on the public HTTPS service origin. Forward GET and POST at `/v1/board-email/unsubscribe` without redirects or query logging. GET shows a confirmation form. POST accepts that form or the mail client's one-click request. The link only revokes Boards delivery. It contains no email address or delivery credential.

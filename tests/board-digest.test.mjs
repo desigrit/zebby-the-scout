@@ -18,7 +18,7 @@ async function fixture(t, overrides={}) {
   const deps = { profile, protect:str=>Buffer.from(str).toString("base64"), reveal:str=>Buffer.from(str,"base64").toString(),
     changed(){}, ready:()=>true, now:()=>calls.now, requestCode:async()=>"challenge",
     verify:async(email,challenge,code)=>{assert.equal(code,"123456");assert.equal(challenge,"challenge");calls.verified++;return secret},
-    revoke:async()=>{},
+    revoke:async()=>{},checkSubscription:async()=>{},
     check:async()=>{calls.checks++;return batch},send:async(_pw,_schedule,msg)=>{calls.messages.push(msg)}, ...overrides };
   const scheduler=new BoardDigestScheduler(deps);
   await scheduler.open("test.sqlite");
@@ -36,6 +36,41 @@ test("new installs are opt-in and weekdays advance by local calendar day",()=>{
     {email:"person@example.com\nBcc: person@example.org"},{sender:"another@example.org"}]) {
     assert.equal(scheduleSchema.safeParse({...setup,...invalid}).success,false);
   }
+});
+test("unsubscribing while offline stops a scheduled check before model use and stays off after restart",async t=>{
+  const {scheduler,calls,deps}=await fixture(t,{checkSubscription:async token=>{
+    assert.equal(token,secret);
+    throw new DeliveryError(401,"unsubscribed");
+  }});
+  await scheduler.configure(setup,"123456");
+  calls.now=monday;
+  await scheduler.tick();
+  const next=new BoardDigestScheduler(deps);
+  await next.open("test.sqlite");
+  assert.equal(next.enabled,false);
+  assert.equal(next.status.verified,false);
+  assert.equal(next.status.schedule.time,setup.time);
+  assert.equal(calls.checks,0);
+  assert.deepEqual(calls.messages,[]);
+});
+test("temporary subscription check failures back off and retry inside the due window without duplicate work",async t=>{
+  let attempts=0;
+  const {scheduler,calls}=await fixture(t,{checkSubscription:async()=>{
+    if(++attempts===1)throw new Error("offline");
+  }});
+  await scheduler.configure(setup,"123456");
+  calls.now=monday;
+  await scheduler.tick();
+  await scheduler.tick();
+  assert.equal(calls.checks,0);
+  assert.equal(attempts,1);
+  assert.equal(scheduler.enabled,true);
+  calls.now=new Date(+monday+60_000);
+  await scheduler.tick();
+  await scheduler.tick();
+  assert.equal(attempts,2);
+  assert.equal(calls.checks,1);
+  assert.equal(calls.messages.length,1);
 });
 test("a due check is claimed before model work, runs once and never leaks credentials into the UI",async t=>{
   const {scheduler,profile,calls,deps}=await fixture(t);

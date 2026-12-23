@@ -2,8 +2,8 @@ import catalog from "../public/company-logos/index.json" with { type: "json" };
 import { companyLogo } from "../lib/company-logos.ts";
 import { scheduleSummary, type BoardDigest, type BoardSchedule, type DigestListing } from "../shared/board-digest.ts";
 
-export type Artwork = { brand: string; bridge: string; logos: string };
-export type Message = { subject: string; text: string; html: string; attachments?: {
+export type Artwork = { brand: string; bridge: string; logos: string[] };
+export type Message = { subject: string; text: string; html: string; headers?: Record<string,string>; attachments?: {
   filename: string; content: string; content_id: string; content_type: string;
 }[] };
 
@@ -20,12 +20,9 @@ export function verificationMessage(code: string): Message {
 }
 
 // Artwork is packaged with the service. No remote files or client attachments.
-const offsets = [0];
-for (const { size } of catalog.entries) offsets.push(offsets[offsets.length - 1] + size);
 export function emailRenderer(art: Artwork) {
-  const logos = Buffer.from(art.logos, "base64");
-  if (!art.brand || !art.bridge || logos.length !== offsets[offsets.length - 1]) throw new Error("Missing email artwork.");
-  return (schedule: BoardSchedule, digest: BoardDigest) => digestMessage(schedule, digest, art, logos);
+  if (!art.brand || !art.bridge || art.logos.length !== catalog.entries.length) throw new Error("Missing email artwork.");
+  return (schedule: BoardSchedule, digest: BoardDigest, unsubscribe: string) => digestMessage(schedule, digest, art, unsubscribe);
 }
 
 function escapeHtml(value: string) {
@@ -36,7 +33,7 @@ const table = '<table role="presentation" cellpadding="0" cellspacing="0" border
 const text = (value: string) => value.replace(/\s+/g, " ").trim();
 const help = "https://github.com/desigrit/zebby-the-scout/blob/main/docs/boards.md#email-digest";
 
-function digestMessage(schedule: BoardSchedule, digest: BoardDigest, art: Artwork, logos: Buffer): Message {
+function digestMessage(schedule: BoardSchedule, digest: BoardDigest, art: Artwork, unsubscribe: string): Message {
   const groups = new Map<string, DigestListing[]>();
   for (const listing of digest.listings) {
     const url = new URL(listing.url);
@@ -53,12 +50,11 @@ function digestMessage(schedule: BoardSchedule, digest: BoardDigest, art: Artwor
     : companies.join(" and ");
   const subject = (heading + " at " + summary).slice(0, 180);
   const date = new Date(digest.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-  const subhead = date + " · " + digest.checked + (digest.checked === 1 ? " board checked" : " boards checked");
-  const plain = [heading, subhead];
+  const plain = [heading, date];
   const attachments: NonNullable<Message["attachments"]> = [];
   function embed(filename: string, content: string) {
     const cid = filename + "." + digest.id + "@zebbythescout.com";
-    attachments.push({ filename, content, content_type: filename.endsWith(".png") ? "image/png" : "image/webp", content_id: cid });
+    attachments.push({ filename, content, content_type: "image/png", content_id: cid });
     return "cid:" + cid;
   }
   const brand = embed("zebby.png", art.brand);
@@ -71,7 +67,7 @@ function digestMessage(schedule: BoardSchedule, digest: BoardDigest, art: Artwor
     if (logo && attachments.length < 42) {
       // Only use packaged artwork selected by the index. No remote image requests.
       const id = Number(logo.src.split("/").pop()!.split(".")[0]);
-      const src = embed("mark-" + rows.length + ".webp", logos.subarray(offsets[id], offsets[id + 1]).toString("base64"));
+      const src = embed("mark-" + rows.length + ".png", art.logos[id]);
       if (src) mark = '<img alt="" width="21" height="21" src="' + src + '" style="vertical-align:middle;margin-right:8px">';
     }
     const openings = jobs.map((job, i) => {
@@ -90,9 +86,9 @@ function digestMessage(schedule: BoardSchedule, digest: BoardDigest, art: Artwor
       mark + escapeHtml(name) + '</td><td class="jobs" valign="top">' + table + openings + '</table></td></tr></table></td></tr>');
   }
   const frequency = scheduleSummary(schedule);
-  plain.push("",frequency,"Manage schedule in Zebby, under Settings > Boards.");
+  plain.push("", frequency, "Manage schedule in Zebby, under Settings > Boards.", "Unsubscribe " + unsubscribe);
   const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<style>@media(max-width:540px){.company,.jobs{display:block!important;width:100%!important}.company{padding-bottom:9px}.pad{padding-left:18px!important;padding-right:18px!important}.headline{font-size:26px!important}.art{width:39%!important}.small{font-size:12px!important}}</style></head>' +
+    '<style>@media(max-width:540px){.company,.jobs{display:block!important;width:100%!important}.company{padding-bottom:9px}.pad{padding-left:18px!important;padding-right:18px!important}.headline{font-size:26px!important}.art{width:39%!important}.small{font-size:12px!important}.links{display:block!important;float:none!important;margin-top:6px}}</style></head>' +
     '<body style="margin:0;background:#f5f2ee;font:14px Segoe UI,Arial,sans-serif;color:#302c29">' +
     '<div style="display:none;max-height:0;overflow:hidden">' + escapeHtml(digest.listings.slice(0,3).map(job=>text(job.title)).join(" · ")) + '</div>' +
     '<div style="max-width:640px;margin:16px auto;background:#fffefc;border-radius:12px;overflow:hidden">' + table +
@@ -100,10 +96,15 @@ function digestMessage(schedule: BoardSchedule, digest: BoardDigest, art: Artwor
     '<tr><td class="pad" style="padding:24px 0 24px 28px"><div style="font-size:18px;font-weight:bold">' +
     '<img width="30" height="30" src="' + brand + '" alt="" style="vertical-align:middle;margin-right:8px">Zebby</div>' +
     '<h1 class="headline" style="margin:16px 0 7px;font:normal 36px/1.12 Georgia,serif;letter-spacing:-1px">' + heading + '</h1>' +
-    '<div class="small" style="font-size:13px;line-height:19px;color:#6e645c">' + escapeHtml(subhead) + '</div></td>' +
+    '<div class="small" style="font-size:13px;line-height:19px;color:#6e645c">' + escapeHtml(date) + '</div></td>' +
     '<td class="art" valign="bottom" width="49%"><img alt="" src="' + bridge + '" width="310" style="display:block;width:100%;height:auto"></td></tr></table></td></tr>' +
     '<tr><td class="pad" style="padding:4px 28px">' + table + rows.join("") + '</table></td></tr>' +
     '<tr><td class="pad" style="background:#f8f6f3;border-top:1px solid #e8e0da;padding:17px 28px;color:#71675f;font-size:12px;line-height:20px">' +
-    '<a href="' + help + '" style="float:right;color:#a64a34">Manage schedule</a>' + escapeHtml(frequency) + '</td></tr></table></div></body></html>';
-  return { subject, text: plain.join("\n"), html, attachments };
+    '<span style="display:inline-block;margin-right:16px">' + escapeHtml(frequency) + '</span>' +
+    '<span class="links" style="display:inline-block;white-space:nowrap;float:right"><a href="' + help + '" style="color:#a64a34">Manage schedule</a>' +
+    ' &nbsp;·&nbsp; <a href="' + escapeHtml(unsubscribe) + '" style="color:#a64a34">Unsubscribe</a></span></td></tr></table></div></body></html>';
+  return { subject, text: plain.join("\n"), html, attachments, headers: {
+    "List-Unsubscribe": "<" + unsubscribe + ">",
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+  } };
 }

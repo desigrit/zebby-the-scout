@@ -33,6 +33,10 @@ export async function verifyCode(email: string, challenge: string, code: string)
 export async function revokeDelivery(token: string) {
   await post("remove", {}, token);
 }
+export async function checkSubscription(token: string) {
+  const result = await post("subscription", {}, token);
+  if (result.active !== true) throw new Error("Couldn’t confirm the email schedule.");
+}
 export async function sendDigest(token: string, schedule: BoardSchedule, digest: BoardDigest) {
   const listings = digest.listings.map(({ company, title, location, url }) => ({
     company: clean(company), title: clean(title), location: clean(location), url: new URL(url).href,
