@@ -28,5 +28,14 @@ class MainActivity:ComponentActivity() {
         redirect(intent)
         if(intent.action==Intent.ACTION_SEND) setContent { ZebbyRoot(model,intent.getStringExtra(Intent.EXTRA_TEXT)) }
     }
-    override fun onResume() { super.onResume();model.reload();model.foregroundSync() }
+    override fun onResume() {
+        super.onResume()
+        model.setResumed(true)
+        model.reload()
+        model.foregroundSync()
+    }
+    override fun onPause() {
+        model.setResumed(false)
+        super.onPause()
+    }
 }

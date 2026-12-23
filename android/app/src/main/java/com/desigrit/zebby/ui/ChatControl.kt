@@ -34,15 +34,16 @@ import kotlinx.coroutines.withContext
         if(settings.provider=="chatgpt" && settings.target()==id && models.none { it.id==settings.model() })
             settings.setModel(models.first().id)
     }
-    fun signIn(existing:String="")=vm.action {
-        val id=chat.connect(existing) { url ->
-            withContext(Dispatchers.Main) { CustomTabsIntent.Builder().build().launchUrl(context,url) }
-        }
-        select(id)
-    }
+    fun signIn(existing:String="")=vm.connectChat(existing,open={ url ->
+        withContext(Dispatchers.Main) { CustomTabsIntent.Builder().build().launchUrl(context,url) }
+    },select={ select(it) })
     if (accounts.isEmpty()) {
         TextButton(enabled = !state.busy, onClick = { signIn() }) {
-            Text(if (current.isBlank()) "Connect ChatGPT" else "Reconnect")
+            Text(when {
+                state.connectingChat -> "Connecting…"
+                current.isBlank() -> "Connect ChatGPT"
+                else -> "Reconnect"
+            })
         }
         return
     }

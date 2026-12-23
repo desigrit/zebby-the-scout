@@ -23,7 +23,8 @@ import java.util.concurrent.TimeUnit
 
 data class Directory(val drive:String,val path:List<DriveItem>,val files:List<DriveItem>)
 data class UiState(val plans:List<Job> = emptyList(),val applications:List<Job> = emptyList(),val resumes:List<Resume> = emptyList(),val recents:List<String> = emptyList(),
-    val loading:Boolean=true,val busy:Boolean=false,val error:String="",val runs:List<WorkInfo> = emptyList(),val version:Int=0,val hasDatabase:Boolean=false)
+    val loading:Boolean=true,val busy:Boolean=false,val error:String="",val runs:List<WorkInfo> = emptyList(),val version:Int=0,val hasDatabase:Boolean=false,
+    val connectingChat:Boolean=false)
 class ZebbyViewModel(application:Application):AndroidViewModel(application) {
     val app=application as ZebbyApplication
     private val _state=MutableStateFlow(UiState());val state=_state.asStateFlow()
@@ -78,6 +79,17 @@ class ZebbyViewModel(application:Application):AndroidViewModel(application) {
     }
     fun stopBoard(id:String) { checks.update { it-id };checksInFlight.remove(id)?.cancel() }
     val directory=MutableStateFlow<Directory?>(null)
+    private val resumed=MutableStateFlow(false)
+    fun setResumed(value:Boolean) { resumed.value=value }
+    fun connectChat(previous:String,open:suspend (Uri)->Unit,select:suspend (String)->Unit)=action {
+        _state.update { it.copy(connectingChat=true) }
+        try {
+            val id=app.engine.chat.connect(previous,awaitReturn={ resumed.first { it } },open=open)
+            select(id)
+        } finally {
+            _state.update { it.copy(connectingChat=false) }
+        }
+    }
     fun foregroundSync() { viewModelScope.launch(Dispatchers.IO) { app.sync.schedule(true) } }
     private suspend fun browse(account:String,path:List<DriveItem>) {
         val rows=app.sync.auth.oneDrive(account).children(path.lastOrNull()?.id.orEmpty())

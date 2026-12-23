@@ -12,10 +12,12 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import java.math.BigInteger
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.security.KeyFactory
 import java.security.Signature
 import java.security.spec.RSAPublicKeySpec
@@ -40,6 +42,30 @@ internal fun callback(url:String,state:String):HttpUrl? {
     if(!url.startsWith("/auth/callback?")) return null
     val result=("http://127.0.0.1"+url).toHttpUrlOrNull() ?: return null
     return result.takeIf { it.encodedPath=="/auth/callback" && it.queryParameterValues("state").singleOrNull()==state }
+}
+
+// A DNS failure happens before an HTTP request is sent. Never replay a single-use
+// code after an HTTP response, a dropped connection, or a read timeout.
+internal suspend fun <T> retryChatDns(
+    failure:String="Can’t reach ChatGPT. Switch networks and try again.",
+    pause:suspend (Long)->Unit={ delay(it) },
+    request:suspend ()->T
+):T {
+    val delays=longArrayOf(1000,3000,7000)
+    var attempt=0
+    while(true) {
+        coroutineContext.ensureActive()
+        try { return request() }
+        catch(e:IOException) {
+            // Http.json and coroutine stack recovery can each add an IOException.
+            // Only unwrap plain wrappers, never a timeout or an HTTP failure.
+            val cause=generateSequence<Throwable>(e) { it.cause }.take(8)
+                .firstOrNull { it.javaClass!=IOException::class.java }
+            if(cause !is UnknownHostException) throw e
+            if(attempt==delays.size) throw IOException(failure,e)
+            pause(delays[attempt++])
+        }
+    }
 }
 
 // Sign in with ChatGPT for local open-source apps. Only the system browser sees the login page.
@@ -68,7 +94,8 @@ class ChatPlan(private val http:Http,private val vault:Secrets) {
         val decoder=Base64.getUrlDecoder()
         val header=JSONObject(String(decoder.decode(parts[0]),Charsets.UTF_8))
         require(header.getString("alg")=="RS256")
-        val jwk=http.json(endpoint("jwks_uri"),deadlineSeconds=15).getJSONArray("keys").objects().firstOrNull {
+        val keysUrl=retryChatDns { endpoint("jwks_uri") }
+        val jwk=retryChatDns { http.json(keysUrl,deadlineSeconds=15) }.getJSONArray("keys").objects().firstOrNull {
             it.optString("kid")==header.getString("kid") && it.optString("kty")=="RSA" &&
                 it.optString("alg","RS256")=="RS256" && it.optString("use","sig")=="sig"
         } ?: error("Unable to verify ChatGPT sign-in.")
@@ -98,7 +125,9 @@ class ChatPlan(private val http:Http,private val vault:Secrets) {
                     val request=source.readUtf8LineStrict(16384).split(' ')
                     if(request.size!=3 || request.first()!="GET") return@use
                     val result=callback(request[1],state) ?: return@use
-                    val message="Return to Zebby to finish connecting ChatGPT."
+                    val message=if(!result.queryParameterValues("code").singleOrNull().isNullOrBlank() && "error" !in result.queryParameterNames)
+                        "Close this tab and return to Zebby to finish connecting ChatGPT."
+                    else "ChatGPT sign-in was cancelled. Return to Zebby."
                     client.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\n"+
                         "Content-Length: "+message.length+"\r\nConnection: close\r\n\r\n"+message).toByteArray())
                     return result
@@ -115,7 +144,7 @@ class ChatPlan(private val http:Http,private val vault:Secrets) {
         if(result.has("refresh_token")) a.put("refresh",result.getString("refresh_token"))
         require(a.getString("refresh").isNotBlank())
     }
-    suspend fun connect(previous:String="",open:suspend (Uri)->Unit):String=listener.withLock {
+    suspend fun connect(previous:String="",awaitReturn:suspend ()->Unit,open:suspend (Uri)->Unit):String=listener.withLock {
         val existing=previous.takeIf { it.isNotBlank() }?.let { account(profile(),it).getString("client") }
         val host=mutex.withLock {
             val p=profile()
@@ -135,11 +164,17 @@ class ChatPlan(private val http:Http,private val vault:Secrets) {
             open(Uri.parse(url.build().toString()))
             callback to receive(socket,state)
         }
-        val code=result.queryParameterValues("code").singleOrNull() ?: error("ChatGPT sign-in was cancelled.")
+        val code=result.queryParameterValues("code").singleOrNull()?.takeIf { it.isNotBlank() && "error" !in result.queryParameterNames }
+            ?: error("ChatGPT sign-in was cancelled.")
         val client=result.queryParameterValues("client_id").singleOrNull() ?: existing.orEmpty()
         require((existing==null || existing==client) && client!="dynamic_agent_client" && client.matches(Regex("[\\w.-]{1,200}"))) { "ChatGPT registration was incomplete." }
-        val grant=http.form(TOKEN,mapOf("grant_type" to "authorization_code","client_id" to client,"code" to code,
-            "code_verifier" to verifier,"redirect_uri" to redirect,"resource" to API),"ChatGPT")
+        // The browser can reach OpenAI while Android restricts Zebby's background data.
+        // Keep the callback in memory and close the listener before waiting for the app.
+        withTimeoutOrNull(90_000) { awaitReturn() } ?: error("ChatGPT sign-in timed out. Try again.")
+        val grant=retryChatDns {
+            http.form(TOKEN,mapOf("grant_type" to "authorization_code","client_id" to client,"code" to code,
+                "code_verifier" to verifier,"redirect_uri" to redirect,"resource" to API),"ChatGPT")
+        }
         val claims=identity(grant.getString("id_token"),client,nonce)
         val id=claims.getString("sub")
         require(existing==null || id==previous) { "Choose the same ChatGPT account when reconnecting." }
@@ -157,8 +192,10 @@ class ChatPlan(private val http:Http,private val vault:Secrets) {
         val a=account(p,id)
         if(a.getLong("expiry")<=System.currentTimeMillis()+90000) {
             val client=a.getString("client")
-            val grant=http.form(TOKEN,mapOf("grant_type" to "refresh_token","client_id" to client,
-                "refresh_token" to a.getString("refresh"),"resource" to API),"ChatGPT")
+            val grant=retryChatDns {
+                http.form(TOKEN,mapOf("grant_type" to "refresh_token","client_id" to client,
+                    "refresh_token" to a.getString("refresh"),"resource" to API),"ChatGPT")
+            }
             if(grant.has("id_token")) require(identity(grant.getString("id_token"),client,null).getString("sub")==id)
             tokens(a,grant)
             write(p)
@@ -176,7 +213,10 @@ class ChatPlan(private val http:Http,private val vault:Secrets) {
         } catch(_:Exception) { error("Removed from this phone. Revoke the connection in ChatGPT settings.") }
     }
     suspend fun refresh(id:String):List<Model> {
-        val result=http.json("$API/models",headers=bearer(id),deadlineSeconds=30)
+        val headers=bearer(id)
+        val result=retryChatDns("ChatGPT is connected. Switch networks, then refresh models in Manage accounts.") {
+            http.json("$API/models",headers=headers,deadlineSeconds=30)
+        }
         val models=planModels(result)
         require(models.isNotEmpty()) { "No models are available on this ChatGPT account." }
         mutex.withLock {
