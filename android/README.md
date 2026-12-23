@@ -31,7 +31,9 @@ A native Kotlin and Jetpack Compose companion to Zebby for Windows and Mac, in t
 - Tap the new count to see just the new openings. Tap the employer for all checked listings and board controls. A pencil marks boards with custom instructions.
 - Track recruiter screens, pre-loops and full loops in Applications.
 
-Models that run directly on the phone are deferred. There is no automatic application updater in this preview.
+Open **Settings > Help > Check for updates** to check the Android preview version. If an update is available, tap **Download update** and open the downloaded APK to finish installing. The check sends no account or workspace data.
+
+Models that run directly on the phone are deferred.
 
 ## Install the preview
 

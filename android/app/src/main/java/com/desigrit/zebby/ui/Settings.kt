@@ -21,6 +21,7 @@ import com.desigrit.zebby.BuildConfig
 import com.desigrit.zebby.UiState
 import com.desigrit.zebby.ZebbyViewModel
 import com.desigrit.zebby.data.*
+import com.desigrit.zebby.network.checkAndroidUpdate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -157,6 +158,9 @@ fun thinkingLabel(value:String)=when(value) {"xhigh"->"Extra high";"max"->"Maxim
                     vm.action { settings.put("appearance", it) }
                 }
                 "Help" -> {
+                    if (BuildConfig.VERSION_NAME.endsWith("-preview")) {
+                        UpdateRow(check = { checkAndroidUpdate(vm.app.http) }, download = { uriHandler.openUri(it) })
+                    }
                     PreferenceRow("Export error logs", "", Icons.Outlined.BugReport) { logs.launch("Zebby-logs.txt") }
                     PreferenceRow("Report an issue", "", Icons.Outlined.OpenInNew) {
                         uriHandler.openUri("https://github.com/desigrit/zebby-the-scout/issues")
