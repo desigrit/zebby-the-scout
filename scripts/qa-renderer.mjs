@@ -1055,7 +1055,10 @@ try {
   assert.equal(await page.getByText("Unsaved changes", { exact: true }).count(), 0);
   assert.equal(await keywordRows.count(), 0);
   await currentOverview.fill("I lead discovery and turn evidence into clear product decisions.");
+  assert.equal(await currentOverview.inputValue(), "I lead discovery and turn evidence into clear product decisions.");
+  assert.equal(await currentOverview.evaluate(input => input === document.activeElement), true);
   const jobLink = page.getByRole("textbox", { name: "Job listing link", exact: true });
+  assert.equal(await jobLink.inputValue(), "", "New plan focus never redirects summary input into the listing link");
   await jobLink.fill("https://example.org/new-role");
   await jobLink.press("Enter");
   await page.getByText("Details added", { exact: true }).waitFor();
