@@ -359,7 +359,7 @@ internal fun applicationRows(rows: List<Job>, query: String, status: String, com
         if(celebrate) OfferCelebration {celebrate=false}
     }
     if(deleting) AlertDialog(onDismissRequest={deleting=false},title={Text("Delete this application?")},text={Text("${job.title} at ${job.company} will be removed from this database.")},confirmButton={TextButton(onClick={deleting=false;vm.delete(job,onClose)}){Text("Delete")}},dismissButton={TextButton(onClick={deleting=false}){Text("Cancel")}})
-    if(notes!=null) AlertDialog(onDismissRequest={notes=null},title={Text("Notes")},text={OutlinedTextField(value=notes!!,onValueChange={notes=it},modifier=Modifier.fillMaxWidth().heightIn(min=160.dp,max=360.dp))},confirmButton={TextButton(onClick={vm.save(job.with("notes",notes!!));notes=null}){Text("Save")}},dismissButton={TextButton(onClick={notes=null}){Text("Cancel")}})
+    if(notes!=null) AlertDialog(onDismissRequest={notes=null},title={Text("Notes")},text={OutlinedTextField(value=notes!!,onValueChange={notes=it},modifier=Modifier.fillMaxWidth().heightIn(min=160.dp,max=360.dp))},confirmButton={TextButton(onClick={vm.saveNotes(job.with("notes",notes!!));notes=null}){Text("Save")}},dismissButton={TextButton(onClick={notes=null}){Text("Cancel")}})
 }
 @Composable private fun OfferCelebration(onFinish:()->Unit) {
     val progress=remember {Animatable(0f)};val colors=listOf(MaterialTheme.colorScheme.primary,MaterialTheme.colorScheme.onSurface,MaterialTheme.colorScheme.surfaceContainerLowest,Color(0xFF3E85BD))

@@ -22,6 +22,10 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 data class Directory(val drive:String,val path:List<DriveItem>,val files:List<DriveItem>)
+internal fun autoMatchOnSave(job:Job,provider:String,isNew:Boolean):Boolean =
+    !job.plan && job.score==null && job["resume_id"].isNotBlank() && job.description.trim().length>=80 &&
+        provider!="credits" && (isNew || provider=="chatgpt")
+
 data class UiState(val plans:List<Job> = emptyList(),val applications:List<Job> = emptyList(),val resumes:List<Resume> = emptyList(),val recents:List<String> = emptyList(),
     val loading:Boolean=true,val busy:Boolean=false,val error:String="",val runs:List<WorkInfo> = emptyList(),val version:Int=0,val hasDatabase:Boolean=false,
     val connectingChat:Boolean=false)
@@ -148,16 +152,20 @@ class ZebbyViewModel(application:Application):AndroidViewModel(application) {
     fun paidPending(job:Job)=app.credits.pending("${app.store.file.name}:${if(job.plan) "plan" else "match"}:${job.id}") || job.plan && app.credits.pending("${app.store.file.name}:resume:${job.id}")
     fun anyActive()=checks.value.isNotEmpty() || state.value.runs.any { !it.state.isFinished }
     fun ensureIdle() { require(!anyActive()) { "Wait for analysis to finish, or cancel it, before switching or syncing databases." } }
-    fun save(job:Job,done:(Job)->Unit={})=persist(job,true,done)
+    fun save(job:Job,done:(Job)->Unit={})=persist(job,true,done,autoMatch=true)
+    fun saveNotes(job:Job)=persist(job,true,{})
     fun updateStatus(job:Job,done:(Job)->Unit={})=persist(job,false,done)
-    private fun persist(job:Job,notify:Boolean,done:(Job)->Unit)=action(notify) {
+    private fun persist(job:Job,notify:Boolean,done:(Job)->Unit,autoMatch:Boolean=false)=action(notify) {
         require(active(job)==null) { "This job is being analyzed. Cancel analysis to edit it." }
         val previous=app.store.get(job.plan,job.id)
         require(!paidPending(job) || previous?.source()==job.source()) {"Recover the pending paid analysis before changing this job's source."}
         val saved=app.store.exclusive {app.store.ensureCurrent(job);app.store.save(job)}
         app.employerLogos.afterSave(saved.company)
         withContext(Dispatchers.Main) { done(saved) }
-        if(app.preferences.provider!="credits" && previous==null && !job.plan && saved.score==null && saved.description.length>=80 && saved["resume_id"].isNotBlank()) withContext(Dispatchers.Main) {analyze(saved,done)}
+        val provider=app.preferences.provider
+        if(autoMatch && autoMatchOnSave(saved,provider,previous==null) && !paidPending(saved)) {
+            enqueueAnalysis(saved,false,provider)
+        }
     }
     fun analyze(job:Job,done:(Job)->Unit={},tailor:Boolean=false)=action {
         require(active(job)==null) {"This job is already being analyzed."}
@@ -169,13 +177,20 @@ class ZebbyViewModel(application:Application):AndroidViewModel(application) {
         app.employerLogos.afterSave(saved.company)
         require(saved.description.length >= (if(job.plan) 100 else 80) && saved["resume_id"].isNotBlank()) { "Add a job description and a resume to analyze." }
         require(!saved.plan || saved["listing_url"].isNotBlank()) { "Add a job link before analyzing." }
-        val settings=app.preferences;val model=settings.model();val catalog=(if(settings.provider=="chatgpt") app.engine.chat.models(settings.target()) else app.contracts.models).firstOrNull { it.id==model }
-        require(model.isNotBlank()) { "Choose a model in Settings." }
-        val request=OneTimeWorkRequestBuilder<AnalysisWorker>().addTag("analysis").addTag("record:${job.id}").addTag(if(tailor) "tailored-resume" else "job-analysis").addTag("created:${System.currentTimeMillis()}").setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
-        app.vault.put("run:${request.id}",JSONObject().put("plan",job.plan).put("record",job.id).put("workspace",app.store.file.name).put("source",saved.source())
-            .put("tailor",tailor).put("provider",settings.provider).put("model",model).put("thinking",settings.thinking(catalog)).put("server",settings.target()).toString())
-        work.enqueueUniqueWork("analysis:${app.store.file.name}:${job.id}",ExistingWorkPolicy.KEEP,request)
+        enqueueAnalysis(saved,tailor,app.preferences.provider)
         withContext(Dispatchers.Main) { done(saved) }
+    }
+    private fun enqueueAnalysis(saved:Job,tailor:Boolean,provider:String) {
+        val settings=app.preferences
+        val model=settings.model()
+        val target=settings.target()
+        val catalog=(if(provider=="chatgpt") app.engine.chat.models(target) else app.contracts.models).firstOrNull { it.id==model }
+        if(provider=="chatgpt") require(target.isNotBlank() && catalog!=null) { "Choose a connected ChatGPT account and model in Settings." }
+        require(model.isNotBlank()) { "Choose a model in Settings." }
+        val request=OneTimeWorkRequestBuilder<AnalysisWorker>().addTag("analysis").addTag("record:${saved.id}").addTag(if(tailor) "tailored-resume" else "job-analysis").addTag("created:${System.currentTimeMillis()}").setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+        app.vault.put("run:${request.id}",JSONObject().put("plan",saved.plan).put("record",saved.id).put("workspace",app.store.file.name).put("source",saved.source())
+            .put("tailor",tailor).put("provider",provider).put("model",model).put("thinking",settings.thinking(catalog)).put("server",target).toString())
+        work.enqueueUniqueWork("analysis:${app.store.file.name}:${saved.id}",ExistingWorkPolicy.KEEP,request)
     }
     fun cancel(job:Job) { active(job)?.let { work.cancelWorkById(it.id) } }
     fun fill(job:Job,done:(Job)->Unit)=action { val filled=app.listing.fill(job);withContext(Dispatchers.Main) { done(filled) } }
