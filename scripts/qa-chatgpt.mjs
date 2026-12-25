@@ -124,10 +124,15 @@ try {
   await page.getByPlaceholder("Company name", { exact: true }).fill("Northstar");
   await page.getByPlaceholder("Senior Product Manager", { exact: true }).fill("Product Manager");
   await page.locator(".resume-field select:visible").selectOption(resume.id);
+  await page.locator('.application-list .ledger-description[aria-expanded="false"]').click();
   await page.locator("textarea.application-description").fill("Define product strategy and work with research, engineering and design on content discovery.");
-  await page.getByRole("button", { name: "Save application", exact: true }).click();
+  await page.getByRole("button", { name: "Save & add another", exact: true }).click();
   await page.locator(".match-score strong").filter({ hasText: "83%" }).first().waitFor({ timeout: 10000 });
   assert.deepEqual(matchRequests, ["/api/applications/record-0/analyze"]);
+  assert.equal(await page.locator(".resume-field select:visible").inputValue(), resume.id);
+  assert.equal(await page.getByPlaceholder("Company name", { exact: true }).inputValue(), "");
+  assert.equal(await page.locator("textarea.application-description").inputValue(), "");
+  await page.getByRole("button", { name: "Close form", exact: true }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   for (const theme of ["light", "dark"]) {
     await page.getByRole("radio", { name: theme === "light" ? "Light" : "Dark", exact: true }).check();

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
+  AlignLeft,
   ArrowUpRight,
+  Link2,
+  WandSparkles,
   BriefcaseBusiness,
   ChartColumn,
   ChartNoAxesCombined,
@@ -148,6 +151,7 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
   const [query, setQuery] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("All statuses");
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(() => emptyForm());
@@ -223,15 +227,17 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
     if (!viewingNotes && dialog?.open) dialog.close();
   }, [viewingNotes]);
 
+  function showDescription() {
+    setDescriptionOpen(true);
+    requestAnimationFrame(() => descriptionInput.current?.focus());
+  }
+
   const revealForm = useCallback(() => {
-    window.setTimeout(() => {
-      const form = formRef.current, workspace = form?.closest<HTMLElement>(".desktop-workspace");
-      if (form && workspace) workspace.scrollTo({
-        top: workspace.scrollTop + form.getBoundingClientRect().top - workspace.getBoundingClientRect().top - 20,
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-      });
+    setDescriptionOpen(false);
+    requestAnimationFrame(() => {
+      formRef.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
       listingInputRef.current?.focus({ preventScroll: true });
-    }, 0);
+    });
   }, []);
 
   const openNewForm = useCallback(() => {
@@ -494,9 +500,10 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  async function saveApplication(event?: FormEvent<HTMLFormElement>) {
+  async function saveApplication(event?: FormEvent<HTMLFormElement>, another = false) {
     event?.preventDefault();
-    retryAction.current = () => void saveApplication();
+    if (saving) return;
+    retryAction.current = () => void saveApplication(undefined, another);
     if (editingId && jobRunning(jobs.get({ kind: "match", id: editingId }))) return;
     if (editingId) jobs.dismiss({ kind: "match", id: editingId });
     const matchStrength = form.matchStrength.trim() === "" ? null : Number(form.matchStrength);
@@ -520,7 +527,7 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
         setResumes((current) => [uploaded.resume, ...current]);
         setForm((current) => ({ ...current, resumeId }));
         setResumeFile(null);
-          }
+      }
 
       const payload: ApplicationInput = {
         company: form.company.trim(),
@@ -555,7 +562,7 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
             b.createdAt.localeCompare(a.createdAt),
         ),
       );
-      setFormOpen(false);
+      setFormOpen(another);
       setSelectedId(saved.application.id);
       lookupControllerRef.current?.abort();
       setEditingId(null);
@@ -563,7 +570,16 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
         setOfferCelebration((current) => current + 1);
         setNotice("Offer received. Congratulations!");
       } else { setNotice(""); savedFeedback(); }
-      restoreFocus();
+      if (another) {
+        setForm({ ...emptyForm(), resumeId });
+        setResumeFile(null);
+        lastLookupUrlRef.current = "";
+        lastAutofillRef.current = {};
+        appliedDateTouchedRef.current = false;
+        setLookingUp(false);
+        setLookupMessage("");
+        revealForm();
+      } else restoreFocus();
       if (saved.application.resumeId && saved.application.jobDescription.trim().length >= 80 && saved.application.matchStrength === null) {
         void analyzeMatch(saved.application, true);
       }
@@ -636,6 +652,7 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
           method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ notes: notesDraft }),
         }));
       setApplications((current) => current.map((item) => item.id === application.id ? application : item));
+      if (editingId === application.id) updateField("notes", application.notes);
       setViewingNotes(null);
       setNotice(""); savedFeedback();
     } catch (error) { setNotesError(error instanceof Error ? error.message : "Notes could not be saved."); }
@@ -703,7 +720,7 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
     return <span className="row-actions">
       <button type="button" aria-label={`Notes for ${item.title} at ${item.company}`} title="Notes" disabled={analyzingIds.has(item.id)}
         onClick={() => openNotes(item)}><NotebookPen size={17} aria-hidden="true" /></button>
-      <button type="button" aria-label={`Edit ${item.title} at ${item.company}`} title="Edit" disabled={analyzingIds.has(item.id)}
+      <button type="button" aria-label={`Edit ${item.title} at ${item.company}`} title="Edit" disabled={formOpen || analyzingIds.has(item.id)}
         onClick={() => openEditForm(item)}><Pencil size={17} aria-hidden="true" /></button>
       <button type="button" aria-label={`Delete ${item.title} at ${item.company}`} title="Delete" disabled={analyzingIds.has(item.id)}
         onClick={() => { setDeleteError(""); setConfirmingDelete(item); }}><Trash2 size={17} aria-hidden="true" /></button>
@@ -748,18 +765,106 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
     </>;
   }
 
+  const edited = editingId ? applications.find(item => item.id === editingId) : undefined;
+  const editor = formOpen && (
+    <section className="editor ledger-editor" ref={formRef} aria-label={editingId ? "Edit application" : "Add an application"}>
+      <form onSubmit={event => void saveApplication(event)}>
+        <fieldset disabled={saving || Boolean(editingId && analyzingIds.has(editingId))}>
+          <div className="ledger-entry-head">
+            <div className="ledger-identity">
+              <CompanyLogo company={form.company} />
+              <div>
+                <input aria-label="Job title" value={form.title} onChange={event => updateField("title", event.target.value)}
+                  placeholder="Senior Product Manager" maxLength={160} />
+                <input aria-label="Company" value={form.company} onChange={event => updateField("company", event.target.value)}
+                  placeholder="Company name" maxLength={120} />
+              </div>
+            </div>
+            <input aria-label="Date applied" type="date" value={form.appliedDate}
+              onChange={event => { appliedDateTouchedRef.current = true; updateField("appliedDate", event.target.value); }} />
+            <span className="input-suffix" title={analysisFlow.canAutoAnalyze()
+              ? "Calculated on save with a resume and job description" : "Enter a score or analyze after saving"}>
+              <input aria-label="Match strength" type="number" min="0" max="100" step="1" value={form.matchStrength}
+                onChange={event => updateField("matchStrength", event.target.value)} placeholder="Score later" />
+              <span>%</span>
+            </span>
+            <ApplicationStatusPicker value={form} label="Status" disabled={saving}
+              onChange={outcome => setForm(current => ({ ...current, ...outcome }))} />
+            <button type="button" className="icon-button" aria-label="Close form" onClick={closeForm}><X size={16} /></button>
+          </div>
+          <div className="ledger-entry-body">
+            <ErrorBanner message={actionError} retry={() => retryAction.current()} busy={saving || Boolean(deletingId)} />
+            {!actionError && !lookingUp && lookupMessage !== "Details added" && !form.jobDescription.trim() && <ErrorBanner message={lookupMessage}
+              retry={() => void lookupJobDetails(form.listingUrl, true)} busy={saving}
+              recovery={<button type="button" className="text-action" onClick={showDescription}>Go to description</button>} />}
+            <div className="listing-input-row">
+              <Link2 size={16} aria-hidden="true" />
+              <input id="listing-url" aria-label="Job listing link" ref={listingInputRef} type="url"
+                value={form.listingUrl} onChange={event => updateListingUrl(event.target.value)}
+                placeholder="Paste a job listing link" maxLength={2000} />
+              <button className="text-action" type="button" onClick={() => void lookupJobDetails(form.listingUrl, true)}
+                disabled={!form.listingUrl.trim() || lookingUp}>
+                {lookingUp ? <RefreshCw size={14} className="spin" /> : <WandSparkles size={15} />}
+                {lookingUp ? "Reading..." : "Fill from link"}
+              </button>
+            </div>
+            {lookupMessage === "Details added" && <span className="visually-hidden" role="status">Details added</span>}
+            {duplicateApplication && <div className="duplicate-warning" role="status">
+              <strong>Already added</strong>
+              <span>{duplicateApplication.title || "Untitled role"}{duplicateApplication.company ? ` at ${duplicateApplication.company}` : ""}</span>
+              <button type="button" onClick={() => openEditForm(duplicateApplication)}>Open application</button>
+            </div>}
+            <div className="ledger-fields">
+              <label className="field"><span>Team</span>
+                <input value={form.team} onChange={event => updateField("team", event.target.value)} placeholder="Product Growth" maxLength={160} />
+              </label>
+              <LocationEditor value={form.locations} onChange={value => updateField("locations", value)} />
+              <ResumePicker compact resumes={resumes} value={form.resumeId} file={resumeFile} disabled={saving}
+                onSelect={value => updateField("resumeId", value)} onFile={setResumeFile} />
+            </div>
+            {matchingPlan && !form.jobDescription.trim() && <button type="button" className="text-action"
+              onClick={() => { updateField("jobDescription", matchingPlan.description); showDescription(); }}>Use description from saved plan</button>}
+            <div hidden={!descriptionOpen} id="entry-description" className="field">
+              <textarea ref={descriptionInput} aria-label="Job description" className="application-description" value={form.jobDescription}
+                onChange={event => updateField("jobDescription", event.target.value)}
+                onPaste={event => pasteJobDescription(event, value => updateField("jobDescription", value))}
+                placeholder="Paste job description" maxLength={80000} />
+            </div>
+            {edited?.matchNotes && <div className="match-explanation"><strong>Match analysis</strong><p>{edited.matchNotes}</p></div>}
+          </div>
+        </fieldset>
+        <div className="form-actions">
+          <button type="button" className="text-action ledger-description" aria-controls="entry-description"
+            aria-expanded={descriptionOpen} onClick={() => descriptionOpen ? setDescriptionOpen(false) : showDescription()}>
+            <AlignLeft size={16} />{descriptionOpen ? "Hide description" : "Job description"}
+            {form.jobDescription.trim() && <Check size={14} aria-label="Included" />}
+          </button>
+          {edited && <button type="button" className="icon-button" aria-label={`Notes for ${edited.title} at ${edited.company}`}
+            title="Notes" onClick={() => openNotes(edited)} disabled={saving}><NotebookPen size={16} /></button>}
+          <button className="text-action ledger-cancel" type="button" onClick={closeForm} disabled={saving}>Cancel</button>
+          <button className="button button-primary" type="submit" data-command="save" disabled={saving}>
+            <Check size={16} aria-hidden="true" />{saving ? "Saving..." : editingId ? "Save changes" : "Save application"}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+
   return (
     <div className={`desktop-dashboard${formOpen ? " form-open" : ""}`}>
       {offerCelebration > 0 && <OfferCelebration key={offerCelebration} onComplete={finishOfferCelebration} />}
       <main className="main-content" aria-label="Applications">
         <div className="workspace-toolbar">
-          <button ref={addButtonRef} className="button button-primary" type="button" data-command="new" onClick={openNewForm}>
-            <Plus size={18} aria-hidden="true" />
-            Add application
-          </button>
+          <h1>Applications</h1>
+          {formOpen ? !editingId && <button className="text-action" type="button" disabled={saving}
+            onClick={() => { if (formRef.current?.querySelector("form")?.reportValidity()) void saveApplication(undefined, true); }}>
+            <Plus size={16} aria-hidden="true" />Save &amp; add another
+          </button> : <button ref={addButtonRef} className="button button-primary" type="button" data-command="new" onClick={openNewForm}>
+            <Plus size={18} aria-hidden="true" />Add application
+          </button>}
         </div>
 
-        {applications.length > 0 && <div className="application-overview" onKeyDown={(event) => {
+        {!formOpen && applications.length > 0 && <div className="application-overview" onKeyDown={(event) => {
           if (showFlow && event.key === "Escape") {
             setShowFlow(false);
             chartToggle.current?.focus({ preventScroll: true });
@@ -783,105 +888,8 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
           </section>
         </div>}
 
-        {formOpen && (
-          <section className="editor" ref={formRef} aria-labelledby="form-title">
-            <div className="editor-head">
-              <div>
-                <h2 id="form-title">{editingId ? "Edit application" : "Add an application"}</h2>
-                <p>All fields optional</p>
-              </div>
-              <button className="icon-button" type="button" aria-label="Close form" onClick={closeForm}>
-                <X size={20} aria-hidden="true" />
-              </button>
-            </div>
-            <form onSubmit={saveApplication}>
-              <ErrorBanner message={actionError} retry={() => retryAction.current()} busy={saving || Boolean(deletingId)} />
-              {!actionError && !lookingUp && lookupMessage !== "Details added" && !form.jobDescription.trim() && <ErrorBanner message={lookupMessage}
-                retry={() => void lookupJobDetails(form.listingUrl, true)} busy={saving}
-                recovery={<button type="button" className="text-action" onClick={() => descriptionInput.current?.focus()}>Go to description</button>} />}
-              <fieldset className="form-grid" disabled={saving || Boolean(editingId && analyzingIds.has(editingId))}>
-                <div className="field field-wide listing-field">
-                  <label htmlFor="listing-url">Job listing link</label>
-                  <div className="listing-input-row">
-                    <input
-                      id="listing-url"
-                      ref={listingInputRef}
-                      type="url"
-                      value={form.listingUrl}
-                      onChange={(event) => updateListingUrl(event.target.value)}
-                      placeholder="https://..."
-                      maxLength={2000}
-                    />
-                    <button className="button button-secondary" type="button" onClick={() => void lookupJobDetails(form.listingUrl, true)} disabled={!form.listingUrl.trim() || lookingUp}>
-                      {lookingUp ? "Reading..." : "Fill from link"}
-                    </button>
-                  </div>
-                  {lookupMessage === "Details added" && <p className="lookup-message" role="status">Details added</p>}
-                  {duplicateApplication && <div className="duplicate-warning" role="status">
-                    <strong>Already added</strong>
-                    <span>{duplicateApplication.title || "Untitled role"}{duplicateApplication.company ? ` at ${duplicateApplication.company}` : ""}</span>
-                    <button type="button" onClick={() => openEditForm(duplicateApplication)}>Open application</button>
-                  </div>}
-                </div>
-                <label className="field">
-                  <span>Company</span>
-                  <input value={form.company} onChange={(event) => updateField("company", event.target.value)} placeholder="Company name" maxLength={120} />
-                </label>
-                <label className="field">
-                  <span>Job title</span>
-                  <input value={form.title} onChange={(event) => updateField("title", event.target.value)} placeholder="Senior Product Manager" maxLength={160} />
-                </label>
-                <label className="field">
-                  <span>Team</span>
-                  <input value={form.team} onChange={(event) => updateField("team", event.target.value)} placeholder="Product Growth" maxLength={160} />
-                </label>
-                <LocationEditor value={form.locations} onChange={(value) => updateField("locations", value)} />
-                <label className="field">
-                  <span>Date applied</span>
-                  <input type="date" value={form.appliedDate} onChange={(event) => { appliedDateTouchedRef.current = true; updateField("appliedDate", event.target.value); }} />
-                </label>
-                <label className="field">
-                  <span>Match strength</span>
-                  <span className="input-suffix">
-                    <input aria-label="Match strength" type="number" min="0" max="100" step="1" value={form.matchStrength} onChange={(event) => updateField("matchStrength", event.target.value)} placeholder="Score later" />
-                    <span>%</span>
-                  </span>
-                  <small>{analysisFlow.state.analysisProvider === "credits" ? "Analyze the match after saving, or enter a score." : analysisFlow.canAutoAnalyze() ? "Calculated after saving when a resume and job description are included." : "Set up analysis in Settings, or enter a score."}</small>
-                </label>
-                <div className="field">
-                  <span>Status</span>
-                  <ApplicationStatusPicker value={form} label="Status" disabled={saving}
-                    onChange={(outcome) => setForm((current) => ({ ...current, ...outcome }))} />
-                </div>
-                <ResumePicker resumes={resumes} value={form.resumeId} file={resumeFile} disabled={saving}
-                  onSelect={(value) => updateField("resumeId", value)} onFile={setResumeFile} />
-                <label className="field field-wide">
-                  <span>Job description</span>
-                  <textarea ref={descriptionInput} className="application-description" value={form.jobDescription}
-                    onChange={(event) => updateField("jobDescription", event.target.value)}
-                    onPaste={(event) => pasteJobDescription(event, (value) => updateField("jobDescription", value))}
-                    placeholder="Paste job description"
-                    maxLength={80000} />
-                  {matchingPlan && !form.jobDescription.trim() && <button type="button" className="text-action"
-                    onClick={() => updateField("jobDescription", matchingPlan.description)}>Use description from saved plan</button>}
-                </label>
-                {editingId && applications.find((item) => item.id === editingId)?.matchNotes &&
-                  <div className="field-wide match-explanation"><strong>Match analysis</strong>
-                    <p>{applications.find((item) => item.id === editingId)?.matchNotes}</p></div>}
-              </fieldset>
-              <div className="form-actions">
-                <button className="button button-secondary" type="button" onClick={closeForm} disabled={saving}>Cancel</button>
-                <button className="button button-primary" type="submit" data-command="save" disabled={saving}>
-                  <Check size={17} aria-hidden="true" />
-                  {saving ? "Saving..." : editingId ? "Save changes" : "Save application"}
-                </button>
-              </div>
-            </form>
-          </section>
-        )}
-
         <section className="applications-section" aria-labelledby="applications-title">
-          <div className="section-toolbar">
+          <div className="section-toolbar" hidden={formOpen}>
             <div>
               <h2 id="applications-title" className="visually-hidden">Your roles</h2>
               {(loading || query.trim() || companyFilter || statusFilter !== "All statuses") && <p>{loading ? "Loading applications..." : `${visibleApplications.length} of ${applications.length} applications`}</p>}
@@ -913,7 +921,7 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
           {!formOpen && <AnalysisErrorBanner message={actionError} retry={() => retryAction.current()} busy={saving || Boolean(deletingId)} />}
           <ErrorBanner message={loadError} retry={() => void loadData()} busy={loading} />
           {!loadError && loading && <div className="state-panel"><p>Loading your applications...</p></div>}
-          {!loadError && !loading && applications.length === 0 && (
+          {!loadError && !loading && !formOpen && applications.length === 0 && (
             <div className="empty-state">
               <span className="empty-icon"><BriefcaseBusiness size={28} aria-hidden="true" /></span>
               <h3>No applications yet</h3>
@@ -923,13 +931,15 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
               </button>
             </div>
           )}
-          {!loadError && !loading && applications.length > 0 && visibleApplications.length === 0 && (
+          {!loadError && !loading && !formOpen && applications.length > 0 && visibleApplications.length === 0 && (
             <div className="state-panel"><p>No matching applications</p><button className="button button-secondary" type="button" onClick={() => { setQuery(""); setCompanyFilter(""); setStatusFilter("All statuses"); }}>Clear filters</button></div>
           )}
-          {!loadError && !loading && visibleApplications.length > 0 && (
+          {(formOpen || (!loadError && !loading && visibleApplications.length > 0)) && (
             <div className={`applications-layout ${compact ? "compact" : "wide"} ${!inspectorOpen ? "inspector-closed" : ""}`} ref={layoutRef}>
               <div className="application-list" aria-label="Applications">
-                {visibleApplications.map((item) => <article key={item.id}
+                {formOpen && <div className="ledger-columns" aria-hidden="true"><span>Role and company</span><span>Applied</span><span>Match</span><span>Status</span></div>}
+                {(!editingId || !visibleApplications.some(item => item.id === editingId)) && editor}
+                {visibleApplications.map((item) => editingId === item.id ? <div key={item.id}>{editor}</div> : <article key={item.id}
                   className={`application-row ${selected?.id === item.id ? "selected" : ""}`}>
                   <div className="application-row-summary">
                     <div className="application-row-main">

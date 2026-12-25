@@ -97,7 +97,7 @@ export async function checkBoardsRenderer(page, nav) {
     instructions: index === 0 ? board.instructions : "",
     lastCheckedAt: "2026-11-04T16:30:00Z", lastCheckId: 10 + index, totalCount: 20, newCount: index === 0 ? 4 : 0,
     error: index === 2 ? "The board's results did not finish loading. The last successful check is unchanged." : "" })) }));
-  const first = page.getByRole("article", { name: "Slack", exact: true }); await first.getByText("4 new listings", { exact: true }).waitFor();
+  const first = page.getByRole("article", { name: "Slack", exact: true }); await first.getByRole("button", { name: "4 new listings", exact: true }).waitFor();
 
   const savedTimeBoards = await page.evaluate(() => structuredClone(window.boardsQA.get().boards));
   const checkNow = Date.parse("2026-11-18T20:00:00Z");
@@ -141,11 +141,11 @@ export async function checkBoardsRenderer(page, nav) {
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await first.getByText("Custom instructions", { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => window.boardsQA.get().boards[0].instructions), seniorRoles, "Cancel preserves the full saved instructions");
-  await first.getByText("20 listings checked", { exact: true }).waitFor();
+  await first.getByRole("button", { name: "20 listings checked", exact: true }).waitFor();
   await page.evaluate(() => window.boardsQA.set({ boards: window.boardsQA.get().boards.map((board, index) => index === 0 ? { ...board, totalCount: 7, checkedCount: 59 } : board) }));
-  await first.getByText("7 listings checked", { exact: true }).waitFor();
+  await first.getByRole("button", { name: "7 listings checked", exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: /^View (listings|matches)$/ }).count(), 0);
-  assert.equal(await page.getByText("59 listings checked", { exact: false }).count(), 0, "Only matching listings contribute to the visible count");
+  assert.equal(await page.getByRole("button", { name: "59 listings checked", exact: false }).count(), 0, "Only matching listings contribute to the visible count");
   await page.evaluate(() => window.boardsQA.set({ boards: window.boardsQA.get().boards.map((board, index) => index === 0 ? { ...board, totalCount: 0 } : board) }));
   await first.getByRole("button", { name: "0 matching roles", exact: true }).waitFor();
   await page.evaluate(() => window.boardsQA.set({ boards: window.boardsQA.get().boards.map((board, index) => index === 0 ? { ...board, totalCount: 7 } : board) }));
@@ -296,7 +296,7 @@ export async function checkBoardsRenderer(page, nav) {
   });
   await page.waitForFunction(() => window.boardsQA.sawReviewExit);
   await review.waitFor({ state: "hidden" });
-  assert.deepEqual(await page.evaluate(() => window.boardsQA.reviews), [{ id: "0", through: 10 }, { id: "0", through: 10 }]); await first.getByText("No new listings").waitFor();
+  assert.deepEqual(await page.evaluate(() => window.boardsQA.reviews), [{ id: "0", through: 10 }, { id: "0", through: 10 }]); await first.getByText("No new", { exact: true }).waitFor();
   await listingSection.waitFor({ state: "hidden" });
   await page.waitForFunction(() => document.activeElement?.id === "board-check-0");
   await capture("boards-polish-reviewed");
@@ -311,14 +311,14 @@ export async function checkBoardsRenderer(page, nav) {
   assert.equal(await first.locator(".board-update-summary > :nth-child(2)").textContent(), "Reading page 2");
   assert.equal(await first.getByRole("button", { name: "Edit Slack board" }).isEnabled(), false); await capture("boards-checking");
   await first.getByRole("button", { name: "Stop check" }).click(); await first.getByRole("button", { name: "Check for updates" }).waitFor();
-  await first.getByText("20 listings checked", { exact: true }).waitFor();
+  await first.getByRole("button", { name: "20 listings checked", exact: true }).waitFor();
   await first.getByRole("button", { name: "Check for updates" }).click();
   await page.evaluate(() => window.boardsQA.set({ progress: [], boards: window.boardsQA.get().boards.map((board, index) => ({ ...board,
     totalCount: [19, 1, 0][index], newCount: [2, 1, 0][index], error: "", lastCheckId: 20 + index, lastCheckedAt: "2026-11-05T16:30:00Z" })) }));
-  await first.getByText("2 new listings", { exact: true }).waitFor(); await first.getByText("19 listings checked", { exact: true }).waitFor();
+  await first.getByRole("button", { name: "2 new listings", exact: true }).waitFor(); await first.getByRole("button", { name: "19 listings checked", exact: true }).waitFor();
   const second = page.getByRole("article", { name: "Uber", exact: true });
-  await second.getByText("1 new listing", { exact: true }).waitFor(); await second.getByText("1 listing checked", { exact: true }).waitFor();
-  await third.getByText("0 listings checked", { exact: true }).waitFor();
+  await second.getByRole("button", { name: "1 new listing", exact: true }).waitFor(); await second.getByRole("button", { name: "1 listing checked", exact: true }).waitFor();
+  await third.getByRole("button", { name: "0 listings checked", exact: true }).waitFor();
   assert.equal(await third.getByRole("button", { name: /new listings?/ }).count(), 0, "Zero matches never show a discovery link");
   await third.getByRole("button", { name: "0 listings checked", exact: true }).click();
   const emptyListings = third.getByRole("region", { name: "Meta listings", exact: true });
@@ -331,7 +331,7 @@ export async function checkBoardsRenderer(page, nav) {
     ...(index === 2 ? { lastCheckedAt: "", lastCheckId: 0 } : {}) })) }));
   await first.getByRole("button", { name: "2 new listings", exact: true }).waitFor();
   await first.getByRole("button", { name: "Check incomplete", exact: true }).waitFor();
-  await first.getByText("19 listings checked", { exact: true }).waitFor();
+  await first.getByRole("button", { name: "19 listings checked", exact: true }).waitFor();
   await third.getByRole("button", { name: "Check incomplete", exact: true }).waitFor();
   assert.equal(await third.locator(".board-match-total").count(), 0, "A failed first check has no successful count");
   await capture("boards-error-with-new");
@@ -349,7 +349,8 @@ export async function checkBoardsRenderer(page, nav) {
     newCount: 0, error: "", instructions: index === 0
       ? "Only track Product Manager or Senior Product Manager roles. Ignore Principal, Staff, Director, Sr Manager and Group roles. ".repeat(10).trim()
       : index === 2 ? "Look under the Product heading for product manager roles." : "" })) }));
-  assert.equal(await page.locator(".board-instructions-indicator svg").count(), 0, "Instructions use a text label without an icon");
+  await first.locator(".board-instructions-indicator svg").waitFor();
+  assert.equal(await page.locator(".board-instructions-indicator svg").count(), 2, "Only boards with instructions have a pencil");
   for (const width of [1550, 1325, 1050, 790]) {
     await page.setViewportSize({ width, height: width === 790 ? 620 : 850 });
     for (const theme of ["light", "dark"]) {
@@ -357,8 +358,13 @@ export async function checkBoardsRenderer(page, nav) {
       await capture("boards-instructions-" + width + "-" + theme);
       const heights = await page.locator(".board-row").evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height));
       assert.ok(Math.max(...heights) - Math.min(...heights) < 1, "Instruction length does not change row height");
-      const badge = await first.locator(".board-instructions-indicator").evaluate(node => ({ background: getComputedStyle(node).backgroundColor, radius: getComputedStyle(node).borderRadius }));
-      assert.notEqual(badge.background, "rgba(0, 0, 0, 0)"); assert.equal(badge.radius, "4px");
+      const pencil = await first.locator(".board-instructions-indicator").evaluate(node => ({
+        text: node.title, diameter: node.querySelector("svg").getBoundingClientRect().width,
+        background: getComputedStyle(node).backgroundColor,
+      }));
+      assert.ok(pencil.text.startsWith("Only track Product Manager"));
+      assert.ok(pencil.diameter > 0 && pencil.diameter <= 16);
+      assert.equal(pencil.background, "rgba(0, 0, 0, 0)");
     }
   }
   await page.evaluate(() => window.boardsQA.set({ boards: window.boardsQA.get().boards.map((board, index) => ({ ...board, newCount: index === 0 ? 2 : 0 })),
@@ -374,6 +380,8 @@ export async function checkBoardsRenderer(page, nav) {
   await page.setViewportSize({ width: 1550, height: 850 });
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
   await first.getByRole("button", { name: "Edit Slack board" }).click();
+  await page.locator(".boards-list .boards-editor").waitFor();
+  assert.equal(await first.count(), 0, "The editor replaces its board row");
   await capture("boards-instructions-edit");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.evaluate(boards => window.boardsQA.set({ boards }), savedBoards);
@@ -479,6 +487,17 @@ export async function checkBoardsRenderer(page, nav) {
   }
   await page.setViewportSize({ width: 1550, height: 850 });
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+  await nav.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("main", { name: "Plan", exact: true }).waitFor();
+  await nav.getByRole("button", { name: "Boards", exact: true }).click();
+  await first.getByRole("button", { name: "Slack", exact: true }).click();
+  const listingUrl = await listingSection.getByRole("link", { name: "Senior Product Manager Slack", exact: true }).getAttribute("href");
+  await listingSection.getByRole("button", { name: "Plan Senior Product Manager Slack", exact: true }).click();
+  await page.waitForFunction(url => document.querySelector('.plan-page input[type="url"]')?.value === url, listingUrl);
+  assert.equal(await page.locator(".plan-page").getByLabel("Company", { exact: true }).inputValue(), "Slack");
+  page.once("dialog", dialog => dialog.accept());
+  await nav.getByRole("button", { name: "Boards", exact: true }).click();
+  await first.waitFor();
   await nav.getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("main", { name: "Plan", exact: true }).waitFor();
   await page.clock.setFixedTime(originalClock);

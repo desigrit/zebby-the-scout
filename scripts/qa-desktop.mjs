@@ -137,12 +137,13 @@ try {
     };
   });
   await page.locator("#listing-url").fill("https://example.org/jobs/senior-product-manager");
-  await page.getByText("Saved a copy of the listing text for offline reference.", { exact: false }).waitFor();
+  await page.getByText("Details added", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Remove Bellevue, WA" }).waitFor();
   await page.getByRole("button", { name: "Remove Bellevue, WA" }).click();
   await page.getByRole("button", { name: "Add location", exact: true }).click();
   await page.getByRole("combobox", { name: "New location" }).fill("Redmond, WA");
   await page.getByRole("combobox", { name: "New location" }).press("Enter");
+  await page.locator('.application-list .ledger-description[aria-expanded="false"]').click();
   await page.locator("textarea.application-description").fill("");
   await page.evaluate(() => {
     const clipboard = new DataTransfer();
