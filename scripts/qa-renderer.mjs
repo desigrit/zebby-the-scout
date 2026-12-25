@@ -45,7 +45,7 @@ let plan = { id: "plan-1", listingUrl: "https://example.org/jobs/pm", company: "
   matchStrength: 84, matchNotes: "", matchAnalyzedAt: "2026-09-29T12:00:00Z", createdAt: "2026-09-29T12:00:00Z", updatedAt: "2026-09-29T12:00:00Z" };
 let plans = [plan];
 let lastCurrentOverview = plan.currentOverview;
-const state = { filePath: "example.sqlite", filename: "Applications.sqlite", dirty: false, startupError: "", hasApiKey: false,
+const state = { filePath: "C:/Work/Applications.sqlite", filename: "Applications.sqlite", dirty: false, startupError: "", hasApiKey: false,
   hasAnthropicKey: false, apiKeyHint: "", anthropicKeyHint: "", thinkingLevels: {}, openaiModel: "gpt-6.1-sol", anthropicModel: "claude-sonnet-5-5",
   credits: { available: false, signedIn: false, email: "", wallet: null, stale: true, error: "", model: "gpt-6.1-sol",
     access: null, recoverySaved: false, pendingConnection: false },
@@ -157,7 +157,7 @@ try {
       assert.equal(row.overflow, false, `Text wraps within its row: ${row.text}`);
     }
   }
-  async function assertSettingsActions() {
+  async function assertSettingsActions({ linksOnly = false } = {}) {
     await settleSidebar();
     const actions = await page.locator('.settings-pane button:not(.settings-link):not(.credit-activity-day):not([role="switch"]):not([role="radio"]):visible').evaluateAll((buttons) => buttons.map((button) => {
       const style = getComputedStyle(button), icon = button.querySelector('svg');
@@ -166,7 +166,10 @@ try {
         radius: style.borderRadius, gap: style.gap, iconWidth: icon ? parseFloat(getComputedStyle(icon).width) : undefined,
         iconHeight: icon ? parseFloat(getComputedStyle(icon).height) : undefined };
     }));
-    assert.ok(actions.length > 0);
+    if (linksOnly) {
+      assert.equal(actions.length, 0);
+      assert.ok(await page.locator(".settings-pane .settings-link:visible").count() > 0);
+    } else assert.ok(actions.length > 0);
     for (const action of actions) {
       assert.equal(action.shared, true, `${action.label} uses the common Settings control`);
       assert.equal(action.height, 36, `${action.label} has a consistent target height`);
@@ -348,7 +351,8 @@ try {
       setEngine: (engine) => { initialState.localEngine = engine; for (const listener of listeners) listener(snapshot()); },
       setCompute: (compute) => { initialState.localCompute = compute; for (const listener of listeners) listener(snapshot()); } };
     window.desktop = { state: async () => initialState,
-      boardsState: async () => ({ filePath: "", filename: "", dirty: false, error: "", boards: [], progress: [] }),
+      boardsState: async () => ({ filePath: "C:/Work/Applications-boards.sqlite", filename: "Applications-boards.sqlite",
+        dirty: false, error: "", boards: [], progress: [] }),
       onBoardsChanged: () => () => {},
       onDatabaseChanged: (listener) => { databaseListeners.add(listener); return () => databaseListeners.delete(listener); }, onNavigate: () => () => {},
       onAnalysisProgress: (listener) => { analysisListeners.add(listener); return () => analysisListeners.delete(listener); },
@@ -1456,6 +1460,7 @@ try {
   assert.equal(await provider.isVisible(), false);
   assert.equal(await page.getByRole("link", { name: "Report an issue", exact: true }).isVisible(), false);
   await assertSettingsActions();
+  await page.getByText("Applications-boards.sqlite", { exact: true }).waitFor();
   await captureSettings("settings-data-windows-light.png", false);
   await assertSettingsLayout("Your data storage");
   assert.equal(await page.getByText("Preferences for this computer.", { exact: true }).count(), 0);
@@ -1779,7 +1784,7 @@ try {
   await page.getByRole("radio", { name: "Dark", exact: true }).check();
   await openSettingsSection(page, "Analysis");
   await captureSettings("settings-mac-compact-dark.png");
-  await assertSettingsActions();
+  await assertSettingsActions({ linksOnly: true });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   // The newly added models require explicit agreement before download.
   for (const id of ["lfm25-350m", "gemma3-270m"]) {
