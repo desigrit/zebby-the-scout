@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { openSettingsSection } from "./qa-navigation.mjs";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -125,6 +126,7 @@ try {
   await page.getByRole("main", { name: "Applications", exact: true }).waitFor();
   report.checks.push("Actual copied app shows Welcome on Tahoe, preserves cancelled selection, and creates a database only on request");
   await page.getByRole("navigation", { name: "Workspace" }).getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettingsSection(page, "Analysis");
   await page.getByRole("combobox", { name: "Analyze with", exact: true }).selectOption("anthropic");
   const keyField = page.getByLabel("API key", { exact: true });
   await keyField.waitFor(); await keyField.focus();

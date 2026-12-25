@@ -4,6 +4,7 @@ export type AnalysisProvider = "ollama" | "builtin" | "openai" | "anthropic" | "
 export type AnalysisKind = "plan" | "match" | "resume" | "board_extract";
 export const PRICE_VERSION = "2026-10-31-claude-credits";
 export const DEFAULT_CREDIT_MODEL = "gpt-6.1-sol";
+export const DEFAULT_API_MODELS = { openai: "gpt-6.2-sol", anthropic: "claude-sonnet-5-6" } as const;
 export const ASTRA_MODEL = "gpt-6-astra";
 export const OPUS_MODEL = "claude-opus-5-5";
 export const ASTRA_PACK_MESSAGE = "GPT-6 Astra and Claude Opus are included with a $20, $50 or $100 pack.";
@@ -15,18 +16,38 @@ export type CreditThinkingLevel = typeof CREDIT_THINKING_LEVELS[number];
 export type OnlineThinkingLevel = EffortLevel | "off" | "on";
 // One credit represents $0.001 of provider usage. Costs use integer nanodollars.
 export const NANODOLLARS_PER_CREDIT = 1_000_000;
-export const ONLINE_MODELS = [
+// Only expose deployed credit models. Personal API keys can use newer releases
+// before the credit service and its premium pack checks support them.
+const OPENAI_CREDIT_MODELS = [
   { id: "gpt-6.1-sol", name: "GPT-6.1 Sol", provider: "openai", input: 2000, cached: 100, output: 10000 },
   { id: "gpt-6-luna", name: "GPT-6 Luna", provider: "openai", input: 100, cached: 10, output: 500 },
   { id: "gpt-6-astra", name: "GPT-6 Astra", provider: "openai", input: 10000, cached: 1000, output: 50000 },
+] as const;
+const ANTHROPIC_CREDIT_MODELS = [
   { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", provider: "anthropic", input: 100, cached: 10, output: 500 },
   { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", provider: "anthropic", input: 2000, cached: 100, output: 10000 },
   { id: "claude-opus-5-5", name: "Claude Opus 5.5", provider: "anthropic", input: 4000, cached: 200, output: 20000 },
+] as const;
+export const CREDIT_MODELS = [...OPENAI_CREDIT_MODELS, ...ANTHROPIC_CREDIT_MODELS] as const;
+// Standard rates from developers.openai.com/api/docs/pricing and
+// platform.claude.com/docs/en/about-claude/pricing.
+export const ONLINE_MODELS = [
+  { id: "gpt-6.3-astra", name: "GPT-6.3 Astra", provider: "openai", input: 8000, cached: 400, output: 40000 },
+  { id: DEFAULT_API_MODELS.openai, name: "GPT-6.2 Sol", provider: "openai", input: 2000, cached: 100, output: 10000 },
+  { id: "gpt-6.1-terra", name: "GPT-6.1 Terra", provider: "openai", input: 1000, cached: 50, output: 5000 },
+  ...OPENAI_CREDIT_MODELS,
+  { id: "claude-opus-5-6", name: "Claude Opus 5.6", provider: "anthropic", input: 4000, cached: 200, output: 20000 },
+  { id: DEFAULT_API_MODELS.anthropic, name: "Claude Sonnet 5.6", provider: "anthropic", input: 2000, cached: 100, output: 10000 },
+  ...ANTHROPIC_CREDIT_MODELS,
   { id: "claude-haiku-4-5-20251001", name: "Claude Haiku 4.5", provider: "anthropic", input: 1000, cached: 100, output: 5000 },
 ] as const;
 export type OnlineModel = typeof ONLINE_MODELS[number];
-// Newest generation first within each provider. Same-release families retain a stable order.
-export const CREDIT_MODELS = ONLINE_MODELS.filter((model) => model.id !== "claude-haiku-4-5-20251001");
+export function apiKeyModel(provider: keyof typeof DEFAULT_API_MODELS, saved: string | undefined, hasKey: boolean) {
+  if (saved && ONLINE_MODELS.some(model => model.provider === provider && model.id === saved)) return saved;
+  // Previous versions did not persist a model until the first manual switch.
+  if (!saved && hasKey) return provider === "openai" ? "gpt-6.1-sol" : "claude-sonnet-5-5";
+  return DEFAULT_API_MODELS[provider];
+}
 // Rounded text baseline from a local audit of saved Plans. Provider reasoning was
 // not retained, so keep the existing total output allowance as an explicit estimate.
 export const CREDIT_ESTIMATE = { model: DEFAULT_CREDIT_MODEL, thinkingLevel: "high", input: 3600,
@@ -63,8 +84,10 @@ export function creditModel(id: string): OnlineModel {
 }
 export function onlineThinking(model: OnlineModel) {
   if (model.id === "claude-haiku-4-5-20251001") return { values: ["off", "on"] as readonly OnlineThinkingLevel[], defaultValue: "off" as OnlineThinkingLevel };
-  const values: readonly OnlineThinkingLevel[] = model.id === "gpt-6-luna" ? ["off", ...EFFORT_LEVELS] : EFFORT_LEVELS;
-  return { values, defaultValue: (["claude-opus-5-5", "claude-haiku-5-5"].includes(model.id) ? "medium" : "high") as OnlineThinkingLevel };
+  const supportsOff = model.id === "gpt-6-luna" || model.id === "gpt-6.1-terra";
+  const values: readonly OnlineThinkingLevel[] = supportsOff ? ["off", ...EFFORT_LEVELS] : EFFORT_LEVELS;
+  const medium = model.id === "gpt-6.1-terra" || model.provider === "anthropic" && model.id !== "claude-sonnet-5-5";
+  return { values, defaultValue: (medium ? "medium" : "high") as OnlineThinkingLevel };
 }
 export function validateOnlineThinking(model: OnlineModel, value?: string): OnlineThinkingLevel {
   const capability = onlineThinking(model), level = value ?? capability.defaultValue;

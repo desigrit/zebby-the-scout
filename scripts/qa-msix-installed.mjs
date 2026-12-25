@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { openSettingsSection } from "./qa-navigation.mjs";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cp, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
@@ -179,17 +180,24 @@ try {
     const updates = await page.evaluate(async () => { await window.desktop.confirmUpdateLoaded(); return window.desktop.checkForUpdates(); });
     assert.equal(updates.available, null); assert.equal(updates.checkedAt, ""); assert.equal(updates.download.phase, "idle");
     await nav.getByRole("button", { name: "Settings", exact: true }).click();
+    await openSettingsSection(page, "Updates");
     await page.getByRole("button", { name: "Open Microsoft Store", exact: true }).click();
     assert.deepEqual(await app.evaluate(() => globalThis.__msixQA.links), ["ms-windows-store://downloadsandupdates"]);
     assert.equal(await page.getByRole("button", { name: "Check for updates", exact: true }).count(), 0);
     checks.push("Settings opens Microsoft Store; native IPC refuses GitHub installer download and installation.");
 
+    await openSettingsSection(page, "Analysis");
     const provider = page.getByRole("combobox", { name: "Analyze with", exact: true });
     assert.deepEqual(await provider.locator("option").evaluateAll((options) => options.map((option) => option.value)), ["credits", "ollama", "builtin", "openai", "anthropic", "chatgpt"]);
     for (const name of ["credits", "ollama", "builtin", "openai", "anthropic", "chatgpt"]) {
       await provider.selectOption(name);
       await page.waitForFunction(async (expected) => (await window.desktop.state()).analysisProvider === expected, name);
-      if (name === "credits") await page.getByRole("region", { name: "Credits", exact: true }).getByRole("button", { name: "Buy credits", exact: true }).waitFor();
+      if (name === "credits") {
+        await page.getByRole("button", { name: "Buy credits", exact: true }).waitFor();
+        await openSettingsSection(page, "Credits");
+        await page.getByRole("region", { name: "Credits", exact: true }).getByRole("button", { name: "Continue to checkout · $5", exact: true }).waitFor();
+        await openSettingsSection(page, "Analysis");
+      }
       if (name === "ollama") { await page.getByRole("textbox", { name: "Server URL", exact: true }).waitFor(); await page.getByRole("button", { name: "Test connection", exact: true }).click(); await page.getByText("Connected", { exact: true }).waitFor(); }
       if (name === "builtin") await page.getByRole("combobox", { name: "Local model", exact: true }).waitFor();
       if (name === "chatgpt") {
@@ -219,6 +227,7 @@ try {
     const selectedDatabase = path.join(native.documents, "Zebby", "MSIX QA", "Applications.sqlite");
     assert.equal(await exists(selectedDatabase), false);
     await app.evaluate(({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }); }, selectedDatabase);
+    await openSettingsSection(page, "Your data storage");
     await page.getByRole("button", { name: "Create new database", exact: true }).click();
     await page.waitForFunction(async (file) => (await window.desktop.state()).filePath === file, selectedDatabase);
     const selectedBoards = await page.evaluate(() => window.desktop.boardsState());

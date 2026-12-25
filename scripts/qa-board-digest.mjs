@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { openSettingsSection } from "./qa-navigation.mjs";
 import path from "node:path";
 import { defaultSchedule } from "../shared/board-digest.ts";
 import { emailRenderer } from "../credits-service/board-email-template.ts";
@@ -21,12 +22,16 @@ export async function checkDigestRenderer(page, nav, output) {
     });
   }, defaultSchedule);
   await nav.getByRole("button", { name: "Settings", exact: true }).click();
-  const section = page.locator('section[aria-labelledby="digest-heading"]');
-  const toggle = section.getByRole("switch");
+  await openSettingsSection(page, "Boards");
+  const section = page.locator(".settings-pane:visible");
+  await section.getByRole("checkbox", { name: "Automatically try a thorough check", exact: true }).waitFor();
+  const toggle = section.getByRole("switch", { name: "Automatically check all boards", exact: true });
+  assert.equal(await toggle.isChecked(), false);
   await section.getByRole("button", { name: "About scheduled checks" }).focus();
   await page.getByRole("tooltip").filter({ hasText: "PC must be awake" }).waitFor();
   await page.keyboard.press("Escape");
   await toggle.click();
+  assert.equal(await toggle.isChecked(), true);
   const time = section.locator('input[type="time"]');
   assert.equal(await time.inputValue(), "11:00");
   const frequency = section.getByRole("combobox", { name: /Frequency/ });
@@ -34,6 +39,10 @@ export async function checkDigestRenderer(page, nav, output) {
   await frequency.selectOption("custom");
   await section.getByRole("button", { name: "Saturday" }).click();
   await section.getByRole("textbox", { name: /Email new openings to/ }).fill("reader@example.org");
+  await openSettingsSection(page, "Your data storage");
+  await openSettingsSection(page, "Boards");
+  assert.equal(await frequency.inputValue(), "custom");
+  assert.equal(await section.getByRole("textbox", { name: /Email new openings to/ }).inputValue(), "reader@example.org");
   await section.getByRole("button", { name: "Send code" }).click();
   const code = section.getByRole("textbox", { name: "Verification code" });
   await code.fill("654321");

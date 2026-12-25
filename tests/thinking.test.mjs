@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { onlineAnalysis } from "../desktop/online-analysis.ts";
 import { ollamaThinkingCapability, ollamaThinkValue, analyzeWithOllama, listOllamaModels } from "../desktop/ollama.ts";
 import { maskedApiKey, selectedThinking, thinkingKey, onlineThinkingCapability, localThinkingCapability } from "../shared/thinking.ts";
-import { onlineModel, outputLimit, maximumCost } from "../shared/online-models.ts";
+import { apiKeyModel, creditModel, onlineModel, ONLINE_MODELS, outputLimit, maximumCost } from "../shared/online-models.ts";
 
 const input = { jobDescription: "Lead product discovery.", resumeText: "Experience in product discovery." };
 function reply(provider) {
@@ -22,23 +22,49 @@ async function request(model, thinkingLevel) {
   return { body, result };
 }
 
+test("personal API keys offer current models while existing choices and implicit defaults survive upgrades", () => {
+  assert.equal(apiKeyModel("openai", undefined, false), "gpt-6.2-sol");
+  assert.equal(apiKeyModel("anthropic", undefined, false), "claude-sonnet-5-6");
+  assert.equal(apiKeyModel("openai", undefined, true), "gpt-6.1-sol");
+  assert.equal(apiKeyModel("anthropic", undefined, true), "claude-sonnet-5-5");
+  assert.equal(apiKeyModel("openai", "claude-opus-5-6", true), "gpt-6.2-sol");
+  assert.equal(apiKeyModel("anthropic", "gpt-6.3-astra", true), "claude-sonnet-5-6");
+  for (const { provider, id } of ONLINE_MODELS) assert.equal(apiKeyModel(provider, id, true), id);
+  for (const [id, name, prices, level] of [
+    ["gpt-6.3-astra", "GPT-6.3 Astra", [8000, 400, 40000], "high"],
+    ["gpt-6.2-sol", "GPT-6.2 Sol", [2000, 100, 10000], "high"],
+    ["gpt-6.1-terra", "GPT-6.1 Terra", [1000, 50, 5000], "medium"],
+    ["claude-opus-5-6", "Claude Opus 5.6", [4000, 200, 20000], "medium"],
+    ["claude-sonnet-5-6", "Claude Sonnet 5.6", [2000, 100, 10000], "medium"],
+  ]) {
+    const model = onlineModel(id);
+    assert.equal(model.name, name);
+    assert.deepEqual([model.input, model.cached, model.output], prices);
+    assert.equal(onlineThinkingCapability(id).defaultValue, level);
+    assert.throws(() => creditModel(id), /Zebby credits/);
+  }
+});
+
 test("OpenAI thinking uses supported effort and includes reasoning in the output budget and usage", async () => {
-  for (const level of ["low", "medium", "high", "xhigh", "max"]) {
-    const { body, result } = await request("gpt-6.1-sol", level);
+  for (const model of ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6.1-sol"]) for (const level of ["low", "medium", "high", "xhigh", "max"]) {
+    const { body, result } = await request(model, level);
+    assert.equal(body.model, model);
     assert.equal(body.reasoning.effort, level); assert.equal(body.max_output_tokens, outputLimit("match", level));
     assert.equal(body.store, false); assert.deepEqual(result.result, { score: 82 }); assert.equal(result.usage.output, 4500);
   }
-  assert.equal((await request("gpt-6-luna", "off")).body.reasoning.effort, "none");
-  await assert.rejects(request("gpt-6-astra", "off"), /supported/);
+  for (const model of ["gpt-6-luna", "gpt-6.1-terra"]) assert.equal((await request(model, "off")).body.reasoning.effort, "none");
+  for (const model of ["gpt-6-astra", "gpt-6.3-astra", "gpt-6.2-sol"]) await assert.rejects(request(model, "off"), /supported/);
   assert.ok(maximumCost(onlineModel("gpt-6.1-sol"), 200, outputLimit("match", "high"))
     > maximumCost(onlineModel("gpt-6.1-sol"), 200, outputLimit("match", "low")));
 });
 
 test("Claude uses adaptive effort for current models and manual On or Off for Haiku", async () => {
-  for (const model of ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]) {
+  for (const model of ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]) {
     const { body, result } = await request(model, "xhigh");
+    assert.equal(body.model, model);
     assert.deepEqual(body.thinking, { type: "adaptive" }); assert.equal(body.output_config.effort, "xhigh");
     assert.equal(body.max_tokens, outputLimit("match", "xhigh")); assert.deepEqual(result.result, { score: 82 });
+    await assert.rejects(request(model, "off"), /supported/);
   }
   const on = await request("claude-haiku-4-5-20251001", "on"), off = await request("claude-haiku-4-5-20251001", "off");
   assert.deepEqual(on.body.thinking, { type: "enabled", budget_tokens: 4096 });

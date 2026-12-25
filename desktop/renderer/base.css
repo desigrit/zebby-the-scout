@@ -177,7 +177,6 @@ a { color: inherit; text-underline-offset: 3px; }
 .duplicate-warning strong { font-size: 13px; }
 .duplicate-warning button { margin-left: auto; border: 0; background: transparent; color: #70501a; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .location-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-height: 43px; padding: 5px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--paper); }
-.location-editor:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px var(--focus-ring); }
 .location-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 5px 5px 5px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--canvas); color: var(--ink); font-size: 12px; line-height: 1.25; }
 .location-chip > span { overflow-wrap: anywhere; }
 .location-chip button, .location-add-input button { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ink-soft); cursor: pointer; }
@@ -202,10 +201,6 @@ a { color: inherit; text-underline-offset: 3px; }
   outline: none;
 }
 .field input::placeholder, .field textarea::placeholder, .search-field input::placeholder { color: var(--ink-faint); opacity: 1; }
-.field input:focus, .field select:focus, .field textarea:focus, .search-field:focus-within, .filter-field select:focus {
-  border-color: var(--focus);
-  box-shadow: 0 0 0 3px var(--focus-ring);
-}
 .input-suffix { position: relative; display: flex; align-items: center; }
 .input-suffix input { padding-right: 35px; }
 .input-suffix > span { position: absolute; right: 13px; color: var(--ink-soft); font-weight: 700; }
@@ -286,7 +281,6 @@ a { color: inherit; text-underline-offset: 3px; }
 .notes-dialog { width: min(800px, calc(100vw - 44px)); }
 .notes-editor { display: block; margin: 8px 26px; }
 .notes-editor textarea { display: block; width: 100%; height: min(48vh, 480px); min-height: 220px; max-height: 55vh; padding: 16px; resize: vertical; border: 1px solid var(--line-strong); border-radius: 8px; outline: 0; background: var(--canvas); color: var(--ink); font: inherit; font-size: 13px; line-height: 1.65; }
-.notes-editor textarea:focus { border-color: var(--focus); box-shadow: 0 0 0 3px var(--focus-ring); }
 .snapshot-dialog .form-error { margin: 12px 26px; }
 .confirm-dialog { width: min(440px, calc(100vw - 44px)); }
 .confirm-copy { margin: 0 26px 18px; color: var(--ink-soft); font-size: 13px; line-height: 1.5; }

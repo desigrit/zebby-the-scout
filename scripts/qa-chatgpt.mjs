@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { openSettingsSection } from "./qa-navigation.mjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
@@ -101,7 +102,14 @@ try {
     }, { get: (target, property) => property in target ? target[property] : String(property).startsWith("on") ? () => () => {} : () => { throw new Error(`Unexpected bridge call: ${String(property)}`); } });
   }, { initial: state, schedule: defaultSchedule });
   await page.goto(`http://127.0.0.1:${server.address().port}`);
+  async function changeTheme(theme, returnTo = "Analysis") {
+    await openSettingsSection(page, "Appearance");
+    await page.getByRole("radio", { name: theme === "light" ? "Light" : "Dark", exact: true }).check();
+    await page.waitForFunction(value => document.documentElement.dataset.theme === value, theme);
+    await openSettingsSection(page, returnTo);
+  }
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettingsSection(page, "Analysis");
   assert.equal(await page.getByLabel("Analyze with", { exact: true }).locator('option[value="chatgpt"]').innerText(), "ChatGPT plan");
   assert.equal(await page.locator(".desktop-titlebar").innerText(), "Zebby");
   await page.getByLabel("Analyze with", { exact: true }).selectOption("chatgpt");
@@ -152,7 +160,7 @@ try {
   await page.getByRole("button", { name: "Close form", exact: true }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   for (const theme of ["light", "dark"]) {
-    await page.getByRole("radio", { name: theme === "light" ? "Light" : "Dark", exact: true }).check();
+    await changeTheme(theme);
     for (const width of [1550, 1050, 790]) {
       await page.setViewportSize({ width, height: 950 });
       await showAnalysis();
@@ -161,7 +169,7 @@ try {
     }
   }
   await page.setViewportSize({ width: 1050, height: 950 });
-  await page.getByRole("radio", { name: "Light", exact: true }).check();
+  await changeTheme("light");
   await page.evaluate(() => { window.chatGPTQA.failTest = true; });
   await page.getByRole("button", { name: "Test connection", exact: true }).click();
   await page.getByRole("alert").getByText("ChatGPT usage limit reached. Manage usage in Settings, then retry.", { exact: true }).waitFor();
@@ -205,7 +213,8 @@ try {
   await planJob.getByRole("button", { name: "Run details for Plan analysis", exact: true }).click();
   assert.deepEqual(await page.evaluate(() => window.chatGPTQA.folders), ["a".repeat(64)]);
   for (const theme of ["light", "dark"]) {
-    await page.getByRole("radio", { name: theme === "light" ? "Light" : "Dark", exact: true }).check();
+    await changeTheme(theme);
+    assert.equal(await disclosure.getAttribute("aria-expanded"), "true", "Switching settings preserves expanded usage");
     for (const width of [1550, 1050, 790]) {
       await page.setViewportSize({ width, height: 1150 }); await showAnalysis();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `Usage overflow at ${width}`);
@@ -220,7 +229,7 @@ try {
       await page.screenshot({ path: path.join(output, `usage-${theme}-${width}.png`), animations: "disabled" });
     }
   }
-  await page.getByRole("radio", { name: "Light", exact: true }).check();
+  await changeTheme("light");
   await page.setViewportSize({ width: 1050, height: 1150 });
   await planJob.locator(".chatgpt-job-toggle").focus(); await page.keyboard.press("Space");
   await planJob.locator(".chatgpt-job-detail").waitFor();
@@ -235,7 +244,7 @@ try {
   const boardJob = history.locator(":scope > li").filter({ hasText: "Boards analysis" });
   await boardJob.locator(".chatgpt-job-toggle").click();
   await boardJob.getByText("Usage is unavailable for 1 attempt. The reported total is incomplete.", { exact: true }).waitFor();
-  await page.getByRole("radio", { name: "Dark", exact: true }).check(); await page.setViewportSize({ width: 790, height: 1150 }); await boardJob.scrollIntoViewIfNeeded();
+  await changeTheme("dark"); await page.setViewportSize({ width: 790, height: 1150 }); await boardJob.scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(output, "usage-partial-dark-790.png"), animations: "disabled" });
   await boardJob.locator(".chatgpt-job-toggle").click();
   await page.getByRole("button", { name: "Show 8 recent jobs", exact: true }).click();
@@ -250,7 +259,7 @@ try {
   await page.evaluate(() => { window.chatGPTQA.failFolder = true; });
   await planJob.getByRole("button", { name: "Run details for Plan analysis", exact: true }).click();
   await page.getByRole("alert").getByText("Could not open the analysis job folder.", { exact: true }).waitFor();
-  await page.getByRole("radio", { name: "Light", exact: true }).check(); await page.setViewportSize({ width: 1050, height: 1150 });
+  await changeTheme("light"); await page.setViewportSize({ width: 1050, height: 1150 });
   await page.getByRole("alert").scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(output, "usage-folder-error.png"), animations: "disabled" });
   await page.evaluate(() => { window.chatGPTQA.failFolder = false; });
@@ -274,6 +283,7 @@ try {
   assert.equal(await page.evaluate(() => window.chatGPTQA.folders.at(-1)), "all");
   await page.getByRole("button", { name: "Disconnect", exact: true }).click();
   await page.getByRole("button", { name: "Continue with ChatGPT", exact: true }).waitFor();
+  await openSettingsSection(page, "Updates");
   const updates = page.getByRole("region", { name: "Updates", exact: true });
   await updates.getByRole("button", { name: "Check for updates", exact: true }).click();
   await updates.getByText("Up to date", { exact: true }).waitFor();
@@ -305,7 +315,7 @@ try {
   assert.equal(await page.evaluate(() => window.chatGPTQA.downloads), 2);
   await page.evaluate(() => window.chatGPTQA.setUpdates({ download: { phase: "ready", received: 100, total: 100, error: "" } }));
   for (const theme of ["light", "dark"]) {
-    await page.getByRole("radio", { name: theme === "light" ? "Light" : "Dark", exact: true }).check();
+    await changeTheme(theme, "Updates");
     for (const width of [1550, 1050, 790]) {
       await page.setViewportSize({ width, height: 950 }); await updates.scrollIntoViewIfNeeded();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `Update overflow at ${width}`);

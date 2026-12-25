@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { openSettingsSection } from "./qa-navigation.mjs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
@@ -477,16 +478,28 @@ export async function checkBoardsRenderer(page, nav) {
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
   await nav.getByRole("button", { name: "Settings", exact: true }).click();
   const syncHint = page.getByText("Quit Zebby and let both files sync before switching computers.", { exact: true });
-  await page.getByRole("heading", { name: "Database", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Your data storage", exact: true }).waitFor();
+  await page.getByText("Work-boards.sqlite", { exact: true }).waitFor();
   assert.equal(await syncHint.count(), 0);
   await capture("boards-settings-spacing");
   const automatic = page.getByRole("checkbox", { name: "Automatically try a thorough check", exact: true });
-  assert.equal(await automatic.isChecked(), true); await automatic.uncheck();
+  assert.equal(await automatic.isVisible(), false);
+  await openSettingsSection(page, "Boards");
+  assert.equal(await page.getByRole("button", { name: "Open database", exact: true }).isVisible(), false);
+  assert.equal(await automatic.isChecked(), true);
+  await automatic.press("Space");
+  assert.equal(await automatic.isChecked(), false);
   assert.equal((await page.evaluate(() => window.boardsQA.get().readerSettings)).automaticThorough, false);
-  await automatic.check(); await page.getByText("Reading limits", { exact: true }).click();
+  await page.getByText("Automatically try a thorough check", { exact: true }).click();
+  assert.equal(await automatic.isChecked(), true);
+  await page.getByText("Reading limits", { exact: true }).click();
   await page.getByRole("combobox", { name: "Time per attempt", exact: true }).selectOption("30");
   await page.getByRole("combobox", { name: "Model requests per attempt", exact: true }).selectOption("120");
   assert.equal((await page.evaluate(() => window.boardsQA.get().readerSettings)).modelCalls, 120);
+  await openSettingsSection(page, "Your data storage");
+  await openSettingsSection(page, "Boards");
+  assert.equal(await page.getByRole("combobox", { name: "Time per attempt", exact: true }).inputValue(), "30");
+  assert.equal(await page.getByRole("combobox", { name: "Model requests per attempt", exact: true }).inputValue(), "120");
   for (const width of [1325, 790]) {
     await page.setViewportSize({ width, height: 850 });
     for (const theme of ["light", "dark"]) {

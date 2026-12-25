@@ -1,5 +1,6 @@
 // Native Electron verification, isolated from the user's profile and database.
 import assert from "node:assert/strict";
+import { openPlanTab, openSettingsSection } from "./qa-navigation.mjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -240,7 +241,12 @@ try {
   });
   assert.deepEqual(inset, { top: 26, left: 26 });
   checks.push("Equal zebra insets and a continuous sidebar transition with anchored icon and fading labels");
+  await page.getByRole("tab", { name: "Match", selected: true, exact: true }).waitFor();
+  assert.equal(await page.locator(".plan-item").count(), 13);
+  for (const name of ["Recent", "Earlier"]) await page.getByRole("heading", { name, exact: true }).waitFor();
   await capture("plan-light-top");
+  await openPlanTab(page, "Job & resume");
+  await capture("plan-light-job");
   assert.equal(await page.locator(".plan-inputs").evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").length), 2);
   assert.equal(await page.getByRole("button", { name: "Analyze", exact: true }).evaluate((e) => e.getBoundingClientRect().bottom < innerHeight), true);
   assert.equal(await page.getByRole("button", { name: "Save plan", exact: true }).evaluate((e) => e.getBoundingClientRect().bottom < innerHeight), true);
@@ -250,10 +256,19 @@ try {
   assert.equal(await input.inputValue(), initial); checks.push("Native editing Undo preserves the controlled overview");
   await page.keyboard.press("Control+f");
   assert.equal(await page.evaluate(() => document.activeElement.dataset.command), "search");
+  const searchPlans = page.getByRole("textbox", { name: "Search plans", exact: true });
+  await searchPlans.fill("fieldwork");
+  assert.equal(await page.locator(".plan-item").count(), 2);
+  assert.deepEqual(await page.locator(".plan-item strong").allTextContents(), ["Fieldwork", "Fieldwork"]);
+  await searchPlans.press("Escape");
+  assert.equal(await page.locator(".plan-item").count(), 13);
   const beforePlan = JSON.stringify((await api("/api/plans")).plans[0]);
   await page.getByRole("button", { name: "Analyze", exact: true }).click(); await waitForRequest();
   assert.equal(await input.isDisabled(), true);
+  await openPlanTab(page, "Match");
   assert.equal(await page.getByRole("button", { name: "Copy keyword 1", exact: true }).isDisabled(), true);
+  assert.equal(await page.getByRole("button", { name: "Cancel", exact: true }).isEnabled(), true);
+  await openPlanTab(page, "Job & resume");
   assert.equal(await nav.getByRole("button", { name: "Settings", exact: true }).isDisabled(), false);
   await nav.getByRole("button", { name: "Settings", exact: true }).click();
   await nav.getByRole("button", { name: "Plan", exact: true }).click();
@@ -262,18 +277,23 @@ try {
   assert.equal(await app.evaluate(() => globalThis.__emberQA.aborted), 0);
   await capture("plan-analysis-running");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("status", { name: "Analyzing role" }).waitFor({ state: "hidden" });
+  await openPlanTab(page, "Job & resume");
   await page.getByRole("button", { name: "Analyze", exact: true }).waitFor();
   assert.equal(await input.isDisabled(), false);
   assert.equal(await page.getByText("Analysis cancelled.", { exact: true }).count(), 0);
   assert.equal(JSON.stringify((await api("/api/plans")).plans[0]), beforePlan);
   assert.equal(await app.evaluate(() => globalThis.__emberQA.aborted), 1); checks.push("Plan cancellation aborts Ollama and leaves the full saved record unchanged");
+  await openPlanTab(page, "Match");
   await page.locator(".analysis-section").evaluate((e) => {
     const scroll = e.closest(".plan-document-scroll");
     scroll.scrollTop += e.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 24;
   });
   await capture("plan-light-results");
-  assert.equal(await page.locator(".analysis-grid").evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").length), 2);
+  assert.equal(await page.locator(".analysis-grid").evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").length), 1);
+  assert.equal(await page.locator(".analysis-grid .recommendations").count(), 1);
   async function assertPlanExplanationWidth(label) {
+    await openPlanTab(page, "Resume edits");
     assert.equal(await page.getByText("Analysis details", { exact: true }).count(), 0);
     assert.equal(await page.getByRole("button", { name: "Create tailored resume", exact: true }).count(), 1);
     assert.equal(await page.locator(".tailored-resume-section").evaluate(element => element.scrollWidth > element.clientWidth), false);
@@ -288,6 +308,7 @@ try {
   }
   await assertPlanExplanationWidth("Wide Plan footer"); await capture("plan-footer-light");
   await theme("dark"); await capture("plan-footer-dark"); await theme("light");
+  await openPlanTab(page, "Match");
   await page.locator(".analysis-section").evaluate((element) => {
     const scroll = element.closest(".plan-document-scroll");
     scroll.scrollTop += element.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 24;
@@ -297,6 +318,9 @@ try {
   assert.equal(await page.getByRole("button", { name: "Copy resume themes", exact: true }).count(), 0);
   await page.getByRole("button", { name: "Copy keyword 1", exact: true }).click();
   assert.equal(await page.evaluate(() => window.__emberCopied), keywords[0]);
+  await page.getByRole("button", { name: "Themes", exact: true }).click();
+  assert.equal(await page.locator(".recommendations-keywords").count(), 0);
+  assert.equal(await page.locator(".recommendations-themes .recommendation-row").count(), themes.length);
   await page.getByRole("button", { name: "Copy theme 1", exact: true }).click();
   assert.equal(await page.evaluate(() => window.__emberCopied), themes[0]); checks.push("Individual keyword/theme copy uses only the current item (clipboard mocked)");
   await theme("dark");
@@ -375,6 +399,7 @@ try {
   for (const width of [1260, 1000, 851, 850, 790]) {
     await bounds(width, 760); await assertRowMetrics(`Window ${width}`); await capture(`applications-${width}`);
     await nav.getByRole("button", { name: "Plan", exact: true }).click();
+    await page.getByRole("tab", { name: "Match", selected: true, exact: true }).waitFor();
     await capture(`plan-${width}`);
     if (width === 790) {
       await page.locator(".analysis-section").evaluate((element) => {
@@ -405,7 +430,10 @@ try {
   checks.push("Compact details show the full role and company; Close restores focus and Enter reopens");
   await bounds(1550);
   await nav.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("radiogroup", { name: "Appearance" }).waitFor(); await capture("settings-ollama-light");
+  await openSettingsSection(page, "Analysis");
+  await capture("settings-ollama-light");
+  await openSettingsSection(page, "Appearance");
+  await page.getByRole("radiogroup", { name: "Appearance" }).waitFor(); await capture("settings-appearance-light");
   const accents = page.getByRole("radiogroup", { name: "Theme", exact: true });
   assert.equal(await accents.getByRole("radio", { name: "Ember" }).isChecked(), true);
   await accents.getByRole("radio", { name: "Pine" }).check();
@@ -417,13 +445,17 @@ try {
   await accents.getByRole("radio", { name: "Ember" }).check();
   await page.waitForFunction(() => document.documentElement.dataset.accent === "ember");
   checks.push("Existing profiles start in Ember, selecting an accent persists it, and an invalid selection preserves it");
-  await theme("dark"); await capture("settings-ollama-dark"); await theme("light");
+  await theme("dark");
+  await openSettingsSection(page, "Analysis"); await capture("settings-ollama-dark");
+  await openSettingsSection(page, "Appearance"); await theme("light");
+  await openSettingsSection(page, "Analysis");
   await page.getByRole("combobox", { name: "Analyze with", exact: true }).selectOption("openai");
   await capture("settings-openai-setup");
   await page.getByRole("textbox", { name: "API key", exact: true }).fill("sk-zebby-fixture");
   await page.getByRole("textbox", { name: "API key", exact: true }).press("Enter");
   await page.getByRole("button", { name: "Change key", exact: true }).waitFor();
   await nav.getByRole("button", { name: "Plan", exact: true }).click();
+  await openPlanTab(page, "Job & resume");
   const beforeOpenai = JSON.stringify((await api("/api/plans")).plans[0]);
   await page.getByRole("button", { name: "Analyze", exact: true }).click(); await waitForRequest();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -485,6 +517,7 @@ try {
     if (!response.ok) throw new Error("Could not remove the synthetic transferred application.");
   }, movedApplication.id);
   await nav.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettingsSection(page, "Analysis");
   await page.getByRole("combobox", { name: "Analyze with", exact: true }).selectOption("builtin");
   await capture("settings-local-setup");
   await bounds(790, 760); await capture("settings-790");
@@ -530,6 +563,7 @@ try {
       await capture("plan-zoom-2-results");
     }
     await nav.getByRole("button", { name: "Settings", exact: true }).click();
+    await openSettingsSection(page, "Analysis");
   }
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));
   // Hold Chromium's snapshot callback to exercise an immediate keyboard action
@@ -592,6 +626,7 @@ try {
   }
   await bounds(1550); await theme("light");
   await nav.getByRole("button", { name: "Plan", exact: true }).click();
+  await openPlanTab(page, "Job & resume");
   await locationKeyboard("plan");
   // Only the isolated fixture draft is discarded, never the user's database.
   page.once("dialog", (dialog) => dialog.accept());

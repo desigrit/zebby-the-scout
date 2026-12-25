@@ -1,0 +1,262 @@
+/* Reading room. The list and the selected plan scroll independently above one action bar. */
+.desktop-main.plan-page {
+  --plan-inset: 24px;
+  --plan-gap: 22px;
+  padding-inline: var(--plan-inset);
+  padding-bottom: 0;
+}
+.plan-page .workspace-toolbar { flex: none; flex-wrap: wrap; margin-bottom: var(--plan-gap); }
+.plan-page .button-secondary { font-weight: 560; }
+.plan-page :is(.plan-item, .plan-edit, .plan-tabs button, .plan-topics button, .text-action, .recommendation-add,
+  .recommendation-copy, .recommendation-remove, .tailored-resume-file, .upload-control, .button-delete):enabled:active { transform: translateY(1px); }
+.plan-page .plan-layout { grid-template-columns: clamp(224px, 26%, 326px) minmax(0, 1fr); gap: var(--plan-gap); }
+.plan-page .plan-list, .plan-page .plan-document-scroll {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overscroll-behavior: contain;
+}
+.plan-page .plan-search { position: sticky; top: 0; z-index: 1; margin: 0 0 4px; }
+.plan-search input, .plan-identity { min-width: 0; }
+.plan-identity { flex: 1; }
+.plan-items h2 { padding: 12px 9px 4px; font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+.plan-page .plan-items { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.plan-page .plan-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.plan-item:focus-visible { outline-offset: -2px; }
+.plan-item .plan-identity strong, .plan-item .plan-item-meta > span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plan-item .plan-identity strong { color: var(--ink); font-size: 13px; font-weight: 600; }
+.plan-item .plan-item-meta { margin-top: 3px; }
+.plan-item .plan-item-meta > span { font-size: 11.5px; }
+.plan-item .plan-item-score { flex: none; font-size: 12px; color: var(--ink); }
+.plan-page .plan-item.selected:hover { background: var(--accent-wash); }
+.plan-item.selected :is(.plan-item-meta > span, .plan-item-meta small, .plan-item-score, strong, .plan-item-progress) { color: var(--accent); }
+.plan-list .rail-note { padding: 12px 9px; }
+.plan-page .company-logo { flex: none; }
+.plan-page .company-logo :is(img, .company-initial) { width: 28px; height: 28px; border-radius: 6px; font-size: 14px; }
+.plan-editor-head .company-logo :is(img, .company-initial) { width: 34px; height: 34px; border-radius: 7px; font-size: 16px; }
+
+.plan-page .plan-editor { padding-left: var(--plan-gap); border-left: 1px solid var(--line); }
+.plan-page .plan-document-scroll { padding: 1px 5px 0; margin-inline: -5px; scroll-padding: 52px 0 12px; }
+.plan-page .plan-editor-head { gap: 12px; padding: 0 0 var(--plan-gap); }
+.plan-editor-head p { overflow-wrap: anywhere; }
+.plan-edit { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 7px; color: var(--ink-soft); }
+.plan-edit:hover, .plan-page .match-refresh:hover:enabled { color: var(--ink); background: var(--forest); }
+.plan-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--canvas);
+  margin-bottom: var(--plan-gap);
+}
+.plan-tabs button {
+  padding: 9px 0;
+  margin-bottom: -1px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 550;
+  border-bottom: 2px solid transparent;
+}
+.plan-tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); font-weight: 650; }
+.plan-tabs button:hover { color: var(--accent); }
+.plan-tabs button:focus-visible { outline-offset: -2px; }
+.plan-page .plan-document-scroll > :is(.notice, .form-error) { margin: 0 0 16px; }
+.plan-page .plan-document { padding: 0 0 var(--plan-gap); font-size: 13px; }
+.plan-document .plan-section { padding: 0; border: 0; margin: 0; }
+.plan-document .text-action, .plan-link-label a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+  color: var(--accent);
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+.plan-document .text-action:hover:enabled, .plan-link-label a:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* The source view also serves as the entire first plan, before there are results. */
+.plan-document .plan-inputs { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; }
+.plan-inputs .cv-section { padding-left: var(--plan-gap); border-left: 1px solid var(--line); }
+.plan-link-label { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px; }
+.plan-link-label, .plan-section .field > :is(span, label):first-child, .plan-current-summary > span {
+  font-size: 12px;
+  font-weight: 580;
+  color: var(--ink-soft);
+}
+.plan-inputs .plan-meta-grid .field { margin-bottom: 16px; }
+.plan-inputs .location-editor { min-height: 36px; padding: 2px; border-color: var(--line); background: var(--field); }
+.plan-inputs .listing-input-row .button { font-size: 12px; }
+.plan-inputs .resume-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; }
+.plan-inputs .resume-field > :is(label, select, .form-error) { grid-column: 1/-1; }
+.plan-inputs .resume-field .upload-control {
+  padding: 3px 0;
+  min-height: 30px;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 560;
+}
+.plan-inputs .upload-control svg { flex: none; }
+.plan-inputs .upload-control:hover:enabled span { text-decoration: underline; text-underline-offset: 4px; }
+.plan-inputs .plan-analyze-actions small { min-width: 0; font-size: 12px; }
+.plan-running { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+.plan-page .plan-progress-roller { width: 27ch; }
+
+/* The score is independent of the importance of each job requirement. */
+.plan-document .match-result { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; border: 0; padding: 0; margin-bottom: 24px; }
+.match-result .plan-score {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 78px;
+  color: light-dark(#227454, #84d7b1);
+  font-weight: 620;
+  font-size: 21px;
+  letter-spacing: -.03em;
+}
+.plan-score svg { position: absolute; inset: 0; width: 100%; fill: none; stroke: var(--line); stroke-width: 5; transform: rotate(-90deg); }
+.plan-score circle:last-child { stroke: currentColor; }
+.match-result .match-why { padding: 0; min-width: 0; }
+.match-result .match-why summary, .plan-score-label h3, .plan-edits h3 { font-size: 15px; font-weight: 640; letter-spacing: -.014em; }
+.match-result .match-why summary { display: flex; align-items: center; gap: 6px; width: fit-content; list-style: none; }
+.match-why summary svg { color: var(--ink-soft); }
+.match-why:not([open]) summary svg { transform: rotate(-90deg); }
+.match-result .match-why p, .plan-score-label p, .plan-current-summary p, .plan-edits .overview-rationale p {
+  margin: 6px 0 0;
+  line-height: 1.65;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.match-result .match-why p { color: var(--ink); }
+.plan-score-label p, .plan-current-summary p { color: var(--ink-soft); }
+.plan-document .analysis-grid { grid-template-columns: minmax(0, 1fr); margin-bottom: 18px; }
+.plan-document .recommendations-columns { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; border: 0; }
+.plan-document .recommendations-columns small { font-size: 12px; }
+.plan-document .importance-column { grid-column: 3; padding-right: 75px; }
+.plan-topics { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--forest); }
+.plan-topics button { min-height: 29px; padding: 4px 10px; font-size: 12px; font-weight: 560; border-radius: 7px; color: var(--ink-soft); }
+.plan-topics button:hover { color: var(--ink); }
+.plan-topics button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
+.plan-document .recommendation-row {
+  grid-template-columns: minmax(0, 1fr) clamp(60px, 20%, 150px) 48px 30px 30px;
+  min-height: 47px;
+}
+.plan-document .recommendation-row :is(input, textarea) { font-size: 13px; }
+.plan-importance-track { display: block; height: 5px; border-radius: 3px; background: var(--line); }
+.plan-importance-track > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.plan-importance-track:empty { visibility: hidden; }
+.plan-document .recommendation-importance { color: var(--ink-soft); font-weight: 500; }
+.plan-document :is(.recommendation-copy, .recommendation-remove) { width: 30px; }
+.plan-document .recommendation-add { font-size: 13px; }
+
+.plan-current-summary { margin-block: 16px; }
+.plan-edits .field { margin: 0; }
+.plan-summary-actions, .plan-document .tailored-resume-actions { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; }
+.plan-summary-actions { margin: 16px 0 22px; }
+.plan-summary-actions button:last-child { color: var(--ink); }
+.plan-document .tailored-resume-section { grid-template-columns: minmax(0, 1fr); padding-top: 16px; }
+.tailored-resume-actions .text-action { margin-left: auto; }
+.plan-document .tailored-resume-file { min-width: 0; border-bottom: 1px solid var(--line); }
+.plan-document .tailored-resume-file .file-format { margin-left: auto; }
+.plan-document .tailored-resume-section .field-help { font-size: 12px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.plan-page .plan-actions {
+  margin: 14px calc(-1 * var(--plan-inset)) 0;
+  padding: 11px var(--plan-inset);
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+.plan-page .plan-save-actions { gap: 10px; }
+.plan-page .plan-actions .save-state { margin-left: auto; }
+.plan-actions .save-state + .plan-save-actions { margin-left: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .plan-document[role="tabpanel"] { animation: plan-panel-enter 265ms cubic-bezier(.16, 1, .3, 1); }
+  @keyframes plan-panel-enter {
+    from { transform: translateY(12px); opacity: .25; }
+    75% { opacity: 1; }
+    to { transform: none; }
+  }
+}
+@media (max-width: 1250px) {
+  .plan-page .plan-item .plan-item-meta small { display: none; }
+}
+@media (max-width: 1000px) {
+  .plan-page .plan-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .plan-page .plan-editor { padding: 0; border: 0; }
+  .plan-page .plan-list { padding: 3px; }
+  .plan-items h2 { display: none; }
+  .plan-page .plan-item { min-width: 212px; padding: 8px; }
+}
+@media (max-width: 850px) {
+  .desktop-main.plan-page { --plan-inset: 18px; --plan-gap: 16px; }
+}
+@media (max-width: 760px) {
+  .plan-page .plan-actions .save-state { position: absolute; clip-path: inset(50%); }
+  .plan-page .plan-actions .plan-save-actions { margin-left: auto; }
+  .plan-page .plan-actions .button, .plan-page .workspace-toolbar .button { padding-inline: 9px; font-size: 12px; gap: 6px; }
+}
+@media (max-width: 650px) {
+  .desktop-main.plan-page { --plan-inset: 14px; }
+}
+@media (max-width: 510px) {
+  .plan-page .plan-actions { gap: 6px; }
+  .plan-page .plan-actions .button-delete { font-size: 0; min-width: 28px; justify-content: center; gap: 0; }
+  .plan-page .plan-save-actions { gap: 6px; }
+}
+@media (max-height: 530px) {
+  .desktop-main.plan-page { --plan-gap: 12px; padding-top: 8px; }
+  .plan-page .plan-actions { margin-top: 6px; padding-block: 7px; }
+  .plan-page .plan-layout { min-height: 170px; }
+  .plan-page .plan-layout.plans-open { min-height: 290px; }
+}
+@container plan (max-width: 730px) {
+  .plan-document .plan-inputs { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .plan-inputs .cv-section { padding-left: 0; border-left: 0; }
+  .plan-section .field textarea.description-area { min-height: 136px; }
+  .plan-section .field textarea.current-overview-area { min-height: 112px; }
+}
+@container plan (max-width: 460px) {
+  .plan-tabs { gap: 0 14px; }
+  .plan-document .recommendation-row { grid-template-columns: minmax(0, 1fr) 48px 30px 30px; }
+  .plan-importance-track { display: none; }
+  .plan-document .recommendations-columns { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .plan-document .importance-column { grid-column: 2; }
+  .plan-topics { grid-column: 1/-1; justify-self: start; }
+  .plan-document .match-result { gap: 10px; }
+  .match-result .plan-score { width: 64px; height: 64px; font-size: 17px; }
+  .plan-page .retry-banner { flex-wrap: wrap; gap: 6px; }
+  .plan-page .retry-banner .banner-actions { margin-left: auto; }
+}
+@container plan (max-width: 360px) {
+  .plan-tabs { gap: 0 10px; }
+  .plan-tabs button { font-size: 12px; }
+  .plan-document .match-result { grid-template-columns: minmax(0, 1fr) auto; }
+  .match-result :is(.match-why, .plan-score-label) { grid-area: 2 / 1 / auto / -1; }
+  .plan-inputs .resume-field { grid-template-columns: minmax(0, 1fr); }
+  .plan-inputs .listing-input-row { flex-direction: column; }
+  .plan-inputs .listing-input-row .button { align-self: flex-start; }
+}

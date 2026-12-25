@@ -9,6 +9,7 @@ import { creditUsage } from "../../shared/credit-usage";
 import { AnalysisSettings, providerReady } from "./AnalysisSettings";
 type Authorization = { quoteId?: string };
 type Flow = { prepare: (source: AnalysisSource, signal: AbortSignal) => Promise<Authorization | null>; canAutoAnalyze: () => boolean;
+  checkoutPack: (id: string) => void;
   openCredits: (pack?: "regular") => void; openSettings: () => void; state: DesktopState; updateState: (state: DesktopState) => void };
 const AnalysisContext = createContext<Flow | null>(null);
 export function useAnalysisFlow() { const flow = useContext(AnalysisContext); if (!flow) throw new Error("Analysis setup is unavailable."); return flow; }
@@ -21,7 +22,37 @@ const methods = [
   { id: "anthropic", title: "Anthropic API key", description: "Use your Anthropic API account.", icon: KeyRound },
   { id: "chatgpt", title: "ChatGPT plan", description: "Use your ChatGPT plan allowance.", icon: KeyRound },
 ] as const;
-function warmCreditsService() {
+export function CreditPackPicker({ pack, setPack, inline = false }: {
+  pack: string; setPack: (id: string) => void; inline?: boolean;
+}) {
+  return <>
+    <fieldset className="credit-packs"><legend className="visually-hidden">Credit pack</legend>
+      {CREDIT_PACKS.map((item) => <label key={item.id} className={`credit-pack ${pack === item.id ? "selected" : ""}`}>
+        <input type="radio" name={inline ? "settings-credit-pack" : "credit-pack"} value={item.id} checked={pack === item.id} onChange={() => setPack(item.id)} />
+        <span className="credit-pack-badge">{item.id === "starter" ? "Suggested start" : ""}</span>
+        <strong className="credit-pack-price">${item.dollars}</strong><span className="credit-pack-count">{item.credits.toLocaleString()} credits</span>
+        <span className="credit-pack-access">{item.astra ? "Unlocks Astra and Opus" : "Sol, Luna, Sonnet and Haiku"}</span>
+        <span className="credit-pack-estimates">
+          {(item.astra ? [ASTRA_MODEL, ...CREDIT_ESTIMATE_MODELS] : CREDIT_ESTIMATE_MODELS).map((model) => <small key={model}><span className="credit-estimate-count">~{estimatedAnalyses(item.credits, model).toLocaleString()} analyses</span><span className="credit-estimate-model">{model === ASTRA_MODEL ? "Astra or Opus" : onlineModel(model).name} ({creditEstimateThinkingLevel(model) === "medium" ? "Medium" : "High"})</span></small>)}
+        </span>
+      </label>)}
+    </fieldset><p className="settings-help">Prices in USD. Actual usage varies by job, model and thinking level.</p>
+    <details className="credit-estimate-help"><summary>How estimates work</summary><p>{CREDIT_ESTIMATE_DESCRIPTION}</p>
+      <p>Zebby counts the full input and reserves a task-specific response allowance, including thinking. Your model and thinking level stay as selected. Only actual usage is charged.</p>
+      <p>Astra and Opus stay available after a qualifying purchase. You can top up with any pack. A fully refunded or disputed purchase does not qualify.</p></details>
+  </>;
+}
+
+export function CheckoutButton({ pack, working, disabled, onClick }: {
+  pack: string; working: boolean; disabled: boolean; onClick: () => void;
+}) {
+  return <button className="button button-primary" type="button" disabled={working || disabled} onClick={onClick}>
+    {working ? <LoaderCircle size={16} className="spin" /> : <ExternalLink size={16} />}
+    Continue to checkout · ${CREDIT_PACKS.find((item) => item.id === pack)?.dollars}
+  </button>;
+}
+
+export function warmCreditsService() {
   // Keep plan selection instant. Checkout can retry if this background check fails.
   void window.desktop!.warmCreditsService().catch(() => undefined);
 }
@@ -132,8 +163,8 @@ export function AnalysisFlowProvider({ state, onState, children, onOpenSettings 
       close({});
     });
   }
-  async function purchase() {
-    await action(async () => { setCheckoutExpired(false); setRecoveryNotice(""); setCheckout(await window.desktop!.startCreditCheckout(pack));
+  async function purchase(selectedPack = pack) {
+    await action(async () => { setCheckoutExpired(false); setRecoveryNotice(""); setCheckout(await window.desktop!.startCreditCheckout(selectedPack));
       updateState(await window.desktop!.state()); show("checkout"); });
   }
   async function checkPayment() {
@@ -165,6 +196,11 @@ export function AnalysisFlowProvider({ state, onState, children, onOpenSettings 
     : scene === "restore" ? "Restore credits" : scene === "connect" ? "Connect this computer"
     : scene === "checkout" ? "Finish checkout in your browser" : scene === "ready" ? "Your credits are ready" : "";
   const flow: Flow = { prepare, canAutoAnalyze: () => current.current.analysisProvider !== "credits" && providerReady(current.current),
+    checkoutPack: (id) => {
+      if (pending.current || scene || working || !state.canSaveApiKey) return;
+      setPack(id); setCheckout(null); show("checkout");
+      void purchase(id);
+    },
     openCredits: (preferredPack) => { if (!pending.current) { if (preferredPack) setPack(preferredPack); show("buy"); } }, openSettings, state, updateState };
   return <AnalysisContext.Provider value={flow}>{children}
     <dialog ref={dialog} className={`analysis-dialog ${scene === "buy" ? "analysis-dialog-pricing" : ""}`} aria-labelledby="analysis-dialog-title"
@@ -188,20 +224,7 @@ export function AnalysisFlowProvider({ state, onState, children, onOpenSettings 
         {scene === "setup" && <AnalysisSettings state={state} onState={updateState} provider={method} openCredits={(preferredPack) => { if (preferredPack) setPack(preferredPack); show("buy"); }} onPendingChange={setSetupPending} />}
         {scene === "buy" && <>
           <p className="analysis-intro">Choose or change your model in Settings after purchase.</p>
-          <fieldset className="credit-packs"><legend className="visually-hidden">Credit pack</legend>
-            {CREDIT_PACKS.map((item) => <label key={item.id} className={`credit-pack ${pack === item.id ? "selected" : ""}`}>
-              <input type="radio" name="credit-pack" value={item.id} checked={pack === item.id} onChange={() => setPack(item.id)} />
-              <span className="credit-pack-badge">{item.id === "starter" ? "Suggested start" : ""}</span>
-              <strong className="credit-pack-price">${item.dollars}</strong><span className="credit-pack-count">{item.credits.toLocaleString()} credits</span>
-              <span className="credit-pack-access">{item.astra ? "Unlocks Astra and Opus" : "Sol, Luna, Sonnet and Haiku"}</span>
-              <span className="credit-pack-estimates">
-                {(item.astra ? [ASTRA_MODEL, ...CREDIT_ESTIMATE_MODELS] : CREDIT_ESTIMATE_MODELS).map((model) => <small key={model}><span className="credit-estimate-count">~{estimatedAnalyses(item.credits, model).toLocaleString()} analyses</span><span className="credit-estimate-model">{model === ASTRA_MODEL ? "Astra or Opus" : onlineModel(model).name} ({creditEstimateThinkingLevel(model) === "medium" ? "Medium" : "High"})</span></small>)}
-              </span>
-            </label>)}
-          </fieldset><p className="settings-help">Prices in USD. Actual usage varies by job, model and thinking level.</p>
-          <details className="credit-estimate-help"><summary>How estimates work</summary><p>{CREDIT_ESTIMATE_DESCRIPTION}</p>
-            <p>Zebby counts the full input and reserves a task-specific response allowance, including thinking. Your model and thinking level stay as selected. Only actual usage is charged.</p>
-            <p>Astra and Opus stay available after a qualifying purchase. You can top up with any pack. A fully refunded or disputed purchase does not qualify.</p></details>
+          <CreditPackPicker pack={pack} setPack={setPack} />
           {!state.credits.signedIn && <div className="credit-recover-links"><span>Already have credits?</span>
             <button className="settings-link" type="button" onClick={() => show("restore")}>Restore credits</button>
             <button className="settings-link" type="button" onClick={() => show("connect")}>Connect this computer</button></div>}
@@ -210,11 +233,12 @@ export function AnalysisFlowProvider({ state, onState, children, onOpenSettings 
         {(scene === "restore" || scene === "connect") && <CreditAccessForm kind={scene} onState={updateState} onBusy={setWorking}
           onCancel={() => show("buy")} onConnected={() => show("ready")} />}
         {scene === "checkout" && <div className="credit-checkout-state">
-          {checkoutExpired ? <Coins size={32} /> : <LoaderCircle size={32} className="spin" />}
-          <p>{checkoutExpired ? "This checkout has expired." : "Your credits will appear after payment is confirmed."}</p>
+          {!checkout && error ? null : checkoutExpired ? <Coins size={32} /> : <LoaderCircle size={32} className="spin" />}
+          {!checkout ? !error && <p>Opening checkout…</p>
+            : <p>{checkoutExpired ? "This checkout has expired." : "Your credits will appear after payment is confirmed."}</p>}
           {checkout?.mode === "test" && <p className="credit-test-label">Test checkout. No real payment is taken.</p>}
-          <button className="button button-secondary" type="button" disabled={working} onClick={() => checkoutExpired ? show("buy") : void action(checkPayment)}>
-            {checkoutExpired ? "Try again" : "Check payment"}</button>
+          {checkout && <button className="button button-secondary" type="button" disabled={working} onClick={() => checkoutExpired ? show("buy") : void action(checkPayment)}>
+            {checkoutExpired ? "Try again" : "Check payment"}</button>}
         </div>}
         {scene === "ready" && <>
           <div className="credit-ready"><Check size={26} /><strong>{formatCredits(remaining)} credits available</strong></div>
@@ -232,8 +256,7 @@ export function AnalysisFlowProvider({ state, onState, children, onOpenSettings 
         {scene !== "ready" && <button className="button button-secondary" type="button" disabled={working} onClick={() => close()}>{scene === "checkout" ? "Close" : "Cancel"}</button>}
         {scene === "choose" && <button className="button button-primary" type="button" onClick={() => show(method === "credits" ? "buy" : "setup")}>Continue<ChevronRight size={17} /></button>}
         {scene === "setup" && <button className="button button-primary" type="button" disabled={working || setupPending || !providerReady(state, method)} onClick={() => void finishSetup()}>{hasPending ? "Continue to analysis" : "Done"}</button>}
-        {scene === "buy" && <button className="button button-primary" type="button" disabled={working || !state.canSaveApiKey} onClick={() => void purchase()}>
-          {working ? <LoaderCircle size={16} className="spin" /> : <ExternalLink size={16} />}Continue to checkout · ${CREDIT_PACKS.find((item) => item.id === pack)?.dollars}</button>}
+        {scene === "buy" && <CheckoutButton pack={pack} working={working} disabled={!state.canSaveApiKey} onClick={() => void purchase()} />}
         {scene === "ready" && <button className="button button-primary" type="button" disabled={working} onClick={() => void action(async () => {
           updateState(await window.desktop!.setAnalysisProvider("credits")); close({}); })}>{hasPending ? `Analyze with ${creditModel.name}` : "Done"}</button>}
       </footer>
