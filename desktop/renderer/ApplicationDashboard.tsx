@@ -264,18 +264,25 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
   }, [viewingNotes]);
 
   function showDescription() {
-    requestAnimationFrame(() => descriptionInput.current?.focus());
+    descriptionInput.current?.focus();
   }
 
   const revealForm = useCallback((values: FormState) => {
     originalForm.current = values;
     setForm(values);
     setNotesOpen(false);
-    requestAnimationFrame(() => {
-      formRef.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
-      listingInputRef.current?.focus({ preventScroll: true });
-    });
   }, []);
+
+  // Focus before the first paint so a fast click or keystroke cannot be redirected.
+  useLayoutEffect(() => {
+    if (!formOpen) return;
+    formRef.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    listingInputRef.current?.focus({ preventScroll: true });
+  }, [formOpen, editingId]);
+
+  useLayoutEffect(() => {
+    if (notesOpen) notesInput.current?.focus();
+  }, [notesOpen]);
 
   const openNewForm = useCallback(() => {
     lastTriggerRef.current = document.activeElement instanceof HTMLElement
@@ -901,10 +908,7 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
         </fieldset>
         <div className="form-actions">
           <button type="button" className="text-action ledger-notes" aria-controls="entry-notes"
-            aria-expanded={notesOpen} onClick={() => {
-              setNotesOpen(!notesOpen);
-              if (!notesOpen) requestAnimationFrame(() => notesInput.current?.focus());
-            }}>
+            aria-expanded={notesOpen} onClick={() => setNotesOpen(!notesOpen)}>
             <NotebookPen size={16} aria-hidden="true" />{notesOpen ? "Hide notes" : "Show notes"}
           </button>
           <button className="text-action ledger-cancel" type="button" onClick={closeForm} disabled={saving}>Cancel</button>
