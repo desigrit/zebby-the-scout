@@ -43,6 +43,17 @@ try {
   await nav.getByRole("button", { name: "Boards", exact: true }).click();
   await page.getByRole("button", { name: "1 new listing", exact: true }).waitFor();
   assert.deepEqual((await page.evaluate(() => window.desktop.boardsState())).boards[0], expected);
+  await app.evaluate(({ Menu }) => {
+    globalThis.originalPopup = Menu.prototype.popup;
+    Menu.prototype.popup = function () { globalThis.linkMenu = this.items.map(item => item.label); };
+  });
+  try {
+    await page.locator(".board-identity a").click({ button: "right" });
+    await page.waitForFunction(() => !document.querySelector(".board-listings"));
+    assert.deepEqual(await app.evaluate(() => globalThis.linkMenu), ["Open in browser", "Copy link"]);
+  } finally {
+    await app.evaluate(({ Menu }) => { Menu.prototype.popup = globalThis.originalPopup; });
+  }
   const appBytes = await readFile(applications), boardBytes = await readFile(companion);
   async function capture(name, width = 1550, height = 850, theme = "light") {
     await app.evaluate(({ BrowserWindow }, size) => {

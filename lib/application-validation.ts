@@ -20,6 +20,7 @@ export const applicationInputSchema = z.object({
   }).default(""),
   jobDescription: z.string().trim().max(80_000).default(""),
   notes: z.string().max(MAX_APPLICATION_NOTES_CHARS).default(""),
+  originalNotes: z.string().max(MAX_APPLICATION_NOTES_CHARS).optional(),
   snapshotText: z.string().trim().max(80_000).default(""),
   snapshotSource: z.enum(["page", "manual", "saved", ""]).default(""),
   appliedDate: z.union([z.literal(""), dateSchema]).default(""),

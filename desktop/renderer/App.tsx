@@ -2,14 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { ArrowRight, ArrowUpRight, Check, FileText, FolderOpen,
   LoaderCircle, Monitor, Moon, Plus, RefreshCw, RotateCw, Search, Sparkles, Sun, Trash2 } from "lucide-react";
 import ApplicationDashboard from "./ApplicationDashboard";
-import BoardsView, { BoardsDatabaseSettings, type BoardPlan } from "./BoardsView";
+import BoardsView, { BoardsDatabaseSettings } from "./BoardsView";
 import BoardDigestSettings from "./BoardDigestSettings";
 import LocationEditor from "./LocationEditor";
 import ResumePicker from "./ResumePicker";
 import AnalysisErrorBanner from "./AnalysisErrorBanner";
 import { ErrorBanner, ErrorStyleProvider, SavedFeedbackProvider, useSavedFeedback } from "./WorkspaceFeedback";
 import { pasteJobDescription } from "../../lib/job-text-paste";
-import { linkedInJobId, normalizedListingUrl, unchangedLinkedInDescription } from "../../lib/listing-url";
+import { linkedInJobId, unchangedLinkedInDescription } from "../../lib/listing-url";
 import type { DesktopState } from "../bridge";
 import { ACCENT_COLORS, DEFAULT_ACCENT, THEME_CANVAS, type AccentColor } from "../accent-colors";
 import type { Plan, PlanInput } from "../store";
@@ -61,11 +61,10 @@ function formatUpdated(value: string) {
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(value));
 }
 
-function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady, onDirtyChange, initialSelectedId, boardPlan, onSelectionChange, onApplied }: {
+function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady, onDirtyChange, initialSelectedId, onSelectionChange, onApplied }: {
   analysisProvider: DesktopState["analysisProvider"]; ollamaModel: string;
   builtInModelId: string; builtInReady: boolean;
   onDirtyChange: (dirty: boolean) => void;
-  boardPlan: BoardPlan | null;
   initialSelectedId: string | null; onSelectionChange: (id: string | null) => void;
   onApplied: (application: Application, created: boolean) => void;
 }) {
@@ -99,7 +98,6 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
   const [preparing, setPreparing] = useState(false);
   const handledResults = useRef(new Set<string>());
   const initialSelection = useRef(initialSelectedId);
-  const fromBoard = useRef(boardPlan);
   const analysisFlow = useAnalysisFlow();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -175,17 +173,10 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
     ])
       .then(([{ plans, lastCurrentOverview }, { resumes }]) => {
         setPlans(plans); setResumes(resumes); setLastCurrentOverview(lastCurrentOverview || "");
-        // A board link opens an existing plan without replacing its edits or analysis.
-        const listing = fromBoard.current;
-        const initial = listing
-          ? plans.find(plan => normalizedListingUrl(plan.listingUrl) === normalizedListingUrl(listing.listingUrl))
-          : plans.find(plan => plan.id === initialSelection.current) || plans[0];
+        const initial = plans.find((plan) => plan.id === initialSelection.current) || plans[0];
         if (initial) {
-          setSelectedId(initial.id); setDraft(inputFromPlan(initial)); setSavedDraft(inputFromPlan(initial));
-        } else {
-          setDraft({ ...emptyPlan(lastCurrentOverview), ...listing });
-          setSavedDraft(emptyPlan(lastCurrentOverview));
-        }
+        setSelectedId(initial.id); setDraft(inputFromPlan(initial)); setSavedDraft(inputFromPlan(initial));
+        } else { setDraft(emptyPlan(lastCurrentOverview)); setSavedDraft(emptyPlan(lastCurrentOverview)); }
       })
       .catch((cause) => setError(errorText(cause)))
       .finally(() => setLoading(false));
@@ -384,6 +375,7 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
 
   return <main className="desktop-main plan-page" aria-label="Plan">
     <div className="workspace-toolbar">
+      <h1>Plan</h1>
       <button className="button button-secondary plan-rail-toggle" type="button" data-command="search-toggle"
         aria-expanded={planListExpanded} aria-controls="saved-plan-list" disabled={navigatingBusy}
         onClick={() => setPlanListExpanded((value) => !value)}><FileText size={16} aria-hidden="true" /> Saved plans ({plans.length})</button>
@@ -602,6 +594,7 @@ function SettingsView({ state, onState, accentColor, onAccentChange, onUpdate, o
   }
 
   return <ErrorStyleProvider variant="inline"><main className="desktop-main settings-page" aria-label="Settings">
+    <h1>Settings</h1>
     <ErrorBanner message={error} retry={() => retryAction.current()} busy={working} />
     {notice && <p className="notice" role="status">{notice}</p>}
     <section className="settings-section" aria-labelledby="database-settings">
@@ -714,7 +707,6 @@ export default function App() {
   useWorkspaceShortcuts(settleTab);
   const scrollToAnalysis = useRef(false);
   const [dirtyPlan, setDirtyPlan] = useState(false);
-  const [boardPlan, setBoardPlan] = useState<BoardPlan | null>(null);
   const [dirtyBoard, setDirtyBoard] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [applicationSelection, setApplicationSelection] = useState<{ id: string; notice: string } | null>(null);
@@ -731,7 +723,7 @@ export default function App() {
     if (target !== "plan" && dirtyPlan && !window.confirm("Discard unsaved changes to this plan?")) return false;
     if (target !== "boards" && dirtyBoard && !window.confirm("Discard unsaved changes to this board?")) return false;
     scrollToAnalysis.current = false;
-    setBoardPlan(null); setApplicationSelection(null); setTab(target);
+    setApplicationSelection(null); setTab(target);
     return true;
   }, [dirtyPlan, dirtyBoard, setTab]);
   useLayoutEffect(() => {
@@ -790,7 +782,7 @@ export default function App() {
     void window.desktop!.state().then(setState);
     const removeChanged = window.desktop!.onDatabaseChanged((next) => {
       scrollToAnalysis.current = false;
-      setState(next); setDatabaseVersion((current) => current + 1); setSelectedPlanId(null); setBoardPlan(null); setApplicationSelection(null); setTab("plan");
+      setState(next); setDatabaseVersion((current) => current + 1); setSelectedPlanId(null); setApplicationSelection(null); setTab("plan");
     });
     const removeNavigate = window.desktop!.onNavigate((target) => {
       if (target === "plan" || target === "applications" || target === "boards" || target === "settings") navigate(target);
@@ -875,9 +867,8 @@ export default function App() {
       {state.startupError && tab === "settings" && <ErrorBanner variant="inline"
         message="The previous database could not be opened. Choose a database to continue." />}
       {!state.filePath ? (tab === "settings" ? <SettingsView state={state} onState={setState} accentColor={accentColor} onAccentChange={saveAccentColor} onUpdate={() => void applyUpdate()} onCheckUpdates={checkUpdates} updateWorking={updateWorking} /> : <Welcome state={state} onState={setState} />)
-      : tab === "boards" ? <BoardsView key={databaseVersion} onDirtyChange={setDirtyBoard}
-          onPlan={listing => { if (navigate("plan")) setBoardPlan(listing); }} />
-      : tab === "plan" ? <PlanView key={databaseVersion} boardPlan={boardPlan}
+      : tab === "boards" ? <BoardsView key={databaseVersion} onDirtyChange={setDirtyBoard} />
+      : tab === "plan" ? <PlanView key={databaseVersion}
         analysisProvider={state.analysisProvider} ollamaModel={state.ollamaModel}
         builtInModelId={state.builtInModelId} builtInReady={Boolean(state.localModels?.some((model) =>
           model.id === state.builtInModelId && model.status === "ready") &&

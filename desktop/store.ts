@@ -546,9 +546,13 @@ export class DesktopStore {
         const previous = db.prepare("SELECT * FROM applications WHERE id = ?").get(id) as Row | undefined;
         if (!previous) throw new Error("Application not found.");
         const snapshot = snapshotValues(item, item.jobDescription, previous, now);
-        // Notes have a separate save action; an open record form can carry an older value.
+        // The separate Notes dialog can save while a draft still carries an older copy.
         const currentNotes = String(previous.notes || "");
-        const applicationNotes = snapshot[0] !== String(previous.snapshot_text || "")
+        const editedNotes = parsed.data.originalNotes !== undefined;
+        if (editedNotes && normalizeJobText(currentNotes) !== parsed.data.originalNotes) {
+          throw new Error("Notes changed while you were editing. Reopen the application to review them.");
+        }
+        const applicationNotes = editedNotes ? item.notes : snapshot[0] !== String(previous.snapshot_text || "")
           ? notesWithListing(currentNotes, snapshot[0]) : currentNotes;
         const sameSource = String(previous.resume_id || "") === item.resumeId &&
           String(previous.listing_url) === item.listingUrl &&
@@ -572,7 +576,8 @@ export class DesktopStore {
           job_description, notes, snapshot_text, snapshot_captured_at, snapshot_source, applied_date,
           match_strength, resume_id, status, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(resultId, item.company, item.title,
-          item.team, item.locations, item.listingUrl, item.jobDescription, notesWithListing(item.notes, snapshot[0]), ...snapshot, item.appliedDate,
+          item.team, item.locations, item.listingUrl, item.jobDescription,
+          parsed.data.originalNotes !== undefined ? item.notes : notesWithListing(item.notes, snapshot[0]), ...snapshot, item.appliedDate,
           item.matchStrength, item.resumeId || null, item.status, now, now);
       }
       const detail = item.status === "Rejected" ? item.rejectionStage : item.status === "Interview scheduled" ? item.interviewType : undefined;

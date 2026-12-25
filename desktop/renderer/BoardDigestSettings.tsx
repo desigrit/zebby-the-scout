@@ -1,10 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Clock3, Info, LoaderCircle } from "lucide-react";
-import lottie from "lottie-web/build/player/lottie_light";
 import { defaultSchedule, nextBoardCheck, type BoardSchedule, type ScheduleStatus } from "../../shared/board-digest";
 import { BoardTooltipButton } from "./BoardsView";
 import SettingsAction from "./SettingsAction";
-import touch from "./board-touch.json";
 import "./board-digest.css";
 
 const weekdays = [1,2,3,4,5,6,0];
@@ -18,25 +16,10 @@ function message(error: unknown) {
 }
 
 function DigestSwitch({ checked, disabled, onChange }: { checked: boolean; disabled: boolean; onChange(): void }) {
-  const ripple = useRef<HTMLSpanElement>(null);
-  const timer = useRef<ReturnType<typeof lottie.loadAnimation> | null>(null);
-  useEffect(() => () => timer.current?.destroy(), []);
-  function toggle(event: MouseEvent<HTMLButtonElement>) {
-    if (disabled) return;
-    onChange();
-    const node = ripple.current;
-    if (!node || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    node.style.left = (event.detail ? event.clientX - bounds.left : 18) + "px";
-    node.style.top = (event.detail ? event.clientY - bounds.top : bounds.height/2) + "px";
-    timer.current?.destroy();
-    timer.current = lottie.loadAnimation({ container: node, renderer: "svg", loop: false, autoplay: true,
-      animationData: structuredClone(touch), rendererSettings: { focusable: false } });
-  }
   return <button type="button" className="digest-toggle" role="switch" aria-checked={checked}
-    aria-controls="digest-options" disabled={disabled} onClick={toggle}>
+    aria-controls="digest-options" disabled={disabled} onClick={onChange}>
     <span className="thinking-switch" aria-hidden="true" aria-checked={checked} />
-    Check all boards automatically<span aria-hidden="true" className="digest-ripple" ref={ripple} />
+    Check all boards automatically
   </button>;
 }
 

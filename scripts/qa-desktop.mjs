@@ -143,7 +143,6 @@ try {
   await page.getByRole("button", { name: "Add location", exact: true }).click();
   await page.getByRole("combobox", { name: "New location" }).fill("Redmond, WA");
   await page.getByRole("combobox", { name: "New location" }).press("Enter");
-  await page.locator('.application-list .ledger-description[aria-expanded="false"]').click();
   await page.locator("textarea.application-description").fill("");
   await page.evaluate(() => {
     const clipboard = new DataTransfer();
@@ -155,7 +154,7 @@ try {
   });
   assert.match(await page.locator("textarea.application-description").inputValue(), /• Lead discovery.*\n• Prioritize roadmap/s);
   await page.getByPlaceholder("Company name").fill("QA Company");
-  await page.getByPlaceholder("Senior Product Manager").fill("Product Manager");
+  await page.getByLabel("Job title", { exact: true }).fill("Product Manager");
   await page.locator("#new-resume").setInputFiles({ name: "Resume.pdf", mimeType: "application/pdf",
     buffer: simplePdf("Product strategy and customer discovery with roadmap and activation experiments") });
   await page.getByRole("button", { name: "Save application" }).click();

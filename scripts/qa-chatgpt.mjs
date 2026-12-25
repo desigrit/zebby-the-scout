@@ -122,14 +122,13 @@ try {
   await page.getByRole("button", { name: "Applications", exact: true }).click();
   await page.getByRole("button", { name: "Add application", exact: true }).click();
   await page.getByPlaceholder("Company name", { exact: true }).fill("Northstar");
-  await page.getByPlaceholder("Senior Product Manager", { exact: true }).fill("Product Manager");
+  await page.getByLabel("Job title", { exact: true }).fill("Product Manager");
   await page.locator(".resume-field select:visible").selectOption(resume.id);
-  await page.locator('.application-list .ledger-description[aria-expanded="false"]').click();
   await page.locator("textarea.application-description").fill("Define product strategy and work with research, engineering and design on content discovery.");
-  await page.getByRole("button", { name: "Save & add another", exact: true }).click();
+  await page.getByRole("button", { name: "Save application", exact: true }).click();
   await page.locator(".match-score strong").filter({ hasText: "83%" }).first().waitFor({ timeout: 10000 });
   assert.deepEqual(matchRequests, ["/api/applications/record-0/analyze"]);
-  assert.equal(await page.locator(".resume-field select:visible").inputValue(), resume.id);
+  await page.getByRole("button", { name: "Add application", exact: true }).click();
   assert.equal(await page.getByPlaceholder("Company name", { exact: true }).inputValue(), "");
   assert.equal(await page.locator("textarea.application-description").inputValue(), "");
   const previous = page.getByRole("button", { name: "Edit Product Manager at Northstar", exact: true });
