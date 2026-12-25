@@ -10,6 +10,8 @@ Connect your ChatGPT account to use its available models across Plan, applicatio
 4. Run **Test connection** to check structured analysis and image inputs. This makes two small model requests.
 5. Use **Manage usage** to manage this app's allowance in ChatGPT.
 
+Saving an unscored application with a resume and at least 80 characters of job description automatically starts a match using your selected ChatGPT model and thinking level. An existing score is kept.
+
 To use only your included allowance, turn off **Allow other apps to use credits after reaching your usage limit** in ChatGPT. That setting applies to all connected apps. Account eligibility, model availability and allowance are determined by ChatGPT.
 
 Your selected method applies across Zebby. A ChatGPT limit pauses new requests and offers **Manage usage** and retry. Zebby keeps the last successful result and does not switch automatically to an API key, a different model or Zebby credits.

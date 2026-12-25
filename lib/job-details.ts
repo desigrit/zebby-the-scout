@@ -2,6 +2,7 @@ import { load } from "cheerio";
 import { decodeJobEntities, normalizeJobText } from "./job-text.ts";
 import { parseLocations, serializeLocations } from "./locations.ts";
 import { atlassianJobContent } from "./atlassian-job.ts";
+import { linkedInJobContent } from "./linkedin-job.ts";
 
 export type JobDetails = {
   company: string;
@@ -79,10 +80,12 @@ export function mergeJobDetails(primary: JobDetails, fallback: JobDetails): JobD
   return separateTitleAndTeam(merged);
 }
 
-export function separateTitleAndTeam(details: JobDetails): JobDetails {
-  const match = details.title.match(/^((?:(?:Senior|Sr\.?|Staff|Principal|Group|Lead|Associate|Technical|Director of|Head of|VP of|Vice President of)\s+)*(?:Product Manager|Product Management|Product Owner|Program Manager|Technical Program Manager|Growth Product Manager))(?:\s*,\s*)([^,]{2,80})$/i);
+export function separateTitleAndTeam(details: JobDetails, linkedIn = false): JobDetails {
+  const title = linkedIn ? details.title.replace(/\s+[-\u2013\u2014]\s+/, ", ") : details.title;
+  const match = title.match(/^((?:(?:Senior|Sr\.?|Staff|Principal|Group|Lead|Associate|Technical|Director of|Head of|VP of|Vice President of)\s+)*(?:Product Manager|Product Management|Product Owner|Program Manager|Technical Program Manager|Growth Product Manager))(?:\s*,\s*)([^,]{2,80})$/i);
   if (!match) return details;
   const suffix = match[2].trim();
+  if (linkedIn && /^(?:contract|full[- ]time|part[- ]time|temporary|internship)$/i.test(suffix)) return details;
   if (/^(?:remote|hybrid|onsite|on-site|united states|usa|us|canada|uk|[a-z .]+,\s*[a-z]{2})$/i.test(suffix)) return details;
   if (parseLocations(details.locations).some((location) =>
     location.toLowerCase() === suffix.toLowerCase() || location.split(",")[0].trim().toLowerCase() === suffix.toLowerCase())) return details;
@@ -203,7 +206,7 @@ export function companyFromBoardName(name: string) {
   return decodeJobEntities(name.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim()).slice(0, 120);
 }
 
-export async function detailsFromHtml(html: string): Promise<JobDetails> {
+export async function detailsFromHtml(html: string, source?: URL): Promise<JobDetails> {
   const $ = load(html);
   const meta = new Map<string, string>();
   $("meta").each((_, element) => {
@@ -228,6 +231,16 @@ export async function detailsFromHtml(html: string): Promise<JobDetails> {
     } catch {
       // A malformed JSON-LD block does not prevent other metadata from being used.
     }
+  }
+  const linkedIn = linkedInJobContent($, source);
+  if (linkedIn) {
+    const fromBody = detailsFromDescription(normalizeJobText(linkedIn.descriptionHtml, true));
+    return separateTitleAndTeam({
+      company: text(linkedIn.company, 120) || structured.company,
+      title: text(linkedIn.title, 160) || structured.title,
+      team: fromBody.team || structured.team,
+      locations: joinedLocations([linkedIn.location]) || structured.locations || fromBody.locations,
+    }, true);
   }
   const pick = (...keys: string[]) => keys.map((key) => meta.get(key)).find(Boolean) || "";
   const siteName = text(pick("job:company", "company", "og:site_name", "application-name"), 120);

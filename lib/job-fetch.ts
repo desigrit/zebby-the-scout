@@ -4,6 +4,7 @@ import { Agent, fetch as safeFetch } from "undici";
 import { isPublicAddress } from "./public-address.ts";
 import { normalizeJobText } from "./job-text.ts";
 import { atlassianJobContent } from "./atlassian-job.ts";
+import { linkedInJobContent } from "./linkedin-job.ts";
 import {
   companyFromBoardName,
   detailsFromAshby,
@@ -148,8 +149,13 @@ export function formattedJobText(value: string, html = false): string {
   return normalizeJobText(value, html).replace(/\r\n?/g, "\n").trim().slice(0, MAX_DESCRIPTION_CHARS);
 }
 
-export function descriptionFromHtml(html: string): string {
+export function descriptionFromHtml(html: string, source?: URL): string {
   const $ = load(html);
+  const linkedIn = linkedInJobContent($, source);
+  if (linkedIn) {
+    const description = formattedJobText(linkedIn.descriptionHtml, true);
+    if (description.length >= 80) return description;
+  }
   const scripts = $('script[type="application/ld+json"]').toArray().slice(0, 20);
   for (const script of scripts) {
     try {
@@ -165,10 +171,14 @@ export function descriptionFromHtml(html: string): string {
             typeof item.description === "string" && item.description.trim().length >= 80) {
           return formattedJobText(item.description);
         }
-        for (const key of ["@graph", "mainEntity", "itemListElement"]) if (item[key]) queue.push(item[key]);
+        for (const key of ["@graph", "mainEntity", "itemListElement"]) {
+          if (linkedIn && key === "itemListElement") continue;
+          if (item[key]) queue.push(item[key]);
+        }
       }
     } catch { /* Continue with visible HTML. */ }
   }
+  if (linkedIn) throw new Error("LinkedIn didn’t show the full listing. Open it and paste the description into Zebby.");
   const atlassian = atlassianJobContent($);
   if (atlassian) {
     const description = formattedJobText(atlassian.descriptionHtml, true);
@@ -235,8 +245,8 @@ export async function fetchJobPosting(value: string, ownHost = ""):
   let htmlText = "";
   if (htmlResult.status === "fulfilled" && (htmlResult.value.contentType.toLowerCase().includes("html") ||
       /^\s*(?:<!doctype html|<html|<head|<body|<main|<article)/i.test(htmlResult.value.body))) {
-    html = await detailsFromHtml(htmlResult.value.body);
-    htmlText = descriptionFromHtml(htmlResult.value.body);
+    html = await detailsFromHtml(htmlResult.value.body, url);
+    htmlText = descriptionFromHtml(htmlResult.value.body, url);
   }
   if (!apiText && !htmlText && !api.company && !api.title && !api.team && !api.locations &&
       htmlResult.status === "rejected") throw htmlResult.reason;

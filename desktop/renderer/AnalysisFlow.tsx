@@ -164,7 +164,7 @@ export function AnalysisFlowProvider({ state, onState, children, onOpenSettings 
     : scene === "buy" ? "A little fuel for your next move"
     : scene === "restore" ? "Restore credits" : scene === "connect" ? "Connect this computer"
     : scene === "checkout" ? "Finish checkout in your browser" : scene === "ready" ? "Your credits are ready" : "";
-  const flow: Flow = { prepare, canAutoAnalyze: () => !["credits", "chatgpt"].includes(current.current.analysisProvider) && providerReady(current.current),
+  const flow: Flow = { prepare, canAutoAnalyze: () => current.current.analysisProvider !== "credits" && providerReady(current.current),
     openCredits: (preferredPack) => { if (!pending.current) { if (preferredPack) setPack(preferredPack); show("buy"); } }, openSettings, state, updateState };
   return <AnalysisContext.Provider value={flow}>{children}
     <dialog ref={dialog} className={`analysis-dialog ${scene === "buy" ? "analysis-dialog-pricing" : ""}`} aria-labelledby="analysis-dialog-title"
