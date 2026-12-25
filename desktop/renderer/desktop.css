@@ -1187,7 +1187,12 @@ html[data-theme="dark"] .score-track { background: var(--line); }
   .chatgpt-job-list > li, .chatgpt-job-toggle { column-gap: 12px; }
   .chatgpt-token-breakdown { column-gap: 16px; }
 }
-@container analysis-settings (max-width: 380px) {
+@container analysis-settings (min-width: 320px) and (max-width: 440px) {
+  .chatgpt-job-list > li, .chatgpt-job-toggle { column-gap: 8px; }
+  .chatgpt-run-details { width: 32px; min-height: 32px; justify-content: center; }
+  .chatgpt-run-details span { display: none; }
+}
+@container analysis-settings (width < 320px) {
   .chatgpt-job-list > li { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .chatgpt-run-details { justify-self: start; margin: 0 0 12px; }
 }

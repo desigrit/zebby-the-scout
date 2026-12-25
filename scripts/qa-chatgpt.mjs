@@ -217,6 +217,8 @@ try {
     assert.equal(await disclosure.getAttribute("aria-expanded"), "true", "Switching settings preserves expanded usage");
     for (const width of [1550, 1050, 790]) {
       await page.setViewportSize({ width, height: 1150 }); await showAnalysis();
+      await page.evaluate(() => Promise.all(document.getAnimations().filter(animation =>
+        animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {}))));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `Usage overflow at ${width}`);
       const alignment = await history.locator(":scope > li").evaluateAll(rows => rows.map(row => {
         const info = row.querySelector(".chatgpt-job-info").getBoundingClientRect();
