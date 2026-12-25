@@ -1114,9 +1114,17 @@ try {
       await menu.getByRole('menuitemradio', { name: status, exact: true }).click();
       return;
     }
-    await menu.getByRole('menuitem', { name: status, exact: true }).click();
+    const branch = menu.getByRole('menuitem', { name: status, exact: true });
+    await branch.click();
+    const submenu = page.getByRole('menu', { name: status, exact: true });
+    await submenu.waitFor();
+    // At the right edge the submenu opens to the left. Radix tracks pointer
+    // direction over the parent item to keep that submenu open during travel.
+    const { width, height } = await branch.boundingBox();
+    const opensLeft = await submenu.getAttribute('data-side') === 'left';
+    await branch.hover({ position: { x: opensLeft ? 8 : width - 8, y: height / 2 } });
     const fallback = status === 'Rejected' ? 'Stage unspecified' : 'Type unspecified';
-    await page.getByRole('menu', { name: status, exact: true }).getByRole('menuitemradio', { name: stage ?? fallback, exact: true }).click();
+    await submenu.getByRole('menuitemradio', { name: stage ?? fallback, exact: true }).click();
   }
   await firstStatus.press('ArrowDown');
   const rejectedBranch = page.getByRole('menuitem', { name: 'Rejected', exact: true });
@@ -1214,10 +1222,15 @@ try {
   await page.getByRole('status').filter({ hasText: /^Saved$/ }).waitFor();
   assert.equal(applications[0].notes, `${description}\n\nRecruiter: Sam`);
   await table.getByRole("button", { name: "Notes for Senior Product Manager at Expedia Group" }).click();
-  await page.getByRole("dialog", { name: "Notes" }).waitFor();
+  const notesDialog = page.getByRole("dialog", { name: "Notes", exact: true });
+  const dialogNotes = notesDialog.getByRole("textbox", { name: "Notes", exact: true });
+  assert.equal(await dialogNotes.inputValue(), applications[0].notes);
+  const revisedNotes = `${applications[0].notes}\nAsk about the interview panel.`;
+  await dialogNotes.fill(revisedNotes);
   await captureSettings("notes.png", false);
-  await page.getByRole("button", { name: "Save notes" }).click();
-  await page.getByRole("dialog", { name: "Notes" }).waitFor({ state: "hidden" });
+  await notesDialog.getByRole("button", { name: "Save notes", exact: true }).click();
+  await notesDialog.waitFor({ state: "hidden" });
+  assert.equal(applications[0].notes, revisedNotes);
   await table.getByRole("button", { name: "Refresh match for Senior Product Manager at Expedia Group" }).click();
   await table.getByRole("status", { name: "Analyzing resume match" }).first().waitFor();
   assert.equal(await table.locator(".match-control").first().innerText(), "");
