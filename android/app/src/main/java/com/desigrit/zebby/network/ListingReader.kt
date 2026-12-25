@@ -42,11 +42,31 @@ class ListingReader(private val http:Http) {
             else -> null
         }
         val structured=doc.select("script[type=application/ld+json]").firstNotNullOfOrNull { runCatching { val t=it.data().trim(); posting(if(t.startsWith("[")) JSONArray(t) else JSONObject(t)) }.getOrNull() }
+        val linkedInId=linkedInJobId(uri) ?: linkedInJobId(URI(target))
+        if(linkedInId!=null) {
+            val canonical=doc.selectFirst("link[rel=canonical]")?.absUrl("href").orEmpty()
+            val pageId=runCatching { linkedInJobId(URI(canonical)) }.getOrNull()
+            require(pageId==null || pageId==linkedInId) { "LinkedIn opened a different job. Paste the original description below." }
+            // A public LinkedIn page also contains sign-in prompts and other employers' jobs.
+            val card=doc.selectFirst(".top-card-layout, .topcard") ?: doc
+            val row=card.selectFirst(".topcard__flavor-row")
+            val title=card.selectFirst("h1.top-card-layout__title, h1.topcard__title")?.text().orEmpty()
+                .ifBlank { structured?.optString("title").orEmpty() }
+            val company=card.selectFirst(".topcard__org-name-link")?.text().orEmpty()
+                .ifBlank { row?.selectFirst(".topcard__flavor:not(.topcard__flavor--bullet)")?.text().orEmpty() }
+                .ifBlank { structured?.optJSONObject("hiringOrganization")?.optString("name").orEmpty() }
+            val location=row?.selectFirst(".topcard__flavor--bullet")?.text().orEmpty()
+                .ifBlank { card.selectFirst(".topcard__flavor--bullet:not(.topcard__flavor--metadata)")?.text().orEmpty() }
+            val body=doc.selectFirst(".description__text .show-more-less-html__markup, .jobs-description__content .jobs-box__html-content, #job-details")
+                ?: doc.selectFirst(".description__text")
+            body?.select("button,form,script,style")?.remove()
+            val description=htmlText(body?.html().orEmpty()).takeIf { it.length>=80 }
+                ?: htmlText(structured?.optString("description").orEmpty())
+            require(title.isNotBlank() && description.length>=80) { "LinkedIn didn’t show the full listing. Open it and paste the description below." }
+            return apply(job,company,title,"",location.ifBlank { structured?.let(::structuredLocations).orEmpty() },description,linkedIn=true)
+        }
         if(structured!=null) {
-            val place=structured.opt("jobLocation");val places=if(place is JSONArray) (0 until place.length()).mapNotNull { place.optJSONObject(it) } else listOfNotNull(place as? JSONObject)
-            val cities=places.map { p -> val a=p.optJSONObject("address") ?: p;listOf("addressLocality","addressRegion","addressCountry").map { a.optString(it) }.filter(String::isNotBlank).joinToString(", ") }.filter(String::isNotBlank).toMutableList()
-            if(structured.optString("jobLocationType")=="TELECOMMUTE") cities.add("Remote")
-            return apply(job,structured.optJSONObject("hiringOrganization")?.optString("name").orEmpty(),structured.optString("title"),"",cities.joinToString("; "),htmlText(structured.optString("description")))
+            return apply(job,structured.optJSONObject("hiringOrganization")?.optString("name").orEmpty(),structured.optString("title"),"",structuredLocations(structured),htmlText(structured.optString("description")))
         }
         doc.select("script,style,nav,footer,header,form").remove()
         val body=doc.selectFirst("[class*=job-description], [id*=job-description], article, main")
@@ -54,9 +74,26 @@ class ListingReader(private val http:Http) {
         val text=htmlText(body.html());require(text.length>=100) { "The listing contains too little job text. Paste the description below." }
         return apply(job,doc.selectFirst("meta[property=og:site_name]")?.attr("content").orEmpty(),doc.selectFirst("h1")?.text().orEmpty(),"","",text)
     }
-    private fun apply(job:Job,company:String,fullTitle:String,department:String,place:String,description:String):Job {
+    private fun linkedInJobId(uri:URI):String? {
+        val host=uri.host?.lowercase() ?: return null
+        if(host!="linkedin.com" && !host.endsWith(".linkedin.com")) return null
+        return Regex("""^/jobs/view/(?:[^/]+-)?([0-9]+)/?$""").matchEntire(uri.path)?.groupValues?.get(1)
+    }
+    private fun structuredLocations(structured:JSONObject):String {
+        val place=structured.opt("jobLocation");val places=if(place is JSONArray) (0 until place.length()).mapNotNull { place.optJSONObject(it) } else listOfNotNull(place as? JSONObject)
+        val cities=places.map { p -> val a=p.optJSONObject("address") ?: p;listOf("addressLocality","addressRegion","addressCountry").map { a.optJSONObject(it)?.optString("name") ?: a.optString(it) }.filter(String::isNotBlank).joinToString(", ") }.filter(String::isNotBlank).toMutableList()
+        if(structured.optString("jobLocationType")=="TELECOMMUTE") cities.add("Remote")
+        return cities.joinToString("; ")
+    }
+    private fun apply(job:Job,company:String,fullTitle:String,department:String,place:String,description:String,linkedIn:Boolean=false):Job {
         require(description.length>=80) { "The site did not provide a full job description. Paste it below." }
-        val split=Regex("^((?:(?:Senior|Staff|Principal|Lead|Group|Associate|Technical)\\s+)*Product Manager),\\s+(.+)$",RegexOption.IGNORE_CASE).matchEntire(fullTitle.trim())
+        val separator=if(linkedIn) """(?:,\s+|\s+[-\u2013\u2014]\s+)""" else """[,]\s+"""
+        val split=Regex("""^((?:(?:Senior|Staff|Principal|Lead|Group|Associate|Technical)\s+)*Product Manager)$separator(.+)$""",RegexOption.IGNORE_CASE)
+            .matchEntire(fullTitle.trim())?.takeUnless {
+                val team=it.groupValues[2]
+                linkedIn && (team.lowercase() in listOf("remote","hybrid","on-site","onsite","contract","full-time","part-time") ||
+                    locations(place).any { city -> city.equals(team,true) || city.substringBefore(',').equals(team,true) })
+            }
         var updated=job
         mapOf("company" to company,"title" to (split?.groupValues?.get(1) ?: fullTitle),"team" to (split?.groupValues?.get(2) ?: department),
             "locations" to locations(place).joinToString("; "),job.descriptionKey to description).forEach { (key,value) -> if(value.isNotBlank()) updated=updated.with(key,value) }
