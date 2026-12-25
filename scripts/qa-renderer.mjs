@@ -1202,6 +1202,7 @@ try {
   await page.getByLabel("Team", { exact: true }).fill("Search & Recommendations");
   await table.getByRole("button", { name: "Show notes" }).click();
   const notes = table.getByRole("textbox", { name: "Notes", exact: true });
+  assert.equal(await notes.evaluate(input => input === document.activeElement), true);
   assert.equal(await notes.inputValue(), description);
   await notes.fill(`${description}\n\nRecruiter: Sam`);
   await table.getByRole("button", { name: "Hide notes" }).click();
