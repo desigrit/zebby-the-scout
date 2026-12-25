@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
 import lottie, { type AnimationItem } from "lottie-web/build/player/lottie_light";
 import { BriefcaseBusiness, Settings2 } from "lucide-react";
+import touch from "./board-touch.json";
 import { boardIconRows, navigationAnimations, type NavigationKind } from "./navigation-animations";
 
 function SmartSearchIcon({ className, size }: { className?: string; size: number }) {
@@ -26,6 +27,13 @@ export default function NavigationButton({ kind, label, selected, collapsed, onA
 }) {
   const host = useRef<HTMLSpanElement>(null), player = useRef<HTMLSpanElement>(null);
   const animation = useRef<AnimationItem | null>(null);
+  const face = useRef<HTMLSpanElement>(null), ripple = useRef<HTMLSpanElement>(null);
+  const touchPlayer = useRef<AnimationItem | null>(null);
+  const stopPress = () => {
+    face.current?.getAnimations().forEach(effect => effect.cancel());
+    touchPlayer.current?.destroy();
+    touchPlayer.current = null;
+  };
   const Icon = icons[kind];
   useEffect(() => {
     const element = host.current, container = player.current;
@@ -37,17 +45,35 @@ export default function NavigationButton({ kind, label, selected, collapsed, onA
     const rest = () => { instance.goToAndStop(24, true); element.dataset.playing = "false"; };
     const ready = () => { rest(); element.dataset.ready = "true"; };
     const failed = () => { element.dataset.ready = "false"; element.dataset.playing = "false"; };
-    const reduce = () => { if (motion.matches) rest(); };
-    const hidden = () => { if (document.hidden) rest(); };
+    const reduce = () => { if (motion.matches) { rest(); stopPress(); } };
+    const hidden = () => { if (document.hidden) { rest(); stopPress(); } };
     instance.addEventListener("DOMLoaded", ready); instance.addEventListener("complete", rest);
     instance.addEventListener("data_failed", failed); instance.addEventListener("error", failed);
     if (instance.isLoaded) ready();
     motion.addEventListener("change", reduce); document.addEventListener("visibilitychange", hidden);
     return () => { motion.removeEventListener("change", reduce); document.removeEventListener("visibilitychange", hidden);
-      animation.current = null; instance.destroy(); element.dataset.ready = "false"; };
+      stopPress(); animation.current = null; instance.destroy(); element.dataset.ready = "false"; };
   }, [kind]);
-  function activate() {
+  function activate(event: MouseEvent<HTMLButtonElement>) {
     if (!onActivate()) return;
+    if (face.current && ripple.current && !document.hidden && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      stopPress();
+      const rect = event.currentTarget.getBoundingClientRect();
+      const delta = Math.min(.065, 12 / Math.max(rect.width, rect.height));
+      face.current.animate([0, -1, .39, -.09, 0].map((amount, index) => ({
+        transform: `scale(${1 + delta * amount})`, offset: [0, .19, .54, .79, 1][index],
+        easing: "cubic-bezier(.32,0,.65,1)",
+      })), 330);
+      const spot = ripple.current;
+      spot.style.left = (event.detail ? event.clientX - rect.left : rect.width / 2) + "px";
+      spot.style.top = (event.detail ? event.clientY - rect.top : rect.height / 2) + "px";
+      const effect = lottie.loadAnimation({ container: spot, renderer: "svg", loop: false, autoplay: true,
+        animationData: structuredClone(touch), rendererSettings: { focusable: false } });
+      touchPlayer.current = effect;
+      effect.addEventListener("complete", () => {
+        if (touchPlayer.current === effect) { effect.destroy(); touchPlayer.current = null; }
+      });
+    }
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches && !document.hidden && animation.current?.isLoaded) {
       if (host.current) host.current.dataset.playing = "true";
       animation.current.goToAndPlay(0, true);
@@ -55,8 +81,11 @@ export default function NavigationButton({ kind, label, selected, collapsed, onA
   }
   return <button type="button" className={selected ? "active" : ""} onClick={activate} disabled={disabled}
     aria-label={label} title={collapsed ? label : undefined} aria-current={selected ? "page" : undefined}>
+    <span className="nav-press" ref={face}>
     <span className="navigation-icon" data-kind={kind} ref={host} aria-hidden="true">
       <Icon className="navigation-icon-fallback" size={24} /><span className="navigation-icon-player" ref={player} />
     </span><span className="nav-label">{label}{kind === "boards" && <span className="nav-beta-tag">BETA</span>}</span>
+    </span>
+    <span ref={ripple} className="nav-touch" aria-hidden="true" />
   </button>;
 }

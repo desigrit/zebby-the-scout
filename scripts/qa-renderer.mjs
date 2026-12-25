@@ -639,8 +639,10 @@ try {
     // between remote calls can miss this short animation on a busy CI runner.
     await animatedIcon.evaluate((element) => {
       const player = element.querySelector('.navigation-icon-player');
-      const probe = { changed: false, returnedToRest: false };
+      const probe = { changed: false, returnedToRest: false, press: false };
       const observer = new MutationObserver(() => {
+        const button = element.closest("button");
+        if (button.querySelector(".nav-press").getAnimations().length && button.querySelector(".nav-touch svg")) probe.press = true;
         const geometry = window.__zebbyIconGeometry();
         if (geometry !== window.__zebbyRestGeometry) probe.changed = true;
         else if (probe.changed) probe.returnedToRest = true;
@@ -662,6 +664,7 @@ try {
       }));
       throw new Error(`${label} icon did not return to rest: ${JSON.stringify(diagnostic)}`, { cause: error });
     });
+    assert.equal(await page.evaluate(() => window.__zebbyMotionProbe.press), true, "Click animates the icon and label together with a touch ripple");
     assert.equal(await page.evaluate(() => window.__zebbyIconGeometry() === window.__zebbyRestGeometry), true);
     await page.evaluate(() => {
       window.__stopZebbyMotionProbe();
@@ -674,6 +677,8 @@ try {
     await button.focus();
     await page.keyboard.press("Enter");
     assert.equal(await animatedIcon.getAttribute("data-playing"), "false");
+    assert.equal(await button.locator(".nav-press").evaluate(node => node.getAnimations().length), 0);
+    assert.equal(await button.locator(".nav-touch svg").count(), 0);
     await page.emulateMedia({ reducedMotion: "no-preference" });
   }
   for (const control of [page.locator('.sidebar-toggle'), nav.getByRole('button', { name: 'Plan', exact: true }),
@@ -1082,7 +1087,7 @@ try {
   assert.equal(await firstSelector.getAttribute("aria-expanded"), "true");
   await pane.getByRole("button", { name: "Close details", exact: true }).click();
   await firstSelector.press("Space"); await pane.waitFor();
-  assert.equal(await page.getByRole("heading", { name: "Applications", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("heading", { name: "Applications", exact: true }).count(), 1);
   assert.equal(await page.getByRole("button", { name: "Analyze again" }).count(), 0);
   assert.equal(await page.getByRole("button", { name: "Saved copy" }).count(), 0);
   assert.equal(await page.locator(".activity-day").count(), 30);
@@ -1182,6 +1187,8 @@ try {
   await page.getByRole("button", { name: "Hide extra locations" }).click();
   assert.equal(await expanded.isVisible(), false);
   await table.getByRole("button", { name: "Edit Senior Product Manager at Expedia Group" }).click();
+  await table.locator(".editor.ledger-editor").waitFor();
+  await captureSettings("applications-ledger-edit.png", false);
   await assertLocationKeyboard(page.locator(".editor .location-editor"), "Windows Applications");
   const editorStatus = page.locator(".editor").getByRole("button", { name: /^Status,/ });
   await editorStatus.getByText("After recruiter screen", { exact: true }).waitFor();
