@@ -1972,7 +1972,9 @@ try {
   assert.equal(await inlineCheckout.evaluate(element => element.classList.contains("button-primary")), true);
   await captureSettings("credits-empty-windows-light.png", false);
   await assertSettingsLayout("Credits");
-  assert.equal(await emptyCredits.locator(".credit-packs").evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length), 4);
+  const creditColumns = () => emptyCredits.locator(".credit-pack").evaluateAll(packs =>
+    new Set(packs.map(pack => Math.round(pack.getBoundingClientRect().left))).size);
+  assert.equal(await creditColumns(), 4);
   await inlineCheckout.click();
   const inlineCheckoutDialog = page.getByRole("dialog", { name: "Finish checkout in your browser", exact: true });
   await inlineCheckoutDialog.getByRole("alert").filter({ hasText: "Could not reach the credits service. Try again." }).waitFor();
@@ -1986,7 +1988,7 @@ try {
   assert.equal(await emptyCredits.evaluate(element => element.scrollWidth > element.clientWidth), false);
   await captureSettings("credits-empty-mac-dark-narrow.png", false);
   await assertSettingsLayout("Credits");
-  assert.equal(await emptyCredits.locator(".credit-packs").evaluate(element => getComputedStyle(element).gridTemplateColumns.split(" ").length), 2);
+  assert.equal(await creditColumns(), 2);
   await page.setViewportSize({ width: 600, height: 760 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   for (const name of sectionNames) {
