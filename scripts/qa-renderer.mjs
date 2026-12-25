@@ -1087,7 +1087,7 @@ try {
   assert.equal(await firstSelector.getAttribute("aria-expanded"), "true");
   await pane.getByRole("button", { name: "Close details", exact: true }).click();
   await firstSelector.press("Space"); await pane.waitFor();
-  assert.equal(await page.getByRole("heading", { name: "Applications", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("heading", { name: "Applications", exact: true }).count(), 1);
   assert.equal(await page.getByRole("button", { name: "Analyze again" }).count(), 0);
   assert.equal(await page.getByRole("button", { name: "Saved copy" }).count(), 0);
   assert.equal(await page.locator(".activity-day").count(), 30);

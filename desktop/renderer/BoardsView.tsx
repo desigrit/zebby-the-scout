@@ -432,6 +432,7 @@ export default function BoardsView({ onDirtyChange, onPlan }: PlanAction & { onD
     setInspecting(null); setPartial(null);
     setEditing(board); setCompany(board.company); setLinks(board.url); setInstructions(board.instructions || ""); setAdding(false);
   }
+  const cancellable = state.progress.filter(check => check.phase !== "saving");
   const editor = (adding || editing) && <form className="boards-editor ledger-editor" onSubmit={event => void save(event)}
     aria-label={editing ? "Edit board" : "Add boards"}>
     <div className="ledger-board-head">
@@ -442,6 +443,7 @@ export default function BoardsView({ onDirtyChange, onPlan }: PlanAction & { onD
       <button type="button" className="board-icon-action" aria-label="Close editor" onClick={reset} disabled={working}><X size={16} /></button>
     </div>
     <div className="ledger-entry-body">
+      {error && <p className="boards-error" role="alert">{error}</p>}
       <label className="ledger-links"><span className="visually-hidden">{editing ? "Board link" : "Board links"}</span>
         <Link2 size={16} aria-hidden="true" />
         <textarea autoFocus rows={1} value={links} required maxLength={100000}
@@ -469,13 +471,17 @@ export default function BoardsView({ onDirtyChange, onPlan }: PlanAction & { onD
   return <main className="desktop-main boards-page" aria-label="Boards">
     <div className="boards-toolbar"><div className="boards-title" ref={recoveryFocus} tabIndex={-1}><h1>Boards</h1><span className="boards-beta">BETA</span></div>
       {state.filePath && !state.fileMissing && <div className="boards-toolbar-actions">
-        <button type="button" className="button button-secondary" disabled={working || state.dirty || !state.boards.length || state.progress.length > 0}
-          onClick={() => void act(() => window.desktop!.checkBoards())}><RefreshCw size={16} aria-hidden="true" />Check all</button>
+        {state.progress.length > 0
+          ? <button type="button" className="button button-secondary" disabled={working || !cancellable.length}
+              onClick={() => void act(() => Promise.all(cancellable.map(check => window.desktop!.cancelBoardCheck(check.boardId))))}>
+              <Square size={14} aria-hidden="true" />Stop all</button>
+          : <button type="button" className="button button-secondary" disabled={working || state.dirty || !state.boards.length}
+              onClick={() => void act(() => window.desktop!.checkBoards())}><RefreshCw size={16} aria-hidden="true" />Check all</button>}
         <button type="button" className="button button-primary" data-command="new" disabled={working || state.dirty}
           onClick={beginAdd}><Plus size={17} aria-hidden="true" />Add boards</button>
       </div>}
     </div>
-    {!state.fileMissing && (error || state.error) && <p className="boards-error" role="alert">{error || state.error}</p>}
+    {!state.fileMissing && ((!editor && error) || state.error) && <p className="boards-error" role="alert">{!editor && error || state.error}</p>}
     {!state.fileMissing && state.dirty && <div className="boards-save-pending" role="status"><span>Boards changes are waiting to reach your database file.</span>
       <button type="button" className="boards-text-action" disabled={working} onClick={() => void act(() => window.desktop!.retryBoardsSave())}>Retry save</button>
       <button type="button" className="boards-text-action" disabled={working || state.progress.length > 0} onClick={() => void act(() => window.desktop!.saveBoardsRecovery())}>Save recovery copy</button></div>}
@@ -523,7 +529,9 @@ export default function BoardsView({ onDirtyChange, onPlan }: PlanAction & { onD
                     ? <button type="button" className="boards-text-action board-discoveries" aria-label={`${board.newCount} new ${board.newCount === 1 ? "listing" : "listings"}`} aria-expanded={inspecting?.id === board.id}
                         aria-controls={inspecting?.id === board.id ? "board-results-" + board.id : undefined}
                         onClick={event => toggleInspection(board, event.currentTarget)}>{board.newCount} new</button>
-                    : (!board.error || progress) && <span className="board-no-updates">No new</span>}
+                    : (!board.error || progress) && <button type="button" className="boards-text-action board-no-updates"
+                        aria-expanded={inspecting?.id === board.id} aria-controls={inspecting?.id === board.id ? "board-results-" + board.id : undefined}
+                        onClick={event => toggleInspection(board, event.currentTarget)}>No new</button>}
                   {(board.newCount > 0 || review) && <BoardTooltipButton content="Mark as reviewed" label="Mark as reviewed" above
                     className={"board-icon-action board-review-action" + (review === "done" ? " is-reviewed" : "")}
                     disabled={working || state.dirty || Boolean(reviewing)} busy={review === "saving"} onClick={() => void markReviewed(board)}>
@@ -540,8 +548,8 @@ export default function BoardsView({ onDirtyChange, onPlan }: PlanAction & { onD
                 </div>
                 : checkProgress || <div className="board-update-summary"><span role="status">{board.error ? <BoardCheckStatus error={board.error} /> : <span className="board-no-updates">{run?.canResume ? "Check paused" : "Not indexed"}</span>}</span>{partialLink}</div>}
             </div>
-            <div className="board-actions">{progress ? <button id={"board-check-" + board.id} type="button" className="boards-text-action board-check-action" disabled={progress.phase === "saving"}
-              onClick={() => void act(() => window.desktop!.cancelBoardCheck(board.id))}><Square size={13} />Stop check</button>
+            <div className="board-actions">{progress ? <button id={"board-check-" + board.id} type="button" className="boards-text-action board-check-action" aria-label="Stop check" disabled={working || progress.phase === "saving"}
+              onClick={() => void act(() => window.desktop!.cancelBoardCheck(board.id))}><Square size={13} aria-hidden="true" />Stop</button>
               : <button id={"board-check-" + board.id} type="button" className="boards-text-action board-check-action" disabled={working || state.dirty} aria-label={!run?.canResume && !board.error ? "Check for updates" : undefined} onClick={() => { setPartial(null); void act(() => window.desktop!.checkBoards([board.id], run?.canResume ? { resume: true } : undefined)); }}>
                 <RefreshCw size={14} strokeWidth={1.5} aria-hidden="true" />{run?.canResume ? "Resume check" : board.error ? "Retry" : "Check"}</button>}
               {analysis.state.analysisProvider === "credits" && board.error.startsWith(BOARD_CREDIT_MESSAGE) && !progress &&

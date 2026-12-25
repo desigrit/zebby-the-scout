@@ -114,6 +114,12 @@ function matchTone(score: number) {
   return "low";
 }
 
+function MatchScore({ value }: { value: number }) {
+  return <span className={"match-score " + matchTone(value)}>
+    <strong>{value}%</strong><span className="score-track" aria-hidden="true"><span style={{ width: `${value}%` }} /></span>
+  </span>;
+}
+
 function LocationSummary({ value, expanded, disclosureId, onToggle }: {
   value: string; expanded: boolean; disclosureId: string; onToggle: () => void;
 }) {
@@ -155,6 +161,7 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(() => emptyForm());
+  const originalForm = useRef(form);
   const [lookingUp, setLookingUp] = useState(false);
   const [lookupMessage, setLookupMessage] = useState("");
   const [resumeFile, setResumeFile] = useState<File | null>(null);
@@ -232,7 +239,9 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
     requestAnimationFrame(() => descriptionInput.current?.focus());
   }
 
-  const revealForm = useCallback(() => {
+  const revealForm = useCallback((values: FormState) => {
+    originalForm.current = values;
+    setForm(values);
     setDescriptionOpen(false);
     requestAnimationFrame(() => {
       formRef.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
@@ -245,7 +254,6 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
       ? document.activeElement
       : null;
     setEditingId(null);
-    setForm(emptyForm());
     lookupControllerRef.current?.abort();
     lastLookupUrlRef.current = "";
     lastAutofillRef.current = {};
@@ -255,7 +263,7 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
     setResumeFile(null);
     setActionError("");
     setFormOpen(true);
-    revealForm();
+    revealForm(emptyForm());
   }, [revealForm]);
 
   useLayoutEffect(() => {
@@ -473,7 +481,6 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
       ? document.activeElement
       : null;
     setEditingId(item.id);
-    setForm({ ...applicationInput(item), matchStrength: item.matchStrength === null ? "" : String(item.matchStrength) });
     lookupControllerRef.current?.abort();
     lastLookupUrlRef.current = "";
     lastAutofillRef.current = {};
@@ -483,7 +490,13 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
     setResumeFile(null);
     setActionError("");
     setFormOpen(true);
-    revealForm();
+    revealForm({ ...applicationInput(item), matchStrength: item.matchStrength === null ? "" : String(item.matchStrength) });
+  }
+
+  function switchEntry(item: Application) {
+    const changed = resumeFile || (Object.keys(form) as (keyof FormState)[]).some(key => form[key] !== originalForm.current[key]);
+    if (changed && !window.confirm("Discard unsaved changes to this application?")) return;
+    openEditForm(item);
   }
 
   function closeForm() {
@@ -571,14 +584,13 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
         setNotice("Offer received. Congratulations!");
       } else { setNotice(""); savedFeedback(); }
       if (another) {
-        setForm({ ...emptyForm(), resumeId });
         setResumeFile(null);
         lastLookupUrlRef.current = "";
         lastAutofillRef.current = {};
         appliedDateTouchedRef.current = false;
         setLookingUp(false);
         setLookupMessage("");
-        revealForm();
+        revealForm({ ...emptyForm(), resumeId });
       } else restoreFocus();
       if (saved.application.resumeId && saved.application.jobDescription.trim().length >= 80 && saved.application.matchStrength === null) {
         void analyzeMatch(saved.application, true);
@@ -652,7 +664,10 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
           method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ notes: notesDraft }),
         }));
       setApplications((current) => current.map((item) => item.id === application.id ? application : item));
-      if (editingId === application.id) updateField("notes", application.notes);
+      if (editingId === application.id) {
+        originalForm.current = { ...originalForm.current, notes: application.notes };
+        updateField("notes", application.notes);
+      }
       setViewingNotes(null);
       setNotice(""); savedFeedback();
     } catch (error) { setNotesError(error instanceof Error ? error.message : "Notes could not be saved."); }
@@ -687,10 +702,8 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
           disabled={cancellingIds.has(item.id)} title="Cancel analysis"
           aria-label={`Cancel match analysis for ${item.title || "untitled role"} at ${item.company || "unknown company"}`}><X size={15} aria-hidden="true" /></button></>
       : <>{item.matchStrength === null ? <span className="cell-empty">Not analyzed</span> :
-        <span className={"match-score " + matchTone(item.matchStrength)}>
-          <strong>{item.matchStrength}%</strong><span className="score-track" aria-hidden="true"><span style={{ width: `${item.matchStrength}%` }} /></span></span>}
+        <MatchScore value={item.matchStrength} />}
         {item.resumeId && item.jobDescription.trim().length >= 80 && <button className="match-refresh" type="button"
-          disabled={formOpen && editingId === item.id}
           aria-label={`${item.matchStrength === null ? "Analyze" : "Refresh"} match for ${item.title || "untitled role"} at ${item.company || "unknown company"}`}
           title={item.matchStrength === null ? "Analyze match" : "Refresh match"} onClick={() => void analyzeMatch(item)}><RefreshCw size={14} aria-hidden="true" /></button>}</>}
     </div>;
@@ -720,7 +733,7 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
     return <span className="row-actions">
       <button type="button" aria-label={`Notes for ${item.title} at ${item.company}`} title="Notes" disabled={analyzingIds.has(item.id)}
         onClick={() => openNotes(item)}><NotebookPen size={17} aria-hidden="true" /></button>
-      <button type="button" aria-label={`Edit ${item.title} at ${item.company}`} title="Edit" disabled={formOpen || analyzingIds.has(item.id)}
+      <button type="button" aria-label={`Edit ${item.title} at ${item.company}`} title="Edit" disabled={analyzingIds.has(item.id)}
         onClick={() => openEditForm(item)}><Pencil size={17} aria-hidden="true" /></button>
       <button type="button" aria-label={`Delete ${item.title} at ${item.company}`} title="Delete" disabled={analyzingIds.has(item.id)}
         onClick={() => { setDeleteError(""); setConfirmingDelete(item); }}><Trash2 size={17} aria-hidden="true" /></button>
@@ -766,6 +779,25 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
   }
 
   const edited = editingId ? applications.find(item => item.id === editingId) : undefined;
+  function ledgerEntry(item: Application) {
+    const stage = item.interviewType || item.rejectionStage;
+    const running = analyzingIds.has(item.id);
+    return <button key={item.id} type="button" className="ledger-row" disabled={saving || running || savingStatusId === item.id}
+      aria-label={`Edit ${item.title || "untitled role"} at ${item.company || "unknown company"}`}
+      onClick={() => switchEntry(item)}>
+      <span className="ledger-identity">
+        <CompanyLogo company={item.company} />
+        <span><strong>{item.title || "Untitled role"}</strong><small>{item.company || "Company not set"}</small></span>
+      </span>
+      <time dateTime={item.appliedDate || undefined}>{formatDate(item.appliedDate)}</time>
+      {running ? <MatchProgressRing /> : item.matchStrength === null ? <span>Not analyzed</span> :
+        <MatchScore value={item.matchStrength} />}
+      <span className="ledger-status" data-status={item.status}>
+        <span>{item.status}{stage && <small>{stage}</small>}</span>
+      </span>
+    </button>;
+  }
+
   const editor = formOpen && (
     <section className="editor ledger-editor" ref={formRef} aria-label={editingId ? "Edit application" : "Add an application"}>
       <form onSubmit={event => void saveApplication(event)}>
@@ -856,7 +888,7 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
       <main className="main-content" aria-label="Applications">
         <div className="workspace-toolbar">
           <h1>Applications</h1>
-          {formOpen ? !editingId && <button className="text-action" type="button" disabled={saving}
+          {formOpen ? <button className="text-action" type="button" disabled={saving}
             onClick={() => { if (formRef.current?.querySelector("form")?.reportValidity()) void saveApplication(undefined, true); }}>
             <Plus size={16} aria-hidden="true" />Save &amp; add another
           </button> : <button ref={addButtonRef} className="button button-primary" type="button" data-command="new" onClick={openNewForm}>
@@ -939,15 +971,15 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
               <div className="application-list" aria-label="Applications">
                 {formOpen && <div className="ledger-columns" aria-hidden="true"><span>Role and company</span><span>Applied</span><span>Match</span><span>Status</span></div>}
                 {(!editingId || !visibleApplications.some(item => item.id === editingId)) && editor}
-                {visibleApplications.map((item) => editingId === item.id ? <div key={item.id}>{editor}</div> : <article key={item.id}
+                {visibleApplications.map((item) => editingId === item.id ? <div key={item.id}>{editor}</div> : formOpen ? ledgerEntry(item) : <article key={item.id}
                   className={`application-row ${selected?.id === item.id ? "selected" : ""}`}>
                   <div className="application-row-summary">
                     <div className="application-row-main">
                     <button className="application-row-select" type="button"
                       title={`${item.title || "Untitled role"} · ${item.company || "Company not set"}`}
                       aria-label={`View details for ${item.title || "untitled role"} at ${item.company || "unknown company"}`}
-                      aria-expanded={selected?.id === item.id && (compact ? detailsOpen : inspectorOpen && !formOpen)}
-                      aria-controls={selected?.id === item.id && (compact ? detailsOpen : inspectorOpen && !formOpen)
+                      aria-expanded={selected?.id === item.id && (compact ? detailsOpen : inspectorOpen)}
+                      aria-controls={selected?.id === item.id && (compact ? detailsOpen : inspectorOpen)
                         ? compact ? `application-details-${item.id}` : inspectorId : undefined}
                       onClick={() => {
                         setSelectedId(item.id);

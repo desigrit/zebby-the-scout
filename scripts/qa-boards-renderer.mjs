@@ -343,13 +343,15 @@ export async function checkBoardsRenderer(page, nav) {
   await page.locator(".boards-save-pending").waitFor({ state: "hidden" });
   assert.equal(await first.getByRole("button", { name: "Check for updates" }).isEnabled(), true);
   await page.getByRole("button", { name: "Check all", exact: true }).click(); assert.equal((await page.evaluate(() => window.boardsQA.get().progress)).length, 3);
-  await page.evaluate(() => window.boardsQA.set({ progress: [] }));
+  await page.getByRole("button", { name: "Stop all", exact: true }).click();
+  await page.getByRole("button", { name: "Check all", exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.boardsQA.get().progress.length), 0);
   const savedBoards = await page.evaluate(() => structuredClone(window.boardsQA.get().boards));
   await page.evaluate(() => window.boardsQA.set({ boards: window.boardsQA.get().boards.map((board, index) => ({ ...board,
     newCount: 0, error: "", instructions: index === 0
       ? "Only track Product Manager or Senior Product Manager roles. Ignore Principal, Staff, Director, Sr Manager and Group roles. ".repeat(10).trim()
       : index === 2 ? "Look under the Product heading for product manager roles." : "" })) }));
-  await first.locator(".board-instructions-indicator svg").waitFor();
+  await third.locator(".board-instructions-indicator svg").waitFor();
   assert.equal(await page.locator(".board-instructions-indicator svg").count(), 2, "Only boards with instructions have a pencil");
   for (const width of [1550, 1325, 1050, 790]) {
     await page.setViewportSize({ width, height: width === 790 ? 620 : 850 });

@@ -132,6 +132,16 @@ try {
   assert.equal(await page.locator(".resume-field select:visible").inputValue(), resume.id);
   assert.equal(await page.getByPlaceholder("Company name", { exact: true }).inputValue(), "");
   assert.equal(await page.locator("textarea.application-description").inputValue(), "");
+  const previous = page.getByRole("button", { name: "Edit Product Manager at Northstar", exact: true });
+  const nextCompany = page.getByPlaceholder("Company name", { exact: true });
+  await nextCompany.fill("Unsaved");
+  page.once("dialog", dialog => dialog.dismiss());
+  await previous.click();
+  assert.equal(await nextCompany.inputValue(), "Unsaved", "Switching rows protects unfinished work");
+  page.once("dialog", dialog => dialog.accept());
+  await previous.click();
+  await page.getByRole("button", { name: "Save changes", exact: true }).waitFor();
+  assert.equal(await nextCompany.inputValue(), "Northstar");
   await page.getByRole("button", { name: "Close form", exact: true }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   for (const theme of ["light", "dark"]) {
