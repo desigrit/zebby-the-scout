@@ -1055,7 +1055,7 @@ try {
   await jobLink.fill("https://example.org/new-role");
   await jobLink.press("Enter");
   await page.getByText("Details added", { exact: true }).waitFor();
-  assert.equal(await page.getByLabel("Job description", { exact: true }).inputValue(), description);
+  assert.equal(await page.getByRole("textbox", { name: "Job description", exact: true }).inputValue(), description);
   await page.getByRole("combobox", { name: "Resume", exact: true }).selectOption(resume.id);
   await page.getByRole("button", { name: "Save plan", exact: true }).click();
   await page.getByRole("status").filter({ hasText: /^Saved$/ }).waitFor();

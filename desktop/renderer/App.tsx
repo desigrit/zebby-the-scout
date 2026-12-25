@@ -515,7 +515,8 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
             <label className="field"><span>Team</span><input value={draft.team} onChange={(event) => update("team", event.target.value)} placeholder="If listed" /></label>
             <LocationEditor value={draft.locations} onChange={(value) => update("locations", value)} />
           </div>
-          <label className="field"><span>Job description</span><textarea ref={descriptionInput} className="description-area" value={draft.description}
+          <label className="field"><span id="plan-description-label">Job description</span>
+            <textarea aria-labelledby="plan-description-label" ref={descriptionInput} className="description-area" value={draft.description}
             onChange={(event) => update("description", event.target.value)}
             onPaste={(event) => pasteJobDescription(event, (value) => update("description", value))}
             placeholder="Paste job description" maxLength={80000} /></label>
