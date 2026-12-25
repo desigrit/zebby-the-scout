@@ -1,7 +1,6 @@
-import { useEffect, useRef, type MouseEvent } from "react";
+import { useEffect, useRef } from "react";
 import lottie, { type AnimationItem } from "lottie-web/build/player/lottie_light";
 import { BriefcaseBusiness, Settings2 } from "lucide-react";
-import touch from "./board-touch.json";
 import { boardIconRows, navigationAnimations, type NavigationKind } from "./navigation-animations";
 
 function SmartSearchIcon({ className, size }: { className?: string; size: number }) {
@@ -27,12 +26,9 @@ export default function NavigationButton({ kind, label, selected, collapsed, onA
 }) {
   const host = useRef<HTMLSpanElement>(null), player = useRef<HTMLSpanElement>(null);
   const animation = useRef<AnimationItem | null>(null);
-  const face = useRef<HTMLSpanElement>(null), ripple = useRef<HTMLSpanElement>(null);
-  const touchPlayer = useRef<AnimationItem | null>(null);
+  const face = useRef<HTMLSpanElement>(null);
   const stopPress = () => {
     face.current?.getAnimations().forEach(effect => effect.cancel());
-    touchPlayer.current?.destroy();
-    touchPlayer.current = null;
   };
   const Icon = icons[kind];
   useEffect(() => {
@@ -54,25 +50,16 @@ export default function NavigationButton({ kind, label, selected, collapsed, onA
     return () => { motion.removeEventListener("change", reduce); document.removeEventListener("visibilitychange", hidden);
       stopPress(); animation.current = null; instance.destroy(); element.dataset.ready = "false"; };
   }, [kind]);
-  function activate(event: MouseEvent<HTMLButtonElement>) {
+  function activate() {
     if (!onActivate()) return;
-    if (face.current && ripple.current && !document.hidden && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (face.current && !document.hidden && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       stopPress();
-      const rect = event.currentTarget.getBoundingClientRect();
+      const rect = face.current.getBoundingClientRect();
       const delta = Math.min(.065, 12 / Math.max(rect.width, rect.height));
       face.current.animate([0, -1, .39, -.09, 0].map((amount, index) => ({
         transform: `scale(${1 + delta * amount})`, offset: [0, .19, .54, .79, 1][index],
         easing: "cubic-bezier(.32,0,.65,1)",
       })), 330);
-      const spot = ripple.current;
-      spot.style.left = (event.detail ? event.clientX - rect.left : rect.width / 2) + "px";
-      spot.style.top = (event.detail ? event.clientY - rect.top : rect.height / 2) + "px";
-      const effect = lottie.loadAnimation({ container: spot, renderer: "svg", loop: false, autoplay: true,
-        animationData: structuredClone(touch), rendererSettings: { focusable: false } });
-      touchPlayer.current = effect;
-      effect.addEventListener("complete", () => {
-        if (touchPlayer.current === effect) { effect.destroy(); touchPlayer.current = null; }
-      });
     }
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches && !document.hidden && animation.current?.isLoaded) {
       if (host.current) host.current.dataset.playing = "true";
@@ -86,6 +73,5 @@ export default function NavigationButton({ kind, label, selected, collapsed, onA
       <Icon className="navigation-icon-fallback" size={24} /><span className="navigation-icon-player" ref={player} />
     </span><span className="nav-label">{label}{kind === "boards" && <span className="nav-beta-tag">BETA</span>}</span>
     </span>
-    <span ref={ripple} className="nav-touch" aria-hidden="true" />
   </button>;
 }

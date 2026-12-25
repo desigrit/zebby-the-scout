@@ -7,9 +7,6 @@
 .digest-toggle { position: relative; display: inline-flex; gap: 11px; align-items: center; min-height: 30px; text-align: left; font-weight: 550; border-radius: 6px; }
 .digest-toggle .thinking-switch { width: 37px; min-width: 37px; height: 21px; }
 .digest-toggle .thinking-switch::after { width: 15px; height: 15px; }
-.digest-ripple { position: absolute; pointer-events: none; transform: translate(-50%, -50%); width: 56px; height: 56px; }
-.digest-ripple svg [stroke]:not([stroke="none"]) { stroke: var(--accent); }
-.digest-ripple svg [fill]:not([fill="none"]) { fill: var(--accent); }
 .digest-settings fieldset { padding: 0; margin: 14px 0 0; border: 0; min-width: 0; }
 .digest-grid { display: grid; grid-template-columns: minmax(135px, 1fr) minmax(140px, 1fr) minmax(190px, 1.5fr); gap: 14px; }
 .digest-grid .field { grid-column: auto; gap: 6px; margin: 0; }

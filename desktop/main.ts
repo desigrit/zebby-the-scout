@@ -1,7 +1,7 @@
 import { planInstructions, planSchema, matchInstructions, matchSchema } from "./analysis-contracts";
 import { CHATGPT_USAGE_URL } from "../shared/chatgpt-plan";
 import type { ChatGPTService } from "./chatgpt/chatgpt-service";
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, powerMonitor, protocol, safeStorage, screen, shell } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, powerMonitor, protocol, safeStorage, screen, shell } from "electron";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fetchJobPosting } from "../lib/job-fetch";
@@ -1092,7 +1092,16 @@ function createWindow() {
     if (command) { event.preventDefault(); mainWindow?.webContents[command](); }
   });
   mainWindow.webContents.on("context-menu", (_event, params) => {
-    if (!mainWindow || !params.isEditable && !params.selectionText) return;
+    if (!mainWindow) return;
+    const link = params.linkURL;
+    if (!params.isEditable && /^https?:\/\//i.test(link)) {
+      Menu.buildFromTemplate([
+        { label: "Open in browser", click: () => openWebLink(link) },
+        { label: "Copy link", click: () => clipboard.writeText(link) },
+      ]).popup({ window: mainWindow });
+      return;
+    }
+    if (!params.isEditable && !params.selectionText) return;
     const flags = params.editFlags;
     Menu.buildFromTemplate(params.isEditable ? [
       { role: "cut", enabled: flags.canCut }, { role: "copy", enabled: flags.canCopy },

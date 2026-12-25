@@ -548,7 +548,11 @@ try {
   checks.push("Immediate New shortcut during navigation opens the destination form, never the previous page's action");
   await page.locator(".application-list .ledger-editor").waitFor();
   assert.equal(await page.locator(".application-overview").count(), 0);
-  assert.equal(await page.locator(".application-description").isVisible(), false);
+  assert.equal(await page.locator(".application-description").isVisible(), true);
+  assert.equal(await page.locator(".ledger-editor input").first().getAttribute("aria-label"), "Job listing link");
+  assert.equal(await page.getByRole("button", { name: /Save & add another/ }).count(), 0);
+  await page.locator("#listing-url").focus();
+  assert.equal(await page.locator("#listing-url").evaluate(input => getComputedStyle(input).outlineStyle), "none");
   await capture("new-application-full-form");
   assert.equal(await page.getByRole("button", { name: "Save application", exact: true }).evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight), true);
   for (const label of ["Job listing link", "Company", "Job title", "Team", "Date applied", "Match strength", "Job description"]) {

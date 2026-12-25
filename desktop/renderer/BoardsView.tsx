@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import CompanyLogo from "./CompanyLogo";
-import { ArrowRight, Link2, PencilLine, Square, ArrowUpRight, Check, ChevronDown, FolderOpen, LoaderCircle, Pencil, Plus, RefreshCw, X } from "lucide-react";
+import { Link2, PencilLine, ArrowUpRight, Check, ChevronDown, FolderOpen, LoaderCircle, Pencil, Plus, RefreshCw, X } from "lucide-react";
 import { useAnalysisFlow } from "./AnalysisFlow";
 import { BOARDS_MISSING_FILE, BOARD_CREDIT_MESSAGE, type Board, type BoardsState, type BoardListing, type BoardListings, type BoardRunPreview } from "../../shared/boards";
 import { defaultBoardReaderSettings } from "../../shared/board-exploration";
@@ -267,29 +267,34 @@ function BoardRemoveButton({ board, disabled, onRemove }: {
   </>;
 }
 
-export type BoardPlan = { listingUrl: string; company: string; title: string; team: string; locations: string };
-type PlanAction = { onPlan: (role: BoardPlan) => void };
-
-function BoardListingLink({ listing, company, onPlan }: PlanAction & {
-  company: string;
-  listing: Pick<BoardListing, "title" | "url" | "department" | "location"> & { current?: boolean };
-}) {
-  const titleId = useId();
-  const title = boardListingTitle(listing.title || "", listing.url);
-  return <>
-    <a className="board-listing-link" href={listing.url} target="_blank" rel="noopener noreferrer" aria-labelledby={titleId}>
-      <span className="board-listing-copy"><span id={titleId} className="board-listing-title">{title || listing.url}</span>
-        {(listing.department || listing.location) && <span className="board-listing-meta">{[listing.department, listing.location].filter(Boolean).join(" · ")}</span>}</span>
-      {listing.current === false && <span className="board-listing-status">No longer listed</span>}
-      <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" />
-    </a>
-    {listing.current !== false && <button type="button" className="boards-text-action board-plan" aria-label={`Plan ${title || listing.url}`}
-      onClick={() => onPlan({ listingUrl: listing.url, title: title || "", company, team: listing.department || "", locations: listing.location || "" })}>
-      Plan <ArrowRight size={14} aria-hidden="true" /></button>}
-  </>;
+function boardSlug(link: string) {
+  try {
+    const url = new URL(link);
+    const path = url.pathname.split("/").filter(Boolean);
+    const tail = path.at(-1);
+    const slug = tail && !/^(?:[a-z]{2}(?:-[a-z]{2})?|index\.html?)$/i.test(tail)
+      ? decodeURIComponent(tail) : url.hostname.replace(/^www\./, "");
+    const filters = Array.from(url.searchParams)
+      .filter(([key, value]) => /^(?:q|keywords?|query|search|team[s]?|subteam|department|location[s]?|region)$/i.test(key)
+        && value.trim() && !/^[\d,]+$/.test(value))
+      .map(([, value]) => value.replace(/"/g, "").trim());
+    return [...new Set([slug, ...filters])].slice(0, 3).join(" · ");
+  } catch {
+    return "Board link";
+  }
 }
 
-function BoardResultsGroup({ board, filter, onPlan }: PlanAction & { board: Board; filter: "new" | "existing" }) {
+function BoardListingLink({ listing }: { listing: Pick<BoardListing, "title" | "url" | "department" | "location"> & { current?: boolean } }) {
+  const titleId = useId();
+  return <a className="board-listing-link" href={listing.url} target="_blank" rel="noopener noreferrer" aria-labelledby={titleId}>
+    <span className="board-listing-copy"><span id={titleId} className="board-listing-title">{boardListingTitle(listing.title || "", listing.url) || listing.url}</span>
+      {(listing.department || listing.location) && <span className="board-listing-meta">{[listing.department, listing.location].filter(Boolean).join(" · ")}</span>}</span>
+    {listing.current === false && <span className="board-listing-status">No longer listed</span>}
+    <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" />
+  </a>;
+}
+
+function BoardResultsGroup({ board, filter }: { board: Board; filter: "new" | "existing" }) {
   const [offset, setOffset] = useState(0), [retry, setRetry] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; result?: BoardListings; error?: string } | null>(null);
   const heading = useId(), title = filter === "new" ? "New listings" : "Existing listings checked";
@@ -314,7 +319,7 @@ function BoardResultsGroup({ board, filter, onPlan }: PlanAction & { board: Boar
       : !result ? <p className="board-listings-feedback" role="status"><LoaderCircle size={14} className="spin" aria-hidden="true" />Loading listings</p>
       : <>
         {result.listings.length ? <ul className="board-listing-items">{result.listings.map(listing => <li key={listing.key}>
-          <BoardListingLink listing={listing} company={board.company} onPlan={onPlan} />
+          <BoardListingLink listing={listing} />
         </li>)}</ul> : <p className="board-listings-feedback" role="status">{filter === "new" ? "No new listings." : "No existing listings checked."}</p>}
         {result.total > 50 && <div className="board-listings-pagination"><span role="status">{offset + 1}-{Math.min(offset + result.listings.length, result.total)} of {result.total}</span>
           <div><button type="button" className="boards-text-action" disabled={offset === 0} onClick={() => setOffset(value => Math.max(0, value - 50))}>Previous</button>
@@ -323,18 +328,18 @@ function BoardResultsGroup({ board, filter, onPlan }: PlanAction & { board: Boar
   </section>;
 }
 
-function BoardResults({ board, onClose, onPlan }: PlanAction & { board: Board; onClose(): void }) {
+function BoardResults({ board, onClose }: { board: Board; onClose(): void }) {
   const focus = useRef<HTMLElement>(null);
   useEffect(() => { focus.current?.focus({ preventScroll: true }); }, []);
   return <section id={"board-results-" + board.id} className="board-listings" aria-label={board.company + " listings"} ref={focus} tabIndex={-1}
     onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}>
     <button type="button" className="board-icon-action board-listings-close" onClick={onClose} aria-label="Close listings"><X size={17} aria-hidden="true" /></button>
-    <BoardResultsGroup board={board} onPlan={onPlan} filter="new" />
-    <BoardResultsGroup board={board} onPlan={onPlan} filter="existing" />
+    <BoardResultsGroup board={board} filter="new" />
+    <BoardResultsGroup board={board} filter="existing" />
   </section>;
 }
 
-function BoardPartialResults({ board, onClose, onPlan }: PlanAction & { board: Board; onClose(): void }) {
+function BoardPartialResults({ board, onClose }: { board: Board; onClose(): void }) {
   const [preview, setPreview] = useState<BoardRunPreview | null>(null), [error, setError] = useState("");
   const [offset, setOffset] = useState(0);
   const focus = useRef<HTMLElement>(null);
@@ -347,7 +352,7 @@ function BoardPartialResults({ board, onClose, onPlan }: PlanAction & { board: B
     <p className="board-partial-help">Found so far. {board.instructions ? "Tracking instructions will be applied after the full inventory is verified. " : ""}Your last successful check is unchanged.</p>
     {error ? <p role="alert">{error}</p> : !preview ? <p role="status">Loading partial results</p> : <>
       <ul className="board-listing-items">{preview.listings.slice(offset, offset + 50).map(listing => <li key={listing.url}>
-        <BoardListingLink listing={listing} company={board.company} onPlan={onPlan} />
+        <BoardListingLink listing={listing} />
       </li>)}</ul>
       {preview.listings.length > 50 && <div className="board-listings-pagination"><span>{offset + 1}-{Math.min(offset + 50, preview.listings.length)} of {preview.listings.length}</span><div>
         <button type="button" className="boards-text-action" disabled={!offset} onClick={() => setOffset(value => value - 50)}>Previous</button>
@@ -357,7 +362,7 @@ function BoardPartialResults({ board, onClose, onPlan }: PlanAction & { board: B
   </section>;
 }
 
-export default function BoardsView({ onDirtyChange, onPlan }: PlanAction & { onDirtyChange: (dirty: boolean) => void }) {
+export default function BoardsView({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const controls = useBoards(), { state, error, working, act } = controls;
   const [checkedNow, setCheckedNow] = useState(Date.now);
   useEffect(() => {
@@ -386,7 +391,7 @@ export default function BoardsView({ onDirtyChange, onPlan }: PlanAction & { onD
     setPartial(null); inspectionButton.current = button; setInspecting({ id: board.id, filePath: state.filePath });
   }
   function toggleInspection(board: Board, button: HTMLButtonElement) {
-    if (inspecting?.id === board.id && inspectionButton.current === button) closeInspection();
+    if (inspecting?.id === board.id) closeInspection();
     else inspect(board, button);
   }
   function closeInspection() {
@@ -474,7 +479,7 @@ export default function BoardsView({ onDirtyChange, onPlan }: PlanAction & { onD
         {state.progress.length > 0
           ? <button type="button" className="button button-secondary" disabled={working || !cancellable.length}
               onClick={() => void act(() => Promise.all(cancellable.map(check => window.desktop!.cancelBoardCheck(check.boardId))))}>
-              <Square size={14} aria-hidden="true" />Stop all</button>
+              Stop all</button>
           : <button type="button" className="button button-secondary" disabled={working || state.dirty || !state.boards.length}
               onClick={() => void act(() => window.desktop!.checkBoards())}><RefreshCw size={16} aria-hidden="true" />Check all</button>}
         <button type="button" className="button button-primary" data-command="new" disabled={working || state.dirty}
@@ -511,13 +516,22 @@ export default function BoardsView({ onDirtyChange, onPlan }: PlanAction & { onD
           const review = reviewing?.id === board.id ? reviewing.phase : null;
           const checkProgress = progress && <span className="board-progress" role={board.lastCheckedAt ? undefined : "status"} title={progress.message}>
             <LoaderCircle size={13} className="spin" aria-hidden="true" />{board.lastCheckedAt || /thorough|verif|found/i.test(progress.message) ? progress.message : "Indexing"}</span>;
-          return <article key={board.id} className={`board-row${inspecting?.id === board.id || showPartial ? " ledger-expanded" : ""}`} aria-label={board.company}>
+          return <article key={board.id} className={`board-row${inspecting?.id === board.id || showPartial ? " ledger-expanded" : ""}`} aria-label={board.company}
+            data-expandable={Boolean(board.lastCheckedAt)}
+            onClick={event => {
+              const target = event.target;
+              if (!board.lastCheckedAt || !(target instanceof Element) || !event.currentTarget.contains(target)
+                || target.closest("button, a, .board-actions, .board-listings, [role=dialog]")) return;
+              const company = event.currentTarget.querySelector<HTMLButtonElement>(".board-company");
+              if (company) toggleInspection(board, company);
+            }}>
             <div className="board-identity"><CompanyLogo company={board.company} /><div className="board-heading">
               {board.lastCheckedAt ? <button className="board-company" type="button" title={board.company}
+                aria-controls={inspecting?.id === board.id ? "board-results-" + board.id : undefined}
                 aria-expanded={inspecting?.id === board.id} onClick={event => toggleInspection(board, event.currentTarget)}>{board.company}</button>
                 : <strong title={board.company}>{board.company}</strong>}
               {board.instructions?.trim() && <span className="board-instructions-indicator" title={board.instructions}><PencilLine size={14} aria-hidden="true" /><span className="visually-hidden">Custom instructions</span></span>}</div>
-              <a href={board.url} target="_blank" rel="noopener noreferrer" title={board.url}>{board.url.replace(/^https?:\/\/(www\.)?/i, "")}</a></div>
+              <a href={board.url} target="_blank" rel="noopener noreferrer" title={board.url}>{boardSlug(board.url)}</a></div>
             <div className="board-date"><span className="board-mobile-label">Last checked</span>{board.lastCheckedAt
               ? <time dateTime={board.lastCheckedAt} title={new Date(board.lastCheckedAt).toLocaleString()}>{boardLastCheckedLabel(board.lastCheckedAt, checkedNow)}</time>
               : <span>Never checked</span>}</div>
@@ -549,7 +563,7 @@ export default function BoardsView({ onDirtyChange, onPlan }: PlanAction & { onD
                 : checkProgress || <div className="board-update-summary"><span role="status">{board.error ? <BoardCheckStatus error={board.error} /> : <span className="board-no-updates">{run?.canResume ? "Check paused" : "Not indexed"}</span>}</span>{partialLink}</div>}
             </div>
             <div className="board-actions">{progress ? <button id={"board-check-" + board.id} type="button" className="boards-text-action board-check-action" aria-label="Stop check" disabled={working || progress.phase === "saving"}
-              onClick={() => void act(() => window.desktop!.cancelBoardCheck(board.id))}><Square size={13} aria-hidden="true" />Stop</button>
+              onClick={() => void act(() => window.desktop!.cancelBoardCheck(board.id))}>Stop</button>
               : <button id={"board-check-" + board.id} type="button" className="boards-text-action board-check-action" disabled={working || state.dirty} aria-label={!run?.canResume && !board.error ? "Check for updates" : undefined} onClick={() => { setPartial(null); void act(() => window.desktop!.checkBoards([board.id], run?.canResume ? { resume: true } : undefined)); }}>
                 <RefreshCw size={14} strokeWidth={1.5} aria-hidden="true" />{run?.canResume ? "Resume check" : board.error ? "Retry" : "Check"}</button>}
               {analysis.state.analysisProvider === "credits" && board.error.startsWith(BOARD_CREDIT_MESSAGE) && !progress &&
@@ -564,8 +578,8 @@ export default function BoardsView({ onDirtyChange, onPlan }: PlanAction & { onD
               }} />
             </div>
             {inspecting?.id === board.id && <BoardResults key={board.id + ":" + board.lastCheckId}
-              board={board} onPlan={onPlan} onClose={closeInspection} />}
-            {showPartial && <BoardPartialResults key={board.id + ":" + run?.updatedAt} board={board} onPlan={onPlan} onClose={() => { setPartial(null); document.getElementById("board-check-" + board.id)?.focus(); }} />}
+              board={board} onClose={closeInspection} />}
+            {showPartial && <BoardPartialResults key={board.id + ":" + run?.updatedAt} board={board} onClose={() => { setPartial(null); document.getElementById("board-check-" + board.id)?.focus(); }} />}
           </article>;
         })}
       </div>}

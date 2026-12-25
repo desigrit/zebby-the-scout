@@ -690,6 +690,16 @@ test("version 6 applications gain editable notes without losing scores", async (
     const updated = await store.saveApplicationNotes("app-v6", "Spoke with recruiter.");
     assert.equal(updated.notes, "Spoke with recruiter.");
     assert.equal(updated.matchStrength, 82);
+    const inline = await store.saveApplication({ ...updated, originalNotes: updated.notes, notes: "Send references." }, updated.id);
+    assert.equal(inline.notes, "Send references.");
+    assert.equal(inline.matchStrength, 82);
+    await assert.rejects(store.saveApplication({ ...updated, originalNotes: updated.notes, notes: "Stale" }, updated.id),
+      /Notes changed/);
+    assert.equal((await store.saveApplication({ ...updated, title: "Product Lead" }, updated.id)).notes, inline.notes);
+    assert.equal((await store.saveApplication({ ...inline, originalNotes: inline.notes, notes: "" }, updated.id)).notes, "");
+    const added = await store.saveApplication({ title: "Designer", jobDescription: "Design tools", originalNotes: "", notes: "Follow up" });
+    assert.equal(added.notes, "Follow up");
+    assert.equal(added.jobDescription, "Design tools");
     const check = new DatabaseSync(file, { readOnly: true });
     try { assert.equal(check.prepare("PRAGMA user_version").get().user_version, 10); }
     finally { check.close(); }

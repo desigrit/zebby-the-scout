@@ -546,7 +546,7 @@ try {
         await route.fulfill({ status: 500, json: { error: "Could not save status." } }); return; }
       const id = pathname.split("/")[3];
       const input = route.request().postDataJSON();
-      applications = applications.map((item) => item.id === id ? { ...item, ...input, notes: item.notes } : item);
+      applications = applications.map((item) => item.id === id ? { ...item, ...input, notes: input.originalNotes === item.notes ? input.notes : item.notes } : item);
       data = { application: applications.find((item) => item.id === id) };
     } else throw new Error(`Unexpected mock API request: ${method} ${pathname}`);
     await route.fulfill({ json: data });
@@ -601,7 +601,7 @@ try {
   assert.equal(chrome.background, "rgb(248, 246, 243)");
   assert.equal(chrome.drag, "drag");
   assert.equal(chrome.sidebar, chrome.sidebarBody);
-  assert.equal(await page.getByRole("heading", { name: "Plan", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("heading", { name: "Plan", exact: true }).count(), 1);
   // Restoring the database can replace the sidebar between locator resolution
   // and evaluation. Resolve and measure the current node in one browser task.
   const sidebarPosition = await page.evaluate(() => {
@@ -642,7 +642,7 @@ try {
       const probe = { changed: false, returnedToRest: false, press: false };
       const observer = new MutationObserver(() => {
         const button = element.closest("button");
-        if (button.querySelector(".nav-press").getAnimations().length && button.querySelector(".nav-touch svg")) probe.press = true;
+        if (button.querySelector(".nav-press").getAnimations().length) probe.press = true;
         const geometry = window.__zebbyIconGeometry();
         if (geometry !== window.__zebbyRestGeometry) probe.changed = true;
         else if (probe.changed) probe.returnedToRest = true;
@@ -664,7 +664,8 @@ try {
       }));
       throw new Error(`${label} icon did not return to rest: ${JSON.stringify(diagnostic)}`, { cause: error });
     });
-    assert.equal(await page.evaluate(() => window.__zebbyMotionProbe.press), true, "Click animates the icon and label together with a touch ripple");
+    assert.equal(await page.evaluate(() => window.__zebbyMotionProbe.press), true, "Click animates the icon and label together");
+    assert.equal(await button.locator(".nav-touch").count(), 0);
     assert.equal(await page.evaluate(() => window.__zebbyIconGeometry() === window.__zebbyRestGeometry), true);
     await page.evaluate(() => {
       window.__stopZebbyMotionProbe();
@@ -1023,7 +1024,7 @@ try {
     rejectionStage: status === "Rejected" ? stage : null,
   })));
   await nav.getByRole("button", { name: "Applications", exact: true }).click();
-  const showFlow = page.getByRole("button", { name: "Show application flow" });
+  const showFlow = page.getByRole("button", { name: "Switch to application flow" });
   await showFlow.click();
   const flow = page.getByRole("figure", { name: "Application flow, Sankey chart" });
   await flow.getByRole("img", { name: "Applied, 83", exact: true }).waitFor();
@@ -1052,6 +1053,11 @@ try {
     }
     return true;
   }), "Awaiting reply and Rejected do not overlap where they leave Applied");
+  await nav.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("main", { name: "Plan", exact: true }).waitFor();
+  await nav.getByRole("button", { name: "Applications", exact: true }).click();
+  await flow.waitFor();
+  assert.equal(await page.locator(".chart-toggle").getAttribute("title"), "Switch to daily activity");
   await flow.getByRole("img", { name: "Pre-loop, 3", exact: true }).focus();
   await flow.locator("figcaption").getByText("3 of 83 · 4%").waitFor();
   await page.keyboard.press("Escape");
@@ -1108,9 +1114,17 @@ try {
       await menu.getByRole('menuitemradio', { name: status, exact: true }).click();
       return;
     }
-    await menu.getByRole('menuitem', { name: status, exact: true }).click();
+    const branch = menu.getByRole('menuitem', { name: status, exact: true });
+    await branch.click();
+    const submenu = page.getByRole('menu', { name: status, exact: true });
+    await submenu.waitFor();
+    // At the right edge the submenu opens to the left. Radix tracks pointer
+    // direction over the parent item to keep that submenu open during travel.
+    const { width, height } = await branch.boundingBox();
+    const opensLeft = await submenu.getAttribute('data-side') === 'left';
+    await branch.hover({ position: { x: opensLeft ? 8 : width - 8, y: height / 2 } });
     const fallback = status === 'Rejected' ? 'Stage unspecified' : 'Type unspecified';
-    await page.getByRole('menu', { name: status, exact: true }).getByRole('menuitemradio', { name: stage ?? fallback, exact: true }).click();
+    await submenu.getByRole('menuitemradio', { name: stage ?? fallback, exact: true }).click();
   }
   await firstStatus.press('ArrowDown');
   const rejectedBranch = page.getByRole('menuitem', { name: 'Rejected', exact: true });
@@ -1147,7 +1161,7 @@ try {
   await flow.getByRole("img", { name: "Offer received, 1", exact: true }).waitFor();
   await statusFilter.selectOption('All statuses');
   await flow.getByRole("img", { name: "Applied, 11", exact: true }).waitFor();
-  await page.getByRole("button", { name: "Show daily activity" }).click();
+  await page.getByRole("button", { name: "Switch to daily activity" }).click();
   await chooseStatus(firstStatus, 'Applied');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await chooseStatus(firstStatus, 'Offer received');
@@ -1194,18 +1208,29 @@ try {
   await editorStatus.getByText("After recruiter screen", { exact: true }).waitFor();
   await chooseStatus(editorStatus, "Rejected", "After pre-loop");
   await page.getByLabel("Team", { exact: true }).fill("Search & Recommendations");
-  await table.getByRole("button", { name: "Notes for Senior Product Manager at Expedia Group" }).click();
-  const notes = page.getByRole("dialog", { name: "Notes" }).getByRole("textbox", { name: "Notes" });
+  await table.getByRole("button", { name: "Show notes" }).click();
+  const notes = table.getByRole("textbox", { name: "Notes", exact: true });
+  assert.equal(await notes.evaluate(input => input === document.activeElement), true);
   assert.equal(await notes.inputValue(), description);
   await notes.fill(`${description}\n\nRecruiter: Sam`);
-  await captureSettings("notes.png", false);
-  await page.getByRole("button", { name: "Save notes" }).click();
-  await page.getByRole("status").filter({ hasText: /^Saved$/ }).waitFor();
-  assert.equal(applications[0].notes, `${description}\n\nRecruiter: Sam`);
+  await table.getByRole("button", { name: "Hide notes" }).click();
+  assert.equal(await notes.isVisible(), false);
+  await table.getByRole("button", { name: "Show notes" }).click();
+  assert.equal(await notes.inputValue(), `${description}\n\nRecruiter: Sam`);
   await page.getByRole("button", { name: "Save changes" }).click();
   await firstStatus.getByText("After pre-loop", { exact: true }).waitFor();
   await page.getByRole('status').filter({ hasText: /^Saved$/ }).waitFor();
   assert.equal(applications[0].notes, `${description}\n\nRecruiter: Sam`);
+  await table.getByRole("button", { name: "Notes for Senior Product Manager at Expedia Group" }).click();
+  const notesDialog = page.getByRole("dialog", { name: "Notes", exact: true });
+  const dialogNotes = notesDialog.getByRole("textbox", { name: "Notes", exact: true });
+  assert.equal(await dialogNotes.inputValue(), applications[0].notes);
+  const revisedNotes = `${applications[0].notes}\nAsk about the interview panel.`;
+  await dialogNotes.fill(revisedNotes);
+  await captureSettings("notes.png", false);
+  await notesDialog.getByRole("button", { name: "Save notes", exact: true }).click();
+  await notesDialog.waitFor({ state: "hidden" });
+  assert.equal(applications[0].notes, revisedNotes);
   await table.getByRole("button", { name: "Refresh match for Senior Product Manager at Expedia Group" }).click();
   await table.getByRole("status", { name: "Analyzing resume match" }).first().waitFor();
   assert.equal(await table.locator(".match-control").first().innerText(), "");
@@ -1266,7 +1291,7 @@ try {
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
   const provider = page.getByRole("combobox", { name: "Analyze with", exact: true });
   await page.getByRole("main", { name: "Settings", exact: true }).waitFor();
-  assert.equal(await page.getByRole("heading", { name: "Settings", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("heading", { name: "Settings", exact: true }).count(), 1);
   assert.equal(await page.getByText("Preferences for this computer.", { exact: true }).count(), 0);
   assert.equal(await page.getByRole("switch", { name: /logs|errors/i }).count(), 0);
   assert.equal(await page.getByRole("button", { name: "Create database copy", exact: true }).count(), 0);
