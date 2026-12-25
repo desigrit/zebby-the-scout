@@ -1,15 +1,11 @@
 import type { CheerioAPI } from "cheerio";
-
-function jobId(url?: URL) {
-  if (!url || !/(?:^|\.)linkedin\.com$/i.test(url.hostname)) return "";
-  return url.pathname.match(/^\/jobs\/view\/(?:[^/]+-)?(\d+)\/?$/i)?.[1] || "";
-}
+import { linkedInJobId } from "./listing-url.ts";
 
 /** Public LinkedIn job pages can omit JSON-LD and include other jobs inside main. */
 export function linkedInJobContent($: CheerioAPI, source?: URL) {
   const canonical = $('link[rel="canonical"]').first().attr("href") || $('meta[property="og:url"]').first().attr("content");
-  const requested = jobId(source);
-  const listed = canonical && URL.canParse(canonical, source) ? jobId(new URL(canonical, source)) : "";
+  const requested = linkedInJobId(source);
+  const listed = canonical && URL.canParse(canonical, source) ? linkedInJobId(new URL(canonical, source)) : "";
   if (!requested && !listed) return null;
   if (requested && listed && requested !== listed) {
     throw new Error("LinkedIn opened a different job. Paste the original description to continue.");

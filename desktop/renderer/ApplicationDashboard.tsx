@@ -27,7 +27,7 @@ import {
 import type { JobDetails } from "../../lib/job-details";
 import type { Plan } from "../store";
 import { parseLocations } from "../../lib/locations";
-import { normalizedListingUrl } from "../../lib/listing-url";
+import { normalizedListingUrl, unchangedLinkedInDescription } from "../../lib/listing-url";
 import { pasteJobDescription } from "../../lib/job-text-paste";
 import LocationEditor from "./LocationEditor";
 import CompanyLogo from "./CompanyLogo";
@@ -405,7 +405,9 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
         if (text) {
           next.snapshotText = text;
           next.snapshotSource = "page";
-          if (!current.jobDescription.trim()) next.jobDescription = text;
+          if (!current.jobDescription.trim() || (force && unchangedLinkedInDescription(current, current.jobDescription))) {
+            next.jobDescription = text;
+          }
         }
         return next;
       });

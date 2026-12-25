@@ -13,8 +13,16 @@ import {
 } from "../lib/job-details.ts";
 import { descriptionFromHtml, descriptionText, formattedJobText, readListingResponse } from "../lib/job-fetch.ts";
 import { parseLocations, serializeLocations } from "../lib/locations.ts";
+import { unchangedLinkedInDescription } from "../lib/listing-url.ts";
 
 const linkedInUrl = new URL("https://www.linkedin.com/jobs/view/4489133558/?trk=share");
+test("refilling a LinkedIn listing protects edited descriptions and manual entries", () => {
+  const record = { listingUrl: linkedInUrl.href, snapshotText: "Old page with suggestions", snapshotSource: "page" };
+  assert.equal(unchangedLinkedInDescription(record, record.snapshotText), true);
+  assert.equal(unchangedLinkedInDescription(record, "My corrections"), false);
+  assert.equal(unchangedLinkedInDescription({ ...record, snapshotSource: "manual" }, record.snapshotText), false);
+  assert.equal(unchangedLinkedInDescription({ ...record, listingUrl: "https://notlinkedin.com/jobs/view/123" }, record.snapshotText), false);
+});
 const linkedInHtml = `
   <link rel="canonical" href="https://www.linkedin.com/jobs/view/content-discovery-at-roku-4489133558">
   <meta property="og:title" content="Senior Product Manager - Content Discovery at Roku | LinkedIn Jobs">
