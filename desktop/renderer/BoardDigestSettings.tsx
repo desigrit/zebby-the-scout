@@ -19,7 +19,7 @@ function DigestSwitch({ checked, disabled, onChange }: { checked: boolean; disab
   return <button type="button" className="digest-toggle" role="switch" aria-checked={checked}
     aria-controls="digest-options" disabled={disabled} onClick={onChange}>
     <span className="thinking-switch" aria-hidden="true" aria-checked={checked} />
-    Check all boards automatically
+    Automatically check all boards
   </button>;
 }
 

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { openPlanTab, openSettingsSection } from "./qa-navigation.mjs";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -75,11 +76,13 @@ try {
     globalThis.__externalLinks = [];
     shell.openExternal = async (url) => { globalThis.__externalLinks.push(url); };
   });
+  await openPlanTab(page, "Job & resume");
   await page.getByRole("link", { name: "Open listing" }).click();
   await page.waitForTimeout(100);
   assert.deepEqual(await app.evaluate(() => globalThis.__externalLinks),
     ["https://example.org/jobs/senior-product-manager"]);
-  await page.getByRole("heading", { name: "Resume direction" }).scrollIntoViewIfNeeded();
+  await openPlanTab(page, "Match");
+  await page.getByRole("region", { name: "Resume direction" }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(output, "plan-analysis.png") });
   await app.evaluate(() => {
     const originalFetch = globalThis.fetch;
@@ -103,19 +106,22 @@ try {
     };
   });
   await nav.getByRole("button", { name: "Settings" }).click();
-  await page.locator('input[type="password"]').fill("sk-test-only");
-  await page.getByRole("button", { name: "Save API key" }).click();
-  await page.getByText("API key saved on this computer.").waitFor();
+  await openSettingsSection(page, "Analysis");
+  const apiKey = page.getByRole("textbox", { name: "API key", exact: true });
+  await apiKey.fill("sk-test-only");
+  await apiKey.press("Enter");
+  await page.getByRole("button", { name: "Change key", exact: true }).waitFor();
   await nav.getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Refresh analysis" }).click();
-  await page.getByText("Analysis saved. You can edit any part of it.").waitFor();
+  await page.getByRole("status").filter({ hasText: /^Saved$/ }).waitFor();
   const calls = await app.evaluate(() => globalThis.__analysisCalls);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].model, "gpt-6-sol");
+  assert.equal(calls[0].model, "gpt-6.2-sol");
   assert.equal(calls[0].store, false);
   assert.equal(calls[0].input[0].content[0].type, "input_file");
   assert.match(calls[0].input[0].content[1].text, /I help teams find customer needs/);
-  await page.getByText("83%").waitFor();
+  await page.locator(".match-result").getByText("83%").waitFor();
+  await openPlanTab(page, "Resume edits");
   await page.getByText("No wording changes").waitFor();
   const unchangedRationale = page.getByText("The current overview already highlights customer needs", { exact: false });
   await unchangedRationale.waitFor();
@@ -216,20 +222,22 @@ try {
   });
   await nav.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("heading", { name: "Settings", exact: true }).waitFor();
-  await page.getByRole("combobox", { name: "Provider" }).selectOption("ollama");
-  await page.waitForFunction(() => document.querySelector('select')?.value === "ollama");
-  assert.equal(await page.getByRole("combobox", { name: "Provider" }).inputValue(), "ollama");
-  await page.getByRole("combobox", { name: "Model" }).getByRole("option", { name: "qwen3.8:27b" }).waitFor({ state: "attached" });
-  await page.getByRole("button", { name: "Refresh models" }).click();
-  await page.getByText("2 installed models found.", { exact: false }).waitFor();
-  await page.getByRole("combobox", { name: "Model" }).selectOption("qwen3.8:27b");
-  assert.equal(await page.getByRole("combobox", { name: "Model" }).inputValue(), "qwen3.8:27b");
-  await page.getByRole("button", { name: "Save Ollama settings" }).click();
-  await page.getByText("Ollama server and model saved on this computer.").waitFor();
+  await openSettingsSection(page, "Analysis");
+  const provider = page.getByRole("combobox", { name: "Analyze with", exact: true });
+  const model = page.getByRole("combobox", { name: "Model", exact: true });
+  await provider.selectOption("ollama");
+  assert.equal(await provider.inputValue(), "ollama");
+  await model.getByRole("option", { name: "qwen3.8:27b" }).waitFor({ state: "attached" });
+  await page.getByRole("button", { name: "Find models" }).click();
+  assert.equal(await model.getByRole("option", { name: /^qwen/ }).count(), 2);
+  await model.selectOption("qwen3.8:27b");
+  assert.equal(await model.inputValue(), "qwen3.8:27b");
+  await page.waitForFunction(async () => (await window.desktop.state()).ollamaModel === "qwen3.8:27b");
   await page.screenshot({ path: path.join(output, "settings.png") });
   await nav.getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Refresh analysis" }).click();
-  await page.getByText("Analysis saved. You can edit any part of it.").waitFor();
+  await page.getByRole("status").filter({ hasText: /^Saved$/ }).waitFor();
+  await openPlanTab(page, "Resume edits");
   await page.getByText("What changed").waitFor();
   const changedRationale = page.getByText("Light revision: I brought customer evidence", { exact: false });
   await changedRationale.waitFor();
@@ -246,8 +254,10 @@ try {
   assert.match(ollamaCalls[0].messages[1].content, /Product strategy and customer research/);
   assert.match(ollamaCalls[1].messages[1].content, /Product strategy and customer discovery/);
   await nav.getByRole("button", { name: "Settings" }).click();
+  await openSettingsSection(page, "Appearance");
   await page.getByRole("radio", { name: "Dark" }).check();
   await page.locator('html[data-theme="dark"]').waitFor();
+  await openSettingsSection(page, "Your data storage");
   await page.waitForFunction(() => !document.querySelector('.settings-actions button')?.disabled);
   await page.waitForFunction(() => {
     const button = document.querySelector('.settings-actions .button-secondary');
@@ -268,8 +278,10 @@ try {
   await page.waitForTimeout(220);
   await page.screenshot({ path: path.join(output, "applications-dark.png") });
   await nav.getByRole("button", { name: "Settings" }).click();
+  await openSettingsSection(page, "Appearance");
   await page.getByRole("radio", { name: "Light" }).check();
   await page.locator('html[data-theme="light"]').waitFor();
+  await openSettingsSection(page, "Logs");
   assert.equal(await page.getByRole("switch").count(), 0);
   assert.equal(await page.getByRole("button", { name: "Open logs folder", exact: true }).count(), 1);
   const savedSettings = JSON.parse(await readFile(path.join(userData, "settings.json"), "utf8"));
@@ -277,19 +289,20 @@ try {
   assert.equal(savedSettings.captureLogs, undefined);
   await nav.getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "New plan" }).click();
-  await page.getByPlaceholder("https://...").fill("https://example.org/jobs/new-role");
+  assert.equal(await page.getByRole("tab").count(), 0);
+  await page.getByLabel("Job listing link", { exact: true }).fill("https://example.org/jobs/new-role");
   await page.getByPlaceholder("Company name").fill("Second Company");
   await page.getByPlaceholder("Product Manager").fill("Group Product Manager");
-  await page.getByPlaceholder("Read the listing or paste the full job description here.")
+  await page.getByLabel("Job description", { exact: true })
     .fill("This role leads product strategy, customer discovery, and delivery with engineering and design partners.");
-  await page.getByPlaceholder("Paste the overview from your current CV here.")
+  await page.getByLabel("Current summary", { exact: true })
     .fill("I work with teams to build products that help customers.");
-  await page.locator('.plan-upload input[type="file"]').setInputFiles({ name: "Second CV.pdf", mimeType: "application/pdf",
+  await page.locator('.resume-field input[type="file"]').setInputFiles({ name: "Second CV.pdf", mimeType: "application/pdf",
     buffer: simplePdf("Product strategy and customer discovery") });
   await page.getByRole("button", { name: "Save plan" }).click();
-  await page.getByText("Plan saved.").waitFor();
+  await page.getByRole("status").filter({ hasText: /^Saved$/ }).waitFor();
   await page.getByText("Second Company").first().waitFor();
-  assert.equal(await page.getByRole("combobox", { name: "Resume for this role" }).locator("option:checked").textContent(), "Second CV.pdf");
+  assert.equal(await page.getByRole("combobox", { name: "Resume", exact: true }).locator("option:checked").textContent(), "Second CV.pdf");
   assert.equal(errors.length, 0, errors.join("\n"));
   await app.close();
   app = await electron.launch({ executablePath, args: [path.resolve(".")],

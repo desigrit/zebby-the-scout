@@ -14,17 +14,18 @@ const initial: BoardsState = { filePath: "", filename: "", dirty: false, error: 
 const message = (error: unknown) => (error instanceof Error ? error.message : "This action could not be completed. Try again.")
   .replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "");
 
-function useBoards() {
+export function useBoards(enabled = true) {
   const [state, setState] = useState<BoardsState>(initial), [error, setError] = useState(""), [working, setWorking] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const inFlight = useRef(false);
   useEffect(() => {
+    if (!enabled) return;
     let active = true, received = false;
     const remove = window.desktop!.onBoardsChanged(next => { received = true; if (active) { setState(next); setLoaded(true); } });
     void window.desktop!.boardsState().then(next => { if (active && !received) setState(next); }).catch(error => { if (active) setError(message(error)); })
       .finally(() => { if (active) setLoaded(true); });
     return () => { active = false; remove(); };
-  }, []);
+  }, [enabled]);
   async function act(action: () => Promise<unknown>) {
     if (inFlight.current) return false;
     inFlight.current = true; setError(""); setWorking(true);
@@ -100,9 +101,8 @@ function BoardsSavedCopy({ path }: { path?: string }) {
   </div> : null;
 }
 
-export function BoardsDatabaseSettings({ onReady }: { onReady?: () => void }) {
-  const controls = useBoards(), { state, working, error, act } = controls;
-  useLayoutEffect(() => { if (controls.loaded) onReady?.(); }, [controls.loaded, onReady]);
+export function BoardsDatabaseSettings({ controls }: { controls: ReturnType<typeof useBoards> }) {
+  const { state, working, error, act } = controls;
   const recoveryFocus = useRecoveryFocus(state);
   const location = state.filePath || state.expectedPath;
   const busy = working || state.progress.length > 0;
@@ -123,21 +123,31 @@ export function BoardsDatabaseSettings({ onReady }: { onReady?: () => void }) {
       </div>}
       <BoardsSavedCopy path={state.savedCopyPath} />
     </>}
-    <section className="board-reader-settings" aria-label="Board checks">
-      <label className="board-reader-toggle"><input type="checkbox" checked={(state.readerSettings || defaultBoardReaderSettings).automaticThorough}
-        disabled={busy} onChange={event => void act(() => window.desktop!.configureBoardReader({ ...(state.readerSettings || defaultBoardReaderSettings), automaticThorough: event.target.checked }))} />
-        <span>Automatically try a thorough check</span></label>
-      <p className="settings-help">If a page is difficult to read, Zebby uses your selected model to navigate its results and verify them again. This uses additional model allowance or credits.</p>
-      <details><summary>Reading limits</summary><div className="board-reader-limits">
-        <label>Time per attempt<select value={(state.readerSettings || defaultBoardReaderSettings).minutes} disabled={busy}
-          onChange={event => void act(() => window.desktop!.configureBoardReader({ ...(state.readerSettings || defaultBoardReaderSettings), minutes: Number(event.target.value) }))}>
-          {[5, 10, 15, 30].map(value => <option key={value} value={value}>{value} minutes</option>)}</select></label>
-        <label>Model requests per attempt<select value={(state.readerSettings || defaultBoardReaderSettings).modelCalls} disabled={busy}
-          onChange={event => void act(() => window.desktop!.configureBoardReader({ ...(state.readerSettings || defaultBoardReaderSettings), modelCalls: Number(event.target.value) }))}>
-          {[20, 40, 60, 120].map(value => <option key={value} value={value}>{value} requests</option>)}</select></label>
-      </div><p className="settings-help">Checks pause at either limit. Resume uses the same limits for the next attempt and verifies the current page. Saved analysis results are reused when the inputs still match.</p></details>
-    </section>
   </div>;
+}
+
+export function BoardReaderSettings({ controls }: { controls: ReturnType<typeof useBoards> }) {
+  const { state, working, error, act } = controls;
+  const busy = !controls.loaded || working || state.progress.length > 0;
+  const reader = state.readerSettings || defaultBoardReaderSettings;
+  return <section className="board-reader-settings" aria-label="Board checks">
+    <label className="board-reader-toggle">
+      <input type="checkbox" checked={reader.automaticThorough} disabled={busy}
+        onChange={event => void act(() => window.desktop!.configureBoardReader({ ...reader, automaticThorough: event.target.checked }))} />
+      <span className="thinking-switch" aria-hidden="true" aria-checked={reader.automaticThorough} />
+      <span>Automatically try a thorough check</span>
+    </label>
+    <p className="settings-help">For difficult pages, Zebby may use additional model allowance or credits.</p>
+    <ErrorBanner variant="inline" message={error} />
+    <details><summary>Reading limits</summary><div className="board-reader-limits">
+      <label>Time per attempt<select value={reader.minutes} disabled={busy}
+        onChange={event => void act(() => window.desktop!.configureBoardReader({ ...reader, minutes: Number(event.target.value) }))}>
+        {[5, 10, 15, 30].map(value => <option key={value} value={value}>{value} minutes</option>)}</select></label>
+      <label>Model requests per attempt<select value={reader.modelCalls} disabled={busy}
+        onChange={event => void act(() => window.desktop!.configureBoardReader({ ...reader, modelCalls: Number(event.target.value) }))}>
+        {[20, 40, 60, 120].map(value => <option key={value} value={value}>{value} requests</option>)}</select></label>
+    </div><p className="settings-help">Checks pause at either limit. Resume to continue with the same limits.</p></details>
+  </section>;
 }
 
 function companyFromUrl(value: string) {

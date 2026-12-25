@@ -57,8 +57,10 @@ export default function ChatGPTUsage({ jobs, models, working, viewJob }: {
             </span>
             <span className="chatgpt-job-total">{usageLabel}<ChevronDown size={14} aria-hidden="true" /></span>
           </button>
-          <button type="button" className="settings-link chatgpt-run-details" disabled={working}
-            aria-label={`Run details for ${jobLabel(job.name)}`} onClick={() => viewJob(job.id)}>Run details <ArrowUpRight size={15} aria-hidden="true" /></button>
+          <button type="button" className="settings-link chatgpt-run-details" disabled={working} title="Run details"
+            aria-label={`Run details for ${jobLabel(job.name)}`} onClick={() => viewJob(job.id)}>
+            <span>Run details</span><ArrowUpRight size={15} aria-hidden="true" />
+          </button>
           <div className="chatgpt-job-detail" id={detailId} hidden={!expanded}>
               {totals.usage && <TokenBreakdown usage={totals.usage} />}
               {!totals.usage && <p className="settings-help">{usageLabel === "0 tokens" || (usageLabel === "No model request" && reuseCount > 0) ? "No new model request."

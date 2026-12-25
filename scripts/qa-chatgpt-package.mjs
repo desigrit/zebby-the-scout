@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { openSettingsSection } from "./qa-navigation.mjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { _electron } from "playwright-core";
@@ -81,6 +82,7 @@ try {
   assert.equal(identity.name, "Zebby"); assert.equal(path.resolve(identity.profile), profile);
   assert.equal(identity.secureStorage, true); assert.equal(identity.packaged, true);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettingsSection(page, "Analysis");
   assert.equal(await page.getByLabel("Analyze with", { exact: true }).locator('option[value="chatgpt"]').innerText(), "ChatGPT plan");
   await page.getByLabel("Analyze with", { exact: true }).selectOption("chatgpt");
   await page.getByRole("button", { name: "Continue with ChatGPT", exact: true }).waitFor();
@@ -105,6 +107,7 @@ try {
   assert.equal(checked.available, null);
   assert.equal(checked.error, "");
   assert.ok(checked.checkedAt);
+  await openSettingsSection(page, "Updates");
   await page.getByRole("button", { name: "Check for updates", exact: true }).click();
   await page.getByText("Up to date", { exact: true }).waitFor();
   await writeFile(path.join(output, "package-verification.json"), JSON.stringify({ name: identity.name, platform: process.platform, packaged: true, version: state.updates.currentVersion, isolatedProfile: true, secureStorage: true, chatGPTProvider: true, publicUpdater: true, jobUsage: true, runDetailsFolder: true, archivedHistoryPreserved: true, sevenDayHistory: true }, null, 2));

@@ -5,14 +5,20 @@ import { creditUsage } from "../../shared/credit-usage";
 import type { WalletPairing } from "../../shared/wallet-access";
 import SettingsAction from "./SettingsAction";
 import { ErrorBanner } from "./WorkspaceFeedback";
-import { useAnalysisFlow } from "./AnalysisFlow";
+import { CheckoutButton, CreditPackPicker, useAnalysisFlow, warmCreditsService } from "./AnalysisFlow";
 import CreditUsage from "./CreditUsage";
 
-export function CreditsSettings() {
-  const { state, updateState, openCredits } = useAnalysisFlow();
+export function CreditsSettings({ active }: { active: boolean }) {
+  const { state, updateState, openCredits, checkoutPack } = useAnalysisFlow();
   const credits = state.credits, wallet = credits.needsReconnect || credits.stale ? null : credits.wallet;
   const usage = wallet ? creditUsage(wallet) : null;
   const hasCredits = Boolean(wallet && (wallet.purchased || wallet.balance || wallet.used));
+  const [pack, setPack] = useState("starter");
+  const offerPacks = !credits.pendingConnection && !credits.needsReconnect &&
+    (!credits.signedIn || Boolean(wallet)) && !wallet?.balance && !wallet?.reserved;
+  useEffect(() => {
+    if (active && offerPacks) warmCreditsService();
+  }, [active, offerPacks]);
   const [helpOpen, setHelpOpen] = useState(false);
   const helpDialog = useRef<HTMLDialogElement | null>(null), helpOpener = useRef<HTMLButtonElement | null>(null);
   const [error, setError] = useState(""), [notice, setNotice] = useState(""), [working, setWorking] = useState(false);
@@ -141,12 +147,17 @@ export function CreditsSettings() {
         {!credits.error ? <span role="status"><LoaderCircle size={16} className="spin" aria-hidden="true" />Loading credits</span>
           : <p className="settings-help">Could not load your credits.</p>}
         <SettingsAction icon={RefreshCw} busy={working} disabled={!usable} onClick={() => void action(refreshBalance)}>Refresh balance</SettingsAction>
-      </div> : <p className="settings-help credit-empty">No credits found. Buy a pack or restore your existing credits.</p>}
+      </div> : null}
       {credits.pendingConnection && <div className="credit-connection-pending"><p className="settings-help" role="status">Connection interrupted.</p>
         <SettingsAction icon={RefreshCw} busy={working} disabled={!usable} onClick={() => void action(refreshBalance)}>Retry connection</SettingsAction></div>}
+      {offerPacks && <div className="credit-store">
+        <h3><img src="./icon.png" alt="" width="34" height="34" />A little fuel for your next move</h3>
+        <CreditPackPicker pack={pack} setPack={setPack} inline />
+      </div>}
       <div className="credit-settings-links">
-        {!credits.needsReconnect && <button className="settings-link" type="button" aria-haspopup="dialog" disabled={!usable || working} onClick={() => openCredits()}>Buy credits</button>}
+        {!offerPacks && !credits.needsReconnect && <button className="settings-link" type="button" aria-haspopup="dialog" disabled={!usable || working} onClick={() => openCredits()}>Buy credits</button>}
         <button ref={helpOpener} className="settings-link" type="button" aria-haspopup="dialog" disabled={working} onClick={() => setHelpOpen(true)}>Manage credits</button>
+        {offerPacks && <CheckoutButton working={false} disabled={!usable || working} pack={pack} onClick={() => checkoutPack(pack)} />}
       </div>
       {!usable && <ErrorBanner message="Credit wallets need Windows secure storage or Mac Keychain." />}
       {!helpOpen && feedback}

@@ -33,7 +33,7 @@ import type { ReportAnalysisProgress } from "../shared/analysis-progress";
 import { CreditsClient } from "./credits-client";
 import { onlineAnalysis } from "./online-analysis";
 import { OnlineAnalysisError } from "./online-response";
-import { creditModel, DEFAULT_CREDIT_MODEL, onlineModel, validateOnlineThinking, type AnalysisProvider, type AnalysisSource } from "../shared/online-models";
+import { apiKeyModel, creditModel, DEFAULT_API_MODELS, DEFAULT_CREDIT_MODEL, onlineModel, validateOnlineThinking, type AnalysisProvider, type AnalysisSource } from "../shared/online-models";
 import { maskedApiKey, onlineThinkingCapability, selectedThinking, thinkingKey, type ThinkingPreferences } from "../shared/thinking";
 import { writeProfileSettings } from "./settings-persistence";
 import { BoardsStore } from "./boards-store";
@@ -157,12 +157,10 @@ async function loadSettings() {
     try { apiKey = safeStorage.decryptString(Buffer.from(settings.encryptedApiKey, "base64")); }
     catch (error) { apiKey = ""; logDiagnostic("Could not read the saved API key", error); }
   }
-  for (const [field, fallback, provider] of [["openaiModel", "gpt-6.1-sol", "openai"],
-    ["anthropicModel", "claude-sonnet-5-5", "anthropic"], ["creditModel", DEFAULT_CREDIT_MODEL, "credits"]] as const) {
-    try { if (provider !== "credits" && onlineModel(settings[field] || fallback).provider !== provider) throw new Error();
-      if (provider === "credits") creditModel(settings[field] || fallback); else onlineModel(settings[field] || fallback); }
-    catch { settings[field] = fallback; }
-  }
+  settings.openaiModel = apiKeyModel("openai", settings.openaiModel, Boolean(settings.encryptedApiKey));
+  settings.anthropicModel = apiKeyModel("anthropic", settings.anthropicModel, Boolean(settings.encryptedAnthropicKey));
+  try { creditModel(settings.creditModel || DEFAULT_CREDIT_MODEL); }
+  catch { settings.creditModel = DEFAULT_CREDIT_MODEL; }
   if (settings.encryptedAnthropicKey && safeStorage.isEncryptionAvailable()) {
     try { anthropicKey = safeStorage.decryptString(Buffer.from(settings.encryptedAnthropicKey, "base64")); }
     catch (error) { logDiagnostic("Could not read the saved Anthropic key", error); }
@@ -211,7 +209,7 @@ function state() {
     ...(switchingWorkspace?.previous ?? store.status), startupError, hasApiKey: Boolean(apiKey), hasAnthropicKey: Boolean(anthropicKey),
     apiKeyHint: maskedApiKey(apiKey, "openai"), anthropicKeyHint: maskedApiKey(anthropicKey, "anthropic"),
     thinkingLevels: settings.thinkingLevels || {},
-    openaiModel: settings.openaiModel || "gpt-6.1-sol", anthropicModel: settings.anthropicModel || "claude-sonnet-5-5",
+    openaiModel: settings.openaiModel || DEFAULT_API_MODELS.openai, anthropicModel: settings.anthropicModel || DEFAULT_API_MODELS.anthropic,
     credits: creditsClient.state(settings.creditModel || DEFAULT_CREDIT_MODEL),
     analysisProvider: settings.analysisProvider || "ollama",
     ollamaUrl: settings.ollamaUrl || DEFAULT_OLLAMA_URL,
@@ -321,7 +319,7 @@ async function captureListing<T extends { listingUrl?: string; snapshotText?: st
 
 function selectedAnalysis() {
   const provider = settings.analysisProvider || "ollama";
-  const model = provider === "chatgpt" ? chatgpt?.selection.model || "" : provider === "openai" ? settings.openaiModel || "gpt-6.1-sol" : provider === "anthropic" ? settings.anthropicModel || "claude-sonnet-5-5"
+  const model = provider === "chatgpt" ? chatgpt?.selection.model || "" : provider === "openai" ? settings.openaiModel || DEFAULT_API_MODELS.openai : provider === "anthropic" ? settings.anthropicModel || DEFAULT_API_MODELS.anthropic
     : provider === "credits" ? settings.creditModel || DEFAULT_CREDIT_MODEL : provider === "builtin" ? settings.builtInModelId || "" : settings.ollamaModel || "";
   return { provider: settings.analysisProvider || "ollama", ollamaUrl: settings.ollamaUrl || DEFAULT_OLLAMA_URL,
     workspace: store.status.filePath, account: provider === "chatgpt" ? chatgpt?.selection.account || "" : "",
@@ -334,7 +332,7 @@ function selectedAnalysis() {
 function analysisHash(input: unknown) { return createHash("sha256").update(JSON.stringify(input)).digest("hex"); }
 async function tailoringInput(id: string) {
   const plan = store.getPlan(id), resume = plan?.resumeId && store.getResume(plan.resumeId);
-  if (!plan || !resume) throw new Error("Upload a reference resume in the section above.");
+  if (!plan || !resume) throw new Error("Choose a reference resume in Job & resume.");
   if (!plan.matchAnalyzedAt && !plan.keywords.length) throw new Error("Analyze this plan before creating a tailored resume.");
   const reference = await readResumeReference(resume.resume.filename, resume.data);
   const resumeBlocks = reference.blocks;

@@ -1,0 +1,168 @@
+/* Shared text focus. A compound field gets a single rule beneath its controls. */
+:root :is(input:not([type="radio"], [type="checkbox"], [type="file"], [type="range"], [type="button"], [type="submit"]), textarea, select):focus,
+:root :is(.location-editor, .search-field):focus-within {
+  outline: none;
+  caret-color: var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
+}
+:root :is(.location-editor, .search-field):focus-within,
+:root .filter-field select:focus { border-color: var(--line); }
+:root :is(.search-field, .location-editor, .ledger-editor .listing-input-row, .ledger-editor .ledger-links) :is(input, textarea):focus {
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  :root :is(input, textarea, select):focus { border-bottom: 2px solid Highlight; }
+}
+
+.desktop-main.settings-page {
+  container: preferences / inline-size;
+  max-width: 1240px;
+  padding: 24px 24px 48px;
+}
+.settings-layout {
+  --inset: clamp(22px, 3cqi, 44px);
+  display: grid;
+  grid-template-columns: clamp(186px, 22%, 246px) minmax(0, 1fr);
+  column-gap: var(--inset);
+  min-height: min(60vh, 640px);
+}
+.settings-directory {
+  position: sticky;
+  top: 18px;
+  align-self: start;
+  display: grid;
+  gap: 4px;
+  padding-right: 4px;
+}
+.settings-directory button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 41px;
+  padding: 9px 12px;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ink-soft);
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 150ms, color 150ms;
+}
+.settings-directory button:hover { background: var(--surface-hover); color: var(--ink); }
+.settings-directory button[aria-current] { background: var(--accent-wash); color: var(--accent); font-weight: 600; }
+.settings-directory button svg { flex: none; }
+.settings-pane {
+  min-width: 0;
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: var(--inset);
+}
+.settings-pane[hidden] { display: none; }
+.settings-pane .settings-section { display: block; padding: 0; border: 0; }
+.settings-pane .settings-section-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-height: 41px;
+  margin-bottom: 18px;
+}
+.settings-pane .settings-section-heading h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 630;
+  letter-spacing: -.02em;
+}
+.settings-pane .settings-section-heading :is(p, .analysis-guide-link) { margin: 0 0 0 auto; }
+.settings-pane .settings-section-heading p { font-size: 12px; }
+.settings-pane .settings-section-heading.digest-heading { gap: 3px; }
+.settings-pane .database-location {
+  grid-template-columns: 124px minmax(0, 1fr);
+  padding: 16px 0;
+  gap: 5px 20px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  line-height: 1.45;
+}
+.settings-pane .database-location > span { font-size: 13px; color: var(--ink-soft); grid-row: span 2; }
+.settings-pane .database-location code { font-size: 12px; user-select: text; }
+.settings-pane .boards-database { padding: 0; border-block: 1px solid var(--line); }
+.settings-pane .boards-database .settings-actions { margin: 0 0 16px; }
+.settings-pane .settings-content > .boards-database + .settings-actions { margin-top: 22px; }
+.settings-pane .analysis-settings-group { background: none; border: 0; border-radius: 0; }
+.settings-pane .analysis-setting-row { padding-inline: 0; }
+.settings-pane .analysis-setting-label { font-size: 13px; }
+.settings-pane .board-reader-settings { margin-block-start: 24px; padding-block-start: 22px; }
+.settings-pane .board-reader-toggle { position: relative; gap: 11px; min-height: 30px; width: fit-content; font-weight: 550; cursor: pointer; }
+.board-reader-toggle input { position: absolute; opacity: 0; }
+.board-reader-toggle input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 3px; }
+.board-reader-toggle:has(input:disabled) { opacity: .55; cursor: default; }
+.board-reader-toggle .thinking-switch { min-width: 37px; width: 37px; height: 21px; }
+.board-reader-toggle .thinking-switch::after { height: 15px; width: 15px; }
+.settings-pane .board-reader-settings > :is(.settings-help, details) { margin-inline-start: 48px; }
+.settings-pane .board-reader-settings > .settings-help { margin-block: 2px 6px; }
+.settings-pane :is(.board-reader-settings, .credit-estimate-help) summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 12px;
+  padding-block: 5px;
+}
+.settings-pane :is(.board-reader-settings, .credit-estimate-help) summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 185ms ease-out;
+}
+.settings-pane :is(.board-reader-settings, .credit-estimate-help) details[open] > summary::after,
+.settings-pane .credit-estimate-help[open] > summary::after { transform: translateY(1px) rotate(225deg); }
+.credit-store { container: packs / inline-size; }
+.credit-store h3 {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0 0 22px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -.015em;
+}
+.credit-store .credit-packs { min-width: 0; }
+.credit-store .credit-estimate-model { white-space: normal; }
+.credit-store .credit-pack { padding: 16px 14px; }
+.credit-store .settings-help { margin-top: 16px; }
+.credit-store .credit-estimate-help { margin-top: 4px; }
+.settings-pane .credit-settings-links .button { margin-inline-start: auto; }
+@container packs (max-width: 747px) {
+  .credit-store .credit-packs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container packs (max-width: 335px) {
+  .credit-store .credit-packs { grid-template-columns: minmax(0, 1fr); }
+}
+@container preferences (max-width: 750px) {
+  .settings-layout { --inset: 16px; grid-template-columns: 162px minmax(0, 1fr); }
+  .settings-directory button { gap: 8px; padding-inline: 8px; font-size: 12.5px; }
+  .settings-pane .database-location { grid-template-columns: minmax(0, 1fr); }
+  .settings-pane .database-location > span { grid-row: auto; font-size: 12px; }
+}
+@container preferences (max-width: 520px) {
+  .settings-layout { display: block; }
+  .settings-directory { position: static; display: flex; flex-wrap: wrap; margin-bottom: 16px; }
+  .settings-directory button { min-height: 34px; padding-block: 6px; }
+  .settings-pane { padding: 12px 0 0; border: 0; border-top: 1px solid var(--line); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .settings-pane:not([hidden]) { animation: settings-enter 265ms cubic-bezier(.16, 1, .3, 1); }
+}
+@keyframes settings-enter {
+  from { transform: translateY(12px); opacity: 0; }
+  75% { opacity: 1; }
+  to { transform: none; opacity: 1; }
+}

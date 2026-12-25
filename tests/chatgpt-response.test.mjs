@@ -49,6 +49,19 @@ test("model catalog is account supplied and filters hidden models and unsupporte
     supported_reasoning_levels: [{ effort: "medium" }, { effort: "high" }, { effort: "invalid" }], default_reasoning_level: "high" },
   { slug: "hidden", display_name: "Hidden", visibility: "hide" }] }), [{ id: "chosen", name: "Chosen", thinking: ["medium", "high"], defaultThinking: "high", vision: true }]);
 });
+test("ChatGPT preserves the account's order and effort choices independently of API key defaults", () => {
+  const models = parseModels({ models: [
+    { slug: "gpt-6.1-terra", display_name: "GPT-6.1 Terra", visibility: "list", supported_reasoning_levels: ["none", "medium"] },
+    { slug: "gpt-6.2-sol", display_name: "GPT-6.2 Sol", visibility: "hide" },
+    { slug: "gpt-6.3-astra", display_name: "GPT-6.3 Astra", visibility: "list", supported_reasoning_levels: [{ effort: "high" }, { effort: "max" }], default_reasoning_level: "max" },
+  ] });
+  assert.deepEqual(models.map(model => model.id), ["gpt-6.1-terra", "gpt-6.3-astra"]);
+  assert.deepEqual(models[0].thinking, ["none", "medium"]);
+  assert.deepEqual(models[1].thinking, ["high", "max"]);
+  const request = chatGPTRequest({ model: models[1].id, thinking: models[1].defaultThinking, input: {}, instructions: "Analyze", name: "match", schema });
+  assert.equal(request.model, "gpt-6.3-astra");
+  assert.equal(request.reasoning.effort, "max");
+});
 
 const measured = (item = complete()) => ({ ...item, response: { ...item.response, id: "resp_measured", model: "selected-model",
   usage: { input_tokens: 120, output_tokens: 40, total_tokens: 160, input_tokens_details: { cached_tokens: 80, cache_write_tokens: 10 }, output_tokens_details: { reasoning_tokens: 25 } } } });

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, ArrowUpRight, Check, FileText, FolderOpen,
-  LoaderCircle, Monitor, Moon, Plus, RefreshCw, RotateCw, Search, Sparkles, Sun, Trash2 } from "lucide-react";
+  LoaderCircle, Monitor, Moon, Pencil, Plus, RefreshCw, RotateCw, Search, Sparkles, Sun, Trash2, WandSparkles } from "lucide-react";
 import ApplicationDashboard from "./ApplicationDashboard";
-import BoardsView, { BoardsDatabaseSettings } from "./BoardsView";
+import BoardsView, { BoardReaderSettings, BoardsDatabaseSettings, useBoards } from "./BoardsView";
 import BoardDigestSettings from "./BoardDigestSettings";
 import LocationEditor from "./LocationEditor";
 import ResumePicker from "./ResumePicker";
@@ -20,13 +20,16 @@ import { useTabTransition } from "./useTabTransition";
 import { AnalysisFlowProvider, SidebarCredits, useAnalysisFlow } from "./AnalysisFlow";
 import { CreditsSettings } from "./CreditsSettings";
 import { onlineModel } from "../../shared/online-models";
-import PlanRecommendations from "./PlanRecommendations";
+import CompanyLogo from "./CompanyLogo";
+import PlanMatch from "./PlanMatch";
+import "./plan-reading.css";
 import PlanAnalysisProgress from "./PlanAnalysisProgress";
 import { BackgroundAnalysisProvider, useBackgroundAnalysis } from "./BackgroundAnalysis";
 import { jobRunning } from "./analysis-jobs";
 import NavigationButton from "./NavigationButton";
 import UpdateButton from "./UpdateButton";
 import SettingsAction from "./SettingsAction";
+import { Coins, Database, Download, Palette, PanelsTopLeft, ScrollText } from "lucide-react";
 import { LOCAL_MODELS } from "../local-model-catalog";
 import { importanceForTerms } from "../plan-importance";
 import { useInteractiveScrollbars, useWorkspaceShortcuts } from "./useWorkspaceShortcuts";
@@ -57,9 +60,9 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong. Try again.";
 }
 
-function formatUpdated(value: string) {
-  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(value));
-}
+const planDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+const planTabs = [["match", "Match"], ["job", "Job & resume"], ["edits", "Resume edits"]] as const;
+type PlanTab = typeof planTabs[number][0];
 
 function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady, onDirtyChange, initialSelectedId, onSelectionChange, onApplied }: {
   analysisProvider: DesktopState["analysisProvider"]; ollamaModel: string;
@@ -69,10 +72,16 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
   onApplied: (application: Application, created: boolean) => void;
 }) {
   const savedFeedback = useSavedFeedback();
-  const retryAction = useRef<() => void>(() => undefined);
+  const retryAction = useRef<"plan" | "resume" | (() => void)>(() => undefined);
   const [listingMessage, setListingMessage] = useState("");
+  const [planTab, setPlanTab] = useState<PlanTab | null>(null);
+  const [topic, setTopic] = useState<"keywords" | "themes">("keywords");
+  const documentScroll = useRef<HTMLDivElement>(null);
+  const listingInput = useRef<HTMLInputElement>(null);
+  const summaryInput = useRef<HTMLTextAreaElement>(null);
   const descriptionInput = useRef<HTMLTextAreaElement>(null);
   const tailoringSection = useRef<HTMLDivElement>(null);
+  const progressSlot = useRef<HTMLDivElement>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [resumeFile, setResumeFile] = useState<File | null>(null);
@@ -89,9 +98,6 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
   const { jobs } = useBackgroundAnalysis();
   const resumeProgress = selectedId ? jobs.get({ kind: "resume", id: selectedId }) : undefined;
   const tailoring = jobRunning(resumeProgress);
-  useLayoutEffect(() => {
-    if (tailoring) tailoringSection.current?.scrollIntoView({ block: "end", behavior: "instant" });
-  }, [tailoring]);
   const analysisProgress = tailoring ? resumeProgress : selectedId ? jobs.get({ kind: "plan", id: selectedId }) : undefined;
   const analyzing = jobRunning(analysisProgress);
   const cancelling = Boolean(analysisProgress?.cancelling);
@@ -105,10 +111,24 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
 
   const listingController = useRef<AbortController | null>(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(savedDraft) || Boolean(resumeFile);
-  const navigatingBusy = reading || saving || preparing || moving;
+  const navigatingBusy = loading || reading || saving || preparing || moving;
   const busy = navigatingBusy || analyzing;
   const selectedPlan = plans.find((plan) => plan.id === selectedId);
-  const hasAnalysis = Boolean(selectedPlan && (selectedPlan.matchAnalyzedAt || selectedPlan.keywords.length));
+  // Older plans can have suggestions or files without a current match score.
+  const hasAnalysis = Boolean(selectedPlan && (selectedPlan.matchStrength != null || selectedPlan.matchAnalyzedAt ||
+    selectedPlan.keywords.length || selectedPlan.themes.length || selectedPlan.overview || selectedPlan.tailoredResume));
+  const activeTab = !hasAnalysis ? "job" : planTab ?? (analyzing && !tailoring ? "job" : "match");
+  useLayoutEffect(() => {
+    if (documentScroll.current) documentScroll.current.scrollTop = 0;
+  }, [selectedId, activeTab]);
+  useLayoutEffect(() => {
+    if (error && documentScroll.current) documentScroll.current.scrollTop = 0;
+  }, [error]);
+  useLayoutEffect(() => {
+    if (!analyzing) return;
+    const target = activeTab === "job" ? progressSlot.current : tailoring ? tailoringSection.current : null;
+    target?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [analyzing, tailoring, activeTab, selectedId]);
   const hasResumeReference = Boolean(resumeFile || resumes.some(resume => resume.id === draft.resumeId));
   const jobIsCurrent = selectedPlan &&
     (["listingUrl", "company", "title", "team", "locations", "description"] as const)
@@ -126,9 +146,12 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
     ? selectedPlan.overviewRationale : "";
   const overviewUnchanged = draft.overview.trim().replace(/\s+/g, " ") ===
     draft.currentOverview.trim().replace(/\s+/g, " ");
-  const canAnalyze = Boolean(draft.listingUrl &&
-    (draft.resumeId || resumeFile) &&
-    draft.description.trim().length >= 100);
+  const canAnalyze = Boolean(draft.listingUrl.trim() && hasResumeReference && draft.description.trim().length >= 100);
+  // Saving a changed source clears the timestamp. Tailoring can still use retained keywords.
+  const tailoringRequirement = !hasResumeReference ? "Choose a reference resume in Job & resume."
+    : !canAnalyze ? "Add a job link and a description of at least 100 characters in Job & resume."
+    : !(matchIsCurrent && selectedPlan.matchAnalyzedAt) && !draft.keywords.some(term => term.trim())
+      ? "Analyze this plan before creating a tailored resume." : "";
 
   useEffect(() => { onDirtyChange(dirty); return () => onDirtyChange(false); }, [dirty, onDirtyChange]);
   useEffect(() => { if (!loading) onSelectionChange(selectedId); }, [loading, selectedId, onSelectionChange]);
@@ -137,7 +160,7 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
     let active = true;
     const receive = () => { if (!active) return;
     for (const job of jobs.snapshot()) {
-      if (job.kind === "match" || jobRunning(job) || handledResults.current.has(job.requestId)) continue;
+      if ((job.kind !== "plan" && job.kind !== "resume") || jobRunning(job) || handledResults.current.has(job.requestId)) continue;
       handledResults.current.add(job.requestId);
       const plan = job.result?.plan;
       if (plan) {
@@ -145,24 +168,21 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
         if (selectedId === plan.id && (!selectedPlan || selectedPlan.updatedAt <= plan.updatedAt)) {
           setDraft(inputFromPlan(plan)); setSavedDraft(inputFromPlan(plan)); setLastCurrentOverview(plan.currentOverview);
+          if (job.kind === "plan") { setPlanTab("match"); setTopic("keywords"); }
         }
       }
       if (selectedId === job.id) {
         setError(job.error);
         setNotice("");
         if (job.status === "succeeded") savedFeedback();
-        if (job.error) retryAction.current = () => {
-          setError("");
-          void jobs.start({ kind: job.kind, id: job.id }, { modelLabel: job.modelLabel,
-            prepare: (signal) => analysisFlow.prepare({ kind: job.kind, id: job.id }, signal) });
-        };
+        if (job.error) retryAction.current = job.kind;
       }
     } };
     const unsubscribe = jobs.subscribe(receive);
     // Replay results that finished while this page was closed or loading.
     queueMicrotask(receive);
     return () => { active = false; unsubscribe(); };
-  }, [jobs, loading, selectedId, selectedPlan, savedFeedback, analysisFlow]);
+  }, [jobs, loading, selectedId, selectedPlan, savedFeedback]);
 
   const loadPlans = useCallback(() => {
     setLoading(true); setError("");
@@ -190,11 +210,21 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
   }, [listingMessage]);
 
   const visiblePlans = useMemo(() => plans.filter((plan) =>
-    `${plan.title} ${plan.company} ${plan.listingUrl}`.toLowerCase().includes(filter.toLowerCase())), [plans, filter]);
+    `${plan.title} ${plan.company} ${plan.team} ${plan.locations} ${plan.listingUrl}`.toLowerCase().includes(filter.trim().toLowerCase())), [plans, filter]);
+
+  function openPanel(tab: PlanTab, field?: "summary" | "description") {
+    setPlanTab(tab);
+    if (field) requestAnimationFrame(() => (field === "summary" ? summaryInput : descriptionInput).current?.focus());
+    else document.getElementById(`plan-tab-${tab}`)?.focus({ preventScroll: true });
+  }
 
   function update<K extends keyof PlanInput>(key: K, value: PlanInput[K]) {
     if (analyzing) return;
     if (selectedId) jobs.dismiss({ kind: "plan", id: selectedId });
+    if (typeof retryAction.current === "string") {
+      if (selectedId && retryAction.current === "resume") jobs.dismiss({ kind: "resume", id: selectedId });
+      setError("");
+    }
     setDraft((current) => {
       if (key === "listingUrl" && value !== current.listingUrl) {
         listingController.current?.abort();
@@ -212,14 +242,19 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
     if (dirty && !window.confirm("Discard unsaved changes to this plan?")) return;
     listingController.current?.abort();
     setSelectedId(plan?.id || null);
+    setPlanTab(null); setTopic("keywords");
+    if (!plan) {
+      setFilter("");
+      requestAnimationFrame(() => listingInput.current?.focus());
+    }
     setPlanListExpanded(false);
     setDraft(plan ? inputFromPlan(plan) : emptyPlan(lastCurrentOverview));
     setSavedDraft(plan ? inputFromPlan(plan) : emptyPlan(lastCurrentOverview));
     setResumeFile(null);
-    const job = plan ? jobs.snapshot().filter(job => job.id === plan.id && job.kind !== "match").sort((a,b) => b.startedAt-a.startedAt)[0] : undefined;
+    const job = plan ? jobs.snapshot().filter(job => job.id === plan.id && (job.kind === "plan" || job.kind === "resume")).sort((a,b) => b.startedAt-a.startedAt)[0] : undefined;
     setError(job?.error || "");
     setNotice(""); setListingMessage("");
-    if (job?.error) retryAction.current = () => void analyze(job.kind === "resume");
+    if (job?.error) retryAction.current = job.kind === "resume" ? "resume" : "plan";
   }
 
   const readListing = useCallback(async (url: string) => {
@@ -262,7 +297,7 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
     const url = draft.listingUrl.trim();
     if (!/^https:\/\//i.test(url) || draft.snapshotText ||
         (selectedId && savedDraft.listingUrl === url)) return;
-    const timer = window.setTimeout(() => void readListing(url), 650);
+    const timer = window.setTimeout(() => { if (!listingController.current) void readListing(url); }, 650);
     return () => window.clearTimeout(timer);
   }, [draft.listingUrl, draft.snapshotText, selectedId, savedDraft.listingUrl, readListing]);
 
@@ -329,9 +364,9 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
   }
 
   async function analyze(tailor = false) {
-    if (busy || !canAnalyze) return;
+    if (busy || !canAnalyze || (tailor && tailoringRequirement)) return;
     setError(""); setNotice("");
-    retryAction.current = () => void analyze(tailor);
+    retryAction.current = tailor ? "resume" : "plan";
     setPreparing(true);
     try {
       const saved = dirty || !selectedId ? await save() : selectedPlan;
@@ -340,15 +375,23 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
       const modelLabel = analysisProvider === "chatgpt" ? `ChatGPT plan · ${analysisFlow.state.chatgpt?.models.find(m => m.id === analysisFlow.state.chatgpt?.model)?.name || "Selected model"}` : analysisProvider === "ollama" ? ollamaModel || "Ollama" : analysisProvider === "builtin"
         ? builtInModel?.name || "Local model" : onlineModel(analysisProvider === "credits" ? analysisFlow.state.credits.model
           : analysisProvider === "anthropic" ? analysisFlow.state.anthropicModel : analysisFlow.state.openaiModel).name;
-      retryAction.current = () => void analyze(tailor);
       const source = { kind: tailor ? "resume" as const : "plan" as const, id: saved.id };
+      retryAction.current = source.kind;
       void jobs.start(source, { modelLabel, prepare: (signal) => analysisFlow.prepare(source, signal) });
     } catch (cause) { setError(errorText(cause)); }
     finally { setPreparing(false); }
   }
 
+  function retryPlanAction() {
+    // A running job can finish while another plan is selected. Use this render's selection and edits.
+    const action = retryAction.current;
+    if (typeof action === "function") action();
+    else void analyze(action === "resume");
+  }
+
   async function cancelAnalysis() {
     if (!selectedId) return;
+    setPlanTab(activeTab);
     retryAction.current = () => void cancelAnalysis();
     try { await jobs.cancel({ kind: tailoring ? "resume" : "plan", id: selectedId }); }
     catch (cause) { setError(errorText(cause)); }
@@ -366,6 +409,7 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
       setPlans(remaining);
       const next = remaining[0] || null;
       setSelectedId(next?.id || null);
+      setPlanTab(null); setTopic("keywords"); setListingMessage("");
       setDraft(next ? inputFromPlan(next) : emptyPlan(lastCurrentOverview));
       setSavedDraft(next ? inputFromPlan(next) : emptyPlan(lastCurrentOverview));
       setResumeFile(null);
@@ -373,80 +417,120 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
     } catch (cause) { setError(errorText(cause)); }
   }
 
+  const progress = analyzing && analysisProgress && <PlanAnalysisProgress key={analysisProgress.requestId}
+    task={tailoring ? "resume" : "analysis"} stage={analysisProgress.stage} startedAt={analysisProgress.startedAt} />;
+  const cancel = analyzing && <button className="button button-secondary" type="button" onClick={() => void cancelAnalysis()}
+    disabled={cancelling || analysisProgress?.stage === "saving"}>Cancel</button>;
+  const roleDetails = [draft.company, draft.team, draft.locations].filter(Boolean).join(" · ");
+
   return <main className="desktop-main plan-page" aria-label="Plan">
     <div className="workspace-toolbar">
       <h1>Plan</h1>
       <button className="button button-secondary plan-rail-toggle" type="button" data-command="search-toggle"
         aria-expanded={planListExpanded} aria-controls="saved-plan-list" disabled={navigatingBusy}
         onClick={() => setPlanListExpanded((value) => !value)}><FileText size={16} aria-hidden="true" /> Saved plans ({plans.length})</button>
-      <button className="button button-primary" type="button" data-command="new" onClick={() => choose(null)} disabled={navigatingBusy}>
+      <button className="button button-secondary" type="button" data-command="new" onClick={() => choose(null)} disabled={navigatingBusy}>
         <Plus size={18} aria-hidden="true" /> New plan
       </button>
     </div>
     <div className={`plan-layout${planListExpanded ? " plans-open" : ""}`}>
       <aside className="plan-list" id="saved-plan-list" aria-label="Saved plans">
-        <div className="plan-list-head"><h2>Saved plans</h2><span>{plans.length}</span></div>
         <label className="search-field plan-search"><Search size={16} aria-hidden="true" />
           <span className="visually-hidden">Search plans</span>
-          <input data-command="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Search plans" />
+          <input data-command="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Search plans"
+            onKeyDown={(event) => { if (event.key === "Escape") setFilter(""); }} />
         </label>
         {loading && <p className="rail-note">Loading plans...</p>}
         {!loading && plans.length === 0 && <div className="plan-rail-empty"><FileText size={21} aria-hidden="true" />
           <p>Your saved plans will appear here.</p></div>}
         {!loading && plans.length > 0 && visiblePlans.length === 0 && <p className="rail-note">No plans match this search.</p>}
-        <div className="plan-items">{visiblePlans.map((plan) => <button key={plan.id} type="button"
-          className={`plan-item ${selectedId === plan.id ? "selected" : ""}`}
-          onClick={() => choose(plan)} disabled={navigatingBusy} aria-current={selectedId === plan.id ? "page" : undefined}>
-          <strong>{plan.title || "Untitled role"}{jobs.snapshot().some(job => job.kind !== "match" && job.id === plan.id && jobRunning(job)) &&
-            <LoaderCircle size={13} className="spin plan-item-progress" aria-label="Analysis in progress" />}</strong>
-          <span className="plan-item-meta"><span>{plan.company || new URL(plan.listingUrl).hostname}</span><small>Edited {formatUpdated(plan.updatedAt)}</small></span>
-        </button>)}</div>
+        <div className="plan-items">{visiblePlans.map((plan, index) => {
+          const current = selectedId === plan.id;
+          const company = plan.company || new URL(plan.listingUrl).hostname;
+          const edited = `Edited ${planDate.format(new Date(plan.updatedAt))}`;
+          const title = plan.title || plan.team || "Untitled role";
+          const score = current ? matchStrength : plan.matchStrength;
+          const running = jobs.snapshot().some(job => job.kind !== "match" && job.id === plan.id && jobRunning(job));
+          return <Fragment key={plan.id}>
+            {!filter.trim() && (index === 0 || index === 2) && <h2>{index === 0 ? "Recent" : "Earlier"}</h2>}
+            <button type="button" className={`plan-item${current ? " selected" : ""}`}
+              title={`${company} · ${title} · ${edited}`} aria-current={current ? "page" : undefined}
+              onClick={() => choose(plan)} disabled={navigatingBusy}>
+              <CompanyLogo company={company} />
+              <span className="plan-identity"><strong>{company}</strong>
+                <span className="plan-item-meta"><span>{title}</span><small>{edited}</small></span>
+              </span>
+              {running ? <LoaderCircle size={14} className="spin plan-item-progress" aria-label="Analysis in progress" />
+                : score != null && <span className="plan-item-score">{score}%</span>}
+            </button>
+          </Fragment>;
+        })}</div>
       </aside>
 
-      <form className="plan-editor" onSubmit={saveClick}>
-        <div className="plan-editor-head"><div><h2>{draft.title || "New plan"}</h2>
-          {(draft.company || draft.team) && <p>{[draft.company, draft.team].filter(Boolean).join(" · ")}</p>}</div>
-          <span className={`save-state ${dirty ? "unsaved" : ""}`}>{dirty ? "Unsaved changes" : ""}</span>
+      <form className="plan-editor" id="plan-editor" onSubmit={saveClick}>
+        <div className="plan-document-scroll" ref={documentScroll}>
+        <div className="plan-editor-head">
+          {draft.company && <CompanyLogo company={draft.company} />}
+          <div className="plan-identity"><h2>{draft.title || (hasAnalysis ? "Untitled role" : "Job & resume")}</h2>
+            {roleDetails && <p>{roleDetails}</p>}</div>
+          {hasAnalysis && activeTab !== "job" && <button type="button" className="plan-edit"
+            aria-label="Edit job and resume" title="Edit job and resume" onClick={() => openPanel("job")}><Pencil size={16} /></button>}
         </div>
-        <div className="plan-document-scroll">
-        <AnalysisErrorBanner message={error} retry={() => retryAction.current()} busy={busy} />
+        {hasAnalysis && <div className="plan-tabs" role="tablist" aria-label="Plan sections">
+          {planTabs.map(([id, label], index) => <button key={id} type="button" role="tab" id={`plan-tab-${id}`}
+            aria-selected={activeTab === id} tabIndex={activeTab === id ? 0 : -1} aria-controls="plan-content"
+            onClick={() => setPlanTab(id)} onKeyDown={(event) => {
+              const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: planTabs.length - 1 }[event.key];
+              if (next === undefined) return;
+              event.preventDefault();
+              openPanel(planTabs[(next + planTabs.length) % planTabs.length][0]);
+            }}>{label}</button>)}
+        </div>}
+        <AnalysisErrorBanner message={error} retry={retryPlanAction} busy={busy} />
         {!error && !draft.description.trim() && listingMessage !== "Details added" && <ErrorBanner message={listingMessage}
           retry={() => void readListing(draft.listingUrl)} busy={busy}
-          recovery={<button className="text-action" type="button" onClick={() => descriptionInput.current?.focus()}>Go to description</button>} />}
+          recovery={<button className="text-action" type="button" onClick={() => openPanel("job", "description")}>Go to description</button>} />}
         {notice && <p className="notice" role="status">{notice}</p>}
-        <div className="plan-document">
-        <div className="plan-inputs">
-        <fieldset className="plan-section" disabled={analyzing || saving || moving}>
-          <div className="plan-section-heading"><h3>Job posting</h3>{draft.listingUrl && <a href={draft.listingUrl} target="_blank" rel="noopener noreferrer">Open listing <ArrowUpRight size={14} aria-hidden="true" /></a>}</div>
-          <label className="field"><span id="plan-listing-label">Job listing link</span><div className="listing-input-row">
-            <input type="url" value={draft.listingUrl} onChange={(event) => update("listingUrl", event.target.value)}
-              aria-labelledby="plan-listing-label" placeholder="https://..." required maxLength={2000} />
+        <div className="plan-document" id="plan-content" key={`${selectedId}-${activeTab}`}
+          role={hasAnalysis ? "tabpanel" : undefined} aria-labelledby={hasAnalysis ? `plan-tab-${activeTab}` : undefined}>
+        {activeTab !== "job" && analyzing && !tailoring && <div className="plan-running">{progress}{cancel}</div>}
+        {activeTab === "job" && <div className="plan-inputs">
+        <fieldset className="plan-section" disabled={loading || analyzing || saving || moving}>
+          <div className="field"><div className="plan-link-label"><label htmlFor="plan-link">Job listing link</label>
+            {/^https:\/\//i.test(draft.listingUrl) && <a href={draft.listingUrl} target="_blank" rel="noopener noreferrer">Open listing <ArrowUpRight size={14} aria-hidden="true" /></a>}</div>
+            <div className="listing-input-row">
+            <input id="plan-link" ref={listingInput} type="url" value={draft.listingUrl} onChange={(event) => update("listingUrl", event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                if (!busy) void readListing(draft.listingUrl);
+              }} placeholder="Paste a link" required maxLength={2000} />
             <button className="button button-secondary" type="button" onClick={() => void readListing(draft.listingUrl)}
-              disabled={!draft.listingUrl || busy}>{reading ? <LoaderCircle className="spin" size={16} /> : <ArrowRight size={16} />} Fill from link</button>
-          </div></label>
+              disabled={!draft.listingUrl || busy}>{reading ? <LoaderCircle className="spin" size={16} /> : <WandSparkles size={16} />} Fill from link</button>
+          </div></div>
           {listingMessage === "Details added" && <span className="listing-feedback" role="status">Details added</span>}
           <div className="plan-meta-grid">
-            <label className="field"><span>Company</span><input value={draft.company} onChange={(event) => update("company", event.target.value)} placeholder="Company name" /></label>
             <label className="field"><span>Job title</span><input value={draft.title} onChange={(event) => update("title", event.target.value)} placeholder="Product Manager" /></label>
+            <label className="field"><span>Company</span><input value={draft.company} onChange={(event) => update("company", event.target.value)} placeholder="Company name" /></label>
             <label className="field"><span>Team</span><input value={draft.team} onChange={(event) => update("team", event.target.value)} placeholder="If listed" /></label>
             <LocationEditor value={draft.locations} onChange={(value) => update("locations", value)} />
           </div>
-          <label className="field"><span>Job description</span><textarea ref={descriptionInput} className="description-area" value={draft.description}
+          <label className="field"><span id="plan-description-label">Job description</span>
+            <textarea aria-labelledby="plan-description-label" ref={descriptionInput} className="description-area" value={draft.description}
             onChange={(event) => update("description", event.target.value)}
             onPaste={(event) => pasteJobDescription(event, (value) => update("description", value))}
             placeholder="Paste job description" maxLength={80000} /></label>
         </fieldset>
         <div className="plan-section cv-section">
-          <fieldset className="plan-fields" disabled={analyzing || saving || moving}>
-          <div className="plan-section-heading"><h3>Your resume</h3></div>
+          <fieldset className="plan-fields" disabled={loading || analyzing || saving || moving}>
+          <ResumePicker resumes={resumes} value={draft.resumeId} file={resumeFile} disabled={busy}
+            onSelect={(value) => update("resumeId", value)} onFile={setResumeFile} />
           <label className="field"><span id="current-cv-overview-label">Current summary</span>
-            <textarea className="current-overview-area" value={draft.currentOverview}
+            <textarea ref={summaryInput} className="current-overview-area" value={draft.currentOverview}
               aria-labelledby="current-cv-overview-label"
               onChange={(event) => update("currentOverview", event.target.value)}
               placeholder="Paste your resume summary" maxLength={20000} />
           </label>
-          <ResumePicker resumes={resumes} value={draft.resumeId} file={resumeFile} disabled={busy}
-            onSelect={(value) => update("resumeId", value)} onFile={setResumeFile} />
           </fieldset>
           <div className="plan-analyze-actions">
             <button className="button button-primary analysis-button" type="button" onClick={() => void analyze()}
@@ -454,58 +538,55 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
               {analyzing && !tailoring ? <LoaderCircle className="spin" size={17} aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}
               Analyze
             </button>
-            {analyzing && !tailoring && <button className="button button-secondary" type="button" onClick={() => void cancelAnalysis()}
-              disabled={cancelling || analysisProgress?.stage === "saving"}>Cancel</button>}
-            <small>{analyzing && analysisProgress?.modelLabel ? analysisProgress.modelLabel : analysisProvider === "chatgpt" ? "Using ChatGPT plan" : analysisProvider === "ollama" ? (ollamaModel || "Ollama") : analysisProvider === "builtin"
+            {cancel}
+            <small><button type="button" className="text-action" onClick={analysisFlow.openSettings} title="Analysis settings">
+              {analyzing && analysisProgress?.modelLabel ? analysisProgress.modelLabel : analysisProvider === "chatgpt" ? "Using ChatGPT plan" : analysisProvider === "ollama" ? (ollamaModel || "Ollama") : analysisProvider === "builtin"
               ? (builtInModel?.name || "Local model") : onlineModel(analysisProvider === "credits" ? analysisFlow.state.credits.model
-                : analysisProvider === "anthropic" ? analysisFlow.state.anthropicModel : analysisFlow.state.openaiModel).name}</small>
+                : analysisProvider === "anthropic" ? analysisFlow.state.anthropicModel : analysisFlow.state.openaiModel).name}
+            </button></small>
           </div>
-          <div className="plan-progress-slot">
-            {analyzing && !tailoring && analysisProgress && <PlanAnalysisProgress key={analysisProgress.requestId}
-              stage={analysisProgress.stage} startedAt={analysisProgress.startedAt} />}
+          <div className="plan-progress-slot" ref={progressSlot}>
+            {progress}
             {!analyzing && !canAnalyze && <p className="analysis-requirements">Add a job link, job description (100+ characters), and a resume to analyze.</p>}
           </div>
           {analysisProvider === "builtin" && builtInReady && builtInModel?.basic && <p className="analysis-hint">
             Compact mode uses basic keyword coverage and limited overview suggestions.</p>}
         </div>
-        </div>
-        <fieldset className="plan-section analysis-section" disabled={analyzing || saving || moving}>
-          <div className="plan-section-heading"><h3>Resume direction</h3></div>
-          <div className="match-result" aria-busy={analyzing}><span>Resume match</span>
-            <div className="match-result-value">
-              {matchStrength === null ? <span className="unscored-badge">Not analyzed</span> : <strong>{matchStrength}%</strong>}
-              {matchStrength !== null && <span className="score-track" aria-hidden="true"><span style={{ width: `${matchStrength}%` }} /></span>}
-              {hasAnalysis && <button className="match-refresh" type="button" aria-label="Refresh analysis" title="Refresh analysis"
-                onClick={() => void analyze()} disabled={busy || !canAnalyze}><RefreshCw size={16} aria-hidden="true" /></button>}
-            </div>
-            {!analyzing && matchStrength !== null && <details className="match-why">
-              <summary>Why this score</summary>
-              {matchNotes ? <p>{matchNotes}</p> : <p>Analyze again to add an explanation. <button className="text-action" type="button" disabled={busy || !canAnalyze} onClick={() => void analyze()}>Add explanation</button></p>}
-            </details>}
-          </div>
-          <div className="analysis-grid">
-            <PlanRecommendations kind="keywords" values={draft.keywords} importance={keywordImportance} busy={busy}
-              onChange={(value) => update("keywords", value)} />
-            <PlanRecommendations kind="themes" values={draft.themes} importance={themeImportance} busy={busy}
-              onChange={(value) => update("themes", value)} />
-          </div>
-          <label className="field"><span>Suggested edits - Resume summary</span>
+        </div>}
+        {activeTab === "match" && <PlanMatch strength={matchStrength} notes={matchNotes} analyzing={analyzing}
+          busy={busy} canAnalyze={canAnalyze} onAnalyze={() => { setPlanTab("match"); void analyze(); }}
+          topic={topic} onTopic={setTopic} values={draft[topic]}
+          importance={topic === "keywords" ? keywordImportance : themeImportance}
+          onChange={(values) => update(topic, values)} />}
+        {activeTab === "edits" && <fieldset className="plan-section plan-edits" disabled={analyzing || saving || moving}>
+          <h3>Resume summary</h3>
+          <div className="plan-current-summary"><span>Current</span><p>{draft.currentOverview || "No summary yet"}</p></div>
+          <label className="field"><span>Suggested edit</span>
             <textarea className="overview-area" value={draft.overview}
+              aria-label="Suggested edits - Resume summary"
               onChange={(event) => update("overview", event.target.value)}
               placeholder="Your tailored summary will appear here." /></label>
           {overviewRationale && <div className="overview-rationale">
             <strong>{overviewUnchanged ? "No wording changes" : "What changed"}</strong>
             <p>{overviewRationale}</p>
           </div>}
-        </fieldset>
-        {hasAnalysis && <div className="tailored-resume-section" ref={tailoringSection}>
-          <div className="tailored-resume-actions"><button type="button" className="button button-secondary" disabled={busy || !canAnalyze || !hasResumeReference}
-            aria-describedby={!hasResumeReference ? "tailored-reference-required" : undefined}
-            onClick={() => void analyze(true)}>{tailoring ? <LoaderCircle size={17} className="spin" aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}Create tailored resume</button>
-            {tailoring && <button type="button" className="text-action" disabled={cancelling || resumeProgress?.stage === "saving"} onClick={() => void cancelAnalysis()}>Cancel</button>}
+          <div className="plan-summary-actions">
+            <button type="button" className="text-action" disabled={busy || overviewUnchanged || !draft.overview.trim()}
+              onClick={() => update("currentOverview", draft.overview)}><Check size={16} aria-hidden="true" />Use suggestion</button>
+            <button type="button" className="text-action" onClick={() => openPanel("job", "summary")}>
+              <Pencil size={15} aria-hidden="true" />Edit summary</button>
           </div>
-          {!hasResumeReference && <p id="tailored-reference-required" className="field-help">Upload a reference resume in the section above.</p>}
-          {tailoring && resumeProgress && <PlanAnalysisProgress key={resumeProgress.requestId} task="resume" stage={resumeProgress.stage} startedAt={resumeProgress.startedAt} />}
+        </fieldset>}
+        {activeTab !== "job" && <div className="tailored-resume-section" ref={tailoringSection}>
+          <div className="tailored-resume-actions"><button type="button" className="button button-secondary" disabled={busy || Boolean(tailoringRequirement)}
+            aria-describedby={tailoringRequirement ? "tailored-reference-required" : undefined}
+            onClick={() => void analyze(true)}>{tailoring ? <LoaderCircle size={17} className="spin" aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}Create tailored resume</button>
+            {tailoring && cancel}
+            {activeTab === "match" && <button className="text-action" type="button" onClick={() => openPanel("edits")}>
+              Review edits <ArrowRight size={16} aria-hidden="true" /></button>}
+          </div>
+          {tailoringRequirement && <p id="tailored-reference-required" className="field-help">{tailoringRequirement}</p>}
+          {tailoring && progress}
           {selectedPlan?.tailoredResume && <div className="tailored-resume-files">{(["docx", "pdf"] as const).map(format => {
             const file = selectedPlan.tailoredResume![format];
             return <button key={file.id} type="button" className="tailored-resume-file" title="Show in folder" onClick={() => {
@@ -517,27 +598,39 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
         </div>}
         </div>
         </div>
-        <div className="plan-actions">
-          {selectedId && <button className="button-delete" type="button" onClick={() => void remove()} disabled={busy}>
-            <Trash2 size={16} aria-hidden="true" /> Delete plan</button>}
-          <div className="plan-save-actions">
-            <button className="button button-secondary" type="submit" data-command="save" disabled={busy || !draft.listingUrl}>
-              {saving ? <LoaderCircle className="spin" size={17} /> : <Check size={17} />} Save plan
-            </button>
-            <button className="button button-primary" type="button" disabled={busy || !draft.listingUrl}
-              onClick={() => void moveToApplied()}>
-              Move to Applied {moving ? <LoaderCircle className="spin" size={17} aria-hidden="true" /> : <ArrowRight size={17} aria-hidden="true" />}
-            </button>
-          </div>
-        </div>
       </form>
     </div>
+    <footer className="plan-actions">
+      {selectedId && <button className="button-delete" type="button" onClick={() => void remove()} disabled={busy}>
+        <Trash2 size={16} aria-hidden="true" /> Delete plan</button>}
+      {dirty && <span className="save-state unsaved">Unsaved changes</span>}
+      <div className="plan-save-actions">
+        <button className="button button-secondary" type="submit" form="plan-editor" data-command="save" disabled={busy || !draft.listingUrl}>
+          {saving ? <LoaderCircle className="spin" size={17} /> : <Check size={17} />} Save plan
+        </button>
+        <button className="button button-primary" type="button" disabled={busy || !draft.listingUrl}
+          onClick={() => void moveToApplied()}>
+          Move to Applied {moving ? <LoaderCircle className="spin" size={17} aria-hidden="true" /> : <ArrowRight size={17} aria-hidden="true" />}
+        </button>
+      </div>
+    </footer>
   </main>;
 }
 
-function SettingsView({ state, onState, accentColor, onAccentChange, onUpdate, onCheckUpdates, updateWorking, onBoardsReady }: {
+const settingsSections = [
+  ["data", "Your data storage", Database],
+  ["analysis", "Analysis", Sparkles],
+  ["credits", "Credits", Coins],
+  ["boards", "Boards", PanelsTopLeft],
+  ["appearance", "Appearance", Palette],
+  ["updates", "Updates", Download],
+  ["logs", "Logs", ScrollText],
+] as const;
+type SettingsSection = typeof settingsSections[number][0];
+
+function SettingsView({ state, onState, accentColor, onAccentChange, onUpdate, onCheckUpdates, updateWorking, section, onSection }: {
   state: DesktopState; onState: (value: DesktopState) => void; accentColor: AccentColor; onAccentChange: (value: AccentColor) => Promise<void>;
-  onUpdate: () => void; onCheckUpdates: () => Promise<void>; updateWorking: boolean; onBoardsReady?: () => void }) {
+  onUpdate: () => void; onCheckUpdates: () => Promise<void>; updateWorking: boolean; section: SettingsSection; onSection: (id: SettingsSection) => void }) {
   const { openCredits } = useAnalysisFlow();
   const savedFeedback = useSavedFeedback();
   const retryAction = useRef<() => void>(() => undefined);
@@ -545,7 +638,14 @@ function SettingsView({ state, onState, accentColor, onAccentChange, onUpdate, o
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  const boards = useBoards(Boolean(state.filePath));
+  const page = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    page.current?.closest(".desktop-workspace")?.scrollTo({ top: 0, behavior: "instant" });
+  }, [section]);
+
   async function choose(kind: "open" | "create") {
+    onSection("data");
     retryAction.current = () => void choose(kind);
     setWorking(true); setError(""); setNotice("");
     try { const result = await window.desktop!.chooseDatabase(kind);
@@ -593,83 +693,109 @@ function SettingsView({ state, onState, accentColor, onAccentChange, onUpdate, o
     catch (cause) { setError(errorText(cause)); }
   }
 
-  return <ErrorStyleProvider variant="inline"><main className="desktop-main settings-page" aria-label="Settings">
+  return <ErrorStyleProvider variant="inline"><main ref={page} className="desktop-main settings-page" aria-label="Settings">
     <h1>Settings</h1>
     <ErrorBanner message={error} retry={() => retryAction.current()} busy={working} />
-    {notice && <p className="notice" role="status">{notice}</p>}
-    <section className="settings-section" aria-labelledby="database-settings">
-      <div className="settings-section-heading"><h2 id="database-settings">Database</h2></div>
-      <div className="settings-content">
-        <div className="database-location"><span>Applications file</span><strong>{state.filename || "No database selected"}</strong>
-          {state.filePath && <code title={state.filePath}>{state.filePath}</code>}</div>
-        {state.dirty && <p className="sync-warning">Changes have not reached {state.filename || "your database file"}. Retry the save before switching computers.</p>}
-        <div className="settings-actions"><SettingsAction icon={FolderOpen} onClick={() => void choose("open")} disabled={working}>Open database</SettingsAction>
-          <SettingsAction icon={Plus} data-command="new" onClick={() => void choose("create")} disabled={working}>Create new database</SettingsAction>
-          {state.dirty && <SettingsAction variant="primary" icon={RotateCw} onClick={() => void retry()} disabled={working}>Retry save</SettingsAction>}
-        </div>
-        {state.filePath && <BoardsDatabaseSettings onReady={onBoardsReady} />}
-      </div>
-    </section>
-    <section className="settings-section" aria-labelledby="ai-settings">
-      <div className="settings-section-heading"><h2 id="ai-settings">Analysis</h2><AnalysisGuide /></div>
-      <div className="settings-content"><AnalysisSettings state={state} onState={onState} openCredits={openCredits} /></div>
-    </section>
-    {!(state.analysisProvider === "chatgpt") && <CreditsSettings />}
-    {state.filePath && window.desktop?.boardSchedule && <BoardDigestSettings key={state.filePath} />}
-    <section className="settings-section" aria-labelledby="appearance-settings">
-      <div className="settings-section-heading"><h2 id="appearance-settings">Appearance</h2></div>
-      <div className="settings-content"><div className="appearance-options" role="radiogroup" aria-label="Appearance">
-        {([ ["auto", "System", Monitor], ["light", "Light", Sun], ["dark", "Dark", Moon] ] as const).map(([value, label, Icon]) =>
-          <label key={value} className={`appearance-option ${state.appearance === value ? "selected" : ""}`}>
-            <input type="radio" name="appearance" value={value} checked={state.appearance === value}
-              onChange={() => void changeAppearance(value)} disabled={working} />
-            <Icon size={17} aria-hidden="true" /><span>{label}</span>
-          </label>)}</div>
-        <fieldset className="accent-picker" role="radiogroup" aria-labelledby="accent-color-label">
-          <legend id="accent-color-label">Theme</legend>
-          <div className="accent-picker-row">
-            {(Object.keys(ACCENT_COLORS) as AccentColor[]).map(color =>
-              <label key={color} className="accent-option" data-accent={color} title={ACCENT_COLORS[color]}>
-                <input type="radio" name="accent-color" aria-label={ACCENT_COLORS[color]} value={color}
-                  checked={accentColor === color} onChange={() => void changeAccentColor(color)} />
-                <span className="accent-chip" aria-hidden="true"><Check size={15} strokeWidth={2.5} /></span>
-              </label>)}
-            <span className="accent-name" aria-hidden="true">{ACCENT_COLORS[accentColor]}</span>
+    <div className="settings-layout">
+      <nav className="settings-directory" aria-label="Settings sections">
+        {settingsSections.map(([id, label, Icon]) => <button type="button" key={id}
+          aria-current={section === id ? "page" : undefined} aria-controls={`settings-${id}`}
+          onClick={() => onSection(id)}>
+          <Icon size={17} strokeWidth={1.7} aria-hidden="true" />{label}
+        </button>)}
+      </nav>
+      <div className="settings-pane" id="settings-data" hidden={section !== "data"}>
+        <section className="settings-section" aria-labelledby="database-settings">
+          <div className="settings-section-heading"><h2 id="database-settings">Your data storage</h2></div>
+          {notice && <p className="notice" role="status">{notice}</p>}
+          <div className="settings-content">
+            <div className="database-location"><span>Applications file</span><strong>{state.filename || "No database selected"}</strong>
+              {state.filePath && <code title={state.filePath}>{state.filePath}</code>}</div>
+            {state.filePath && <BoardsDatabaseSettings controls={boards} />}
+            {state.dirty && <p className="sync-warning">Changes have not reached {state.filename || "your database file"}. Retry the save before switching computers.</p>}
+            <div className="settings-actions"><SettingsAction icon={FolderOpen} onClick={() => void choose("open")} disabled={working}>Open database</SettingsAction>
+              <SettingsAction icon={Plus} data-command="new" onClick={() => void choose("create")} disabled={working}>Create new database</SettingsAction>
+              {state.dirty && <SettingsAction variant="primary" icon={RotateCw} onClick={() => void retry()} disabled={working}>Retry save</SettingsAction>}
+            </div>
           </div>
-        </fieldset>
+        </section>
       </div>
-    </section>
-    <section className="settings-section" aria-labelledby="logs-settings">
-      <div className="settings-section-heading"><h2 id="logs-settings">Logs</h2></div>
-      <div className="settings-content">
-        <div className="settings-links">
-          <button className="settings-link" type="button" onClick={() => void openLogs()} disabled={working}>
-            Open logs folder <ArrowUpRight size={15} aria-hidden="true" /></button>
-          <a className="settings-link" href="https://github.com/desigrit/zebby-the-scout/issues/new" target="_blank" rel="noopener noreferrer">
-            Report an issue <ArrowUpRight size={15} aria-hidden="true" /></a>
-        </div>
+      <div className="settings-pane" id="settings-analysis" hidden={section !== "analysis"}>
+        <section className="settings-section" aria-labelledby="ai-settings">
+          <div className="settings-section-heading"><h2 id="ai-settings">Analysis</h2><AnalysisGuide /></div>
+          <div className="settings-content"><AnalysisSettings state={state} onState={onState} openCredits={openCredits} /></div>
+        </section>
       </div>
-    </section>
-    <section className="settings-section" aria-labelledby="updates-settings">
-      <div className="settings-section-heading"><h2 id="updates-settings">Updates</h2><p>Zebby {state.updates.currentVersion}</p></div>
-      <div className="settings-content">
-        {state.distributionChannel === "store" ? <>
-          <div className="settings-actions"><SettingsAction icon={ArrowUpRight} onClick={() => void checkUpdates()}>Open Microsoft Store</SettingsAction></div>
-          <p className="settings-help">Updates are managed by Microsoft Store.</p>
-        </> : <>
-        <div className="settings-actions">
-          {!state.updates.available && !state.updates.error && <SettingsAction icon={RefreshCw} busy={state.updates.checking}
-            onClick={() => void checkUpdates()} disabled={state.updates.checking}>Check for updates</SettingsAction>}
-          {!state.updates.available && !state.updates.error && state.updates.checkedAt && !state.updates.checking && <span className="update-current" role="status">Up to date</span>}
-          {!state.updates.download.error && <UpdateButton updates={state.updates} working={updateWorking} onClick={onUpdate} settings />}
-        </div>
-        {state.updates.available && <a className="settings-link" href={state.updates.available.releaseUrl} target="_blank" rel="noopener noreferrer">
-          Release notes <ArrowUpRight size={15} aria-hidden="true" /></a>}
-        <ErrorBanner message={state.updates.download.error || (state.updates.error ? "Could not check for updates." : "")}
-          retry={state.updates.download.error ? onUpdate : () => void checkUpdates()} busy={updateWorking || state.updates.checking} />
-        </>}
+      <div className="settings-pane" id="settings-credits" hidden={section !== "credits"}>
+        <CreditsSettings active={section === "credits"} />
       </div>
-    </section>
+      <div className="settings-pane" id="settings-boards" hidden={section !== "boards"}>
+        {state.filePath && window.desktop?.boardSchedule ? <BoardDigestSettings key={state.filePath} />
+          : <div className="settings-section-heading"><h2>Boards</h2></div>}
+        {state.filePath ? <BoardReaderSettings controls={boards} />
+          : <button type="button" className="settings-link" onClick={() => onSection("data")}>Choose a database</button>}
+      </div>
+      <div className="settings-pane" id="settings-appearance" hidden={section !== "appearance"}>
+        <section className="settings-section" aria-labelledby="appearance-settings">
+          <div className="settings-section-heading"><h2 id="appearance-settings">Appearance</h2></div>
+          <div className="settings-content"><div className="appearance-options" role="radiogroup" aria-label="Appearance">
+            {([ ["auto", "System", Monitor], ["light", "Light", Sun], ["dark", "Dark", Moon] ] as const).map(([value, label, Icon]) =>
+              <label key={value} className={`appearance-option ${state.appearance === value ? "selected" : ""}`}>
+                <input type="radio" name="appearance" value={value} checked={state.appearance === value}
+                  onChange={() => void changeAppearance(value)} disabled={working} />
+                <Icon size={17} aria-hidden="true" /><span>{label}</span>
+              </label>)}</div>
+            <fieldset className="accent-picker" role="radiogroup" aria-labelledby="accent-color-label">
+              <legend id="accent-color-label">Theme</legend>
+              <div className="accent-picker-row">
+                {(Object.keys(ACCENT_COLORS) as AccentColor[]).map(color =>
+                  <label key={color} className="accent-option" data-accent={color} title={ACCENT_COLORS[color]}>
+                    <input type="radio" name="accent-color" aria-label={ACCENT_COLORS[color]} value={color}
+                      checked={accentColor === color} onChange={() => void changeAccentColor(color)} />
+                    <span className="accent-chip" aria-hidden="true"><Check size={15} strokeWidth={2.5} /></span>
+                  </label>)}
+                <span className="accent-name" aria-hidden="true">{ACCENT_COLORS[accentColor]}</span>
+              </div>
+            </fieldset>
+          </div>
+        </section>
+      </div>
+      <div className="settings-pane" id="settings-updates" hidden={section !== "updates"}>
+        <section className="settings-section" aria-labelledby="updates-settings">
+          <div className="settings-section-heading"><h2 id="updates-settings">Updates</h2><p>Zebby {state.updates.currentVersion}</p></div>
+          <div className="settings-content">
+            {state.distributionChannel === "store" ? <>
+              <div className="settings-actions"><SettingsAction icon={ArrowUpRight} onClick={() => void checkUpdates()}>Open Microsoft Store</SettingsAction></div>
+              <p className="settings-help">Updates are managed by Microsoft Store.</p>
+            </> : <>
+            <div className="settings-actions">
+              {!state.updates.available && !state.updates.error && <SettingsAction icon={RefreshCw} busy={state.updates.checking}
+                onClick={() => void checkUpdates()} disabled={state.updates.checking}>Check for updates</SettingsAction>}
+              {!state.updates.available && !state.updates.error && state.updates.checkedAt && !state.updates.checking && <span className="update-current" role="status">Up to date</span>}
+              {!state.updates.download.error && <UpdateButton updates={state.updates} working={updateWorking} onClick={onUpdate} settings />}
+            </div>
+            {state.updates.available && <a className="settings-link" href={state.updates.available.releaseUrl} target="_blank" rel="noopener noreferrer">
+              Release notes <ArrowUpRight size={15} aria-hidden="true" /></a>}
+            <ErrorBanner message={state.updates.download.error || (state.updates.error ? "Could not check for updates." : "")}
+              retry={state.updates.download.error ? onUpdate : () => void checkUpdates()} busy={updateWorking || state.updates.checking} />
+            </>}
+          </div>
+        </section>
+      </div>
+      <div className="settings-pane" id="settings-logs" hidden={section !== "logs"}>
+        <section className="settings-section" aria-labelledby="logs-settings">
+          <div className="settings-section-heading"><h2 id="logs-settings">Logs</h2></div>
+          <div className="settings-content">
+            <div className="settings-links">
+              <button className="settings-link" type="button" onClick={() => void openLogs()} disabled={working}>
+                Open logs folder <ArrowUpRight size={15} aria-hidden="true" /></button>
+              <a className="settings-link" href="https://github.com/desigrit/zebby-the-scout/issues/new" target="_blank" rel="noopener noreferrer">
+                Report an issue <ArrowUpRight size={15} aria-hidden="true" /></a>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
   </main></ErrorStyleProvider>;
 }
 
@@ -705,7 +831,7 @@ export default function App() {
   const accentColor = pendingAccent ?? state?.accentColor ?? DEFAULT_ACCENT;
   const [tab, setTab, settleTab] = useTabTransition<Tab>("plan");
   useWorkspaceShortcuts(settleTab);
-  const scrollToAnalysis = useRef(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>("data");
   const [dirtyPlan, setDirtyPlan] = useState(false);
   const [dirtyBoard, setDirtyBoard] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
@@ -722,24 +848,12 @@ export default function App() {
   const navigate = useCallback((target: Tab) => {
     if (target !== "plan" && dirtyPlan && !window.confirm("Discard unsaved changes to this plan?")) return false;
     if (target !== "boards" && dirtyBoard && !window.confirm("Discard unsaved changes to this board?")) return false;
-    scrollToAnalysis.current = false;
+    if (target === "settings") setSettingsSection("data");
     setApplicationSelection(null); setTab(target);
     return true;
   }, [dirtyPlan, dirtyBoard, setTab]);
-  useLayoutEffect(() => {
-    if (tab === "settings" && scrollToAnalysis.current) {
-      document.getElementById("ai-settings")?.scrollIntoView({ block: "start", behavior: "instant" });
-    }
-  }, [tab]);
-  function settleAnalysisAnchor() {
-    if (!scrollToAnalysis.current) return;
-    scrollToAnalysis.current = false;
-    document.getElementById("ai-settings")?.scrollIntoView({ block: "start", behavior: "instant" });
-  }
   function openAnalysisSettings() {
-    if (!navigate("settings")) return;
-    if (tab === "settings") document.getElementById("ai-settings")?.scrollIntoView({ block: "start" });
-    else scrollToAnalysis.current = true;
+    if (navigate("settings")) setSettingsSection("analysis");
   }
 
   async function toggleSidebar() {
@@ -781,7 +895,7 @@ export default function App() {
   useEffect(() => {
     void window.desktop!.state().then(setState);
     const removeChanged = window.desktop!.onDatabaseChanged((next) => {
-      scrollToAnalysis.current = false;
+      setSettingsSection("data");
       setState(next); setDatabaseVersion((current) => current + 1); setSelectedPlanId(null); setApplicationSelection(null); setTab("plan");
     });
     const removeNavigate = window.desktop!.onNavigate((target) => {
@@ -866,7 +980,7 @@ export default function App() {
         <button type="button" onClick={() => navigate("settings")}>Retry save in Settings</button></div>}
       {state.startupError && tab === "settings" && <ErrorBanner variant="inline"
         message="The previous database could not be opened. Choose a database to continue." />}
-      {!state.filePath ? (tab === "settings" ? <SettingsView state={state} onState={setState} accentColor={accentColor} onAccentChange={saveAccentColor} onUpdate={() => void applyUpdate()} onCheckUpdates={checkUpdates} updateWorking={updateWorking} /> : <Welcome state={state} onState={setState} />)
+      {!state.filePath ? (tab === "settings" ? <SettingsView section={settingsSection} onSection={setSettingsSection} state={state} onState={setState} accentColor={accentColor} onAccentChange={saveAccentColor} onUpdate={() => void applyUpdate()} onCheckUpdates={checkUpdates} updateWorking={updateWorking} /> : <Welcome state={state} onState={setState} />)
       : tab === "boards" ? <BoardsView key={databaseVersion} onDirtyChange={setDirtyBoard} />
       : tab === "plan" ? <PlanView key={databaseVersion}
         analysisProvider={state.analysisProvider} ollamaModel={state.ollamaModel}
@@ -881,6 +995,6 @@ export default function App() {
           setTab("applications");
         }} />
       : tab === "applications" ? <ApplicationDashboard key={databaseVersion} initialSelection={applicationSelection} />
-      : <SettingsView state={state} onState={setState} accentColor={accentColor} onAccentChange={saveAccentColor} onUpdate={() => void applyUpdate()} onCheckUpdates={checkUpdates} updateWorking={updateWorking} onBoardsReady={settleAnalysisAnchor} />}</div>
+      : <SettingsView section={settingsSection} onSection={setSettingsSection} state={state} onState={setState} accentColor={accentColor} onAccentChange={saveAccentColor} onUpdate={() => void applyUpdate()} onCheckUpdates={checkUpdates} updateWorking={updateWorking} />}</div>
   </div></BackgroundAnalysisProvider></AnalysisFlowProvider></SavedFeedbackProvider>;
 }

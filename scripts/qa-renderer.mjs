@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { openPlanTab, openSettingsSection, settingsSections } from "./qa-navigation.mjs";
 import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -44,7 +45,7 @@ let plan = { id: "plan-1", listingUrl: "https://example.org/jobs/pm", company: "
   matchStrength: 84, matchNotes: "", matchAnalyzedAt: "2026-09-29T12:00:00Z", createdAt: "2026-09-29T12:00:00Z", updatedAt: "2026-09-29T12:00:00Z" };
 let plans = [plan];
 let lastCurrentOverview = plan.currentOverview;
-const state = { filePath: "example.sqlite", filename: "Applications.sqlite", dirty: false, startupError: "", hasApiKey: false,
+const state = { filePath: "C:/Work/Applications.sqlite", filename: "Applications.sqlite", dirty: false, startupError: "", hasApiKey: false,
   hasAnthropicKey: false, apiKeyHint: "", anthropicKeyHint: "", thinkingLevels: {}, openaiModel: "gpt-6.1-sol", anthropicModel: "claude-sonnet-5-5",
   credits: { available: false, signedIn: false, email: "", wallet: null, stale: true, error: "", model: "gpt-6.1-sol",
     access: null, recoverySaved: false, pendingConnection: false },
@@ -156,16 +157,19 @@ try {
       assert.equal(row.overflow, false, `Text wraps within its row: ${row.text}`);
     }
   }
-  async function assertSettingsActions() {
+  async function assertSettingsActions({ linksOnly = false } = {}) {
     await settleSidebar();
-    const actions = await page.locator('.settings-page button:not(.settings-link):not(.credit-activity-day):not([role="switch"]):not([role="radio"]):visible').evaluateAll((buttons) => buttons.map((button) => {
+    const actions = await page.locator('.settings-pane button:not(.settings-link):not(.credit-activity-day):not([role="switch"]):not([role="radio"]):visible').evaluateAll((buttons) => buttons.map((button) => {
       const style = getComputedStyle(button), icon = button.querySelector('svg');
       return { label: button.getAttribute('aria-label') || button.innerText, shared: button.classList.contains('settings-action'),
         height: button.getBoundingClientRect().height, size: style.fontSize, weight: style.fontWeight,
         radius: style.borderRadius, gap: style.gap, iconWidth: icon ? parseFloat(getComputedStyle(icon).width) : undefined,
         iconHeight: icon ? parseFloat(getComputedStyle(icon).height) : undefined };
     }));
-    assert.ok(actions.length > 0);
+    if (linksOnly) {
+      assert.equal(actions.length, 0);
+      assert.ok(await page.locator(".settings-pane .settings-link:visible").count() > 0);
+    } else assert.ok(actions.length > 0);
     for (const action of actions) {
       assert.equal(action.shared, true, `${action.label} uses the common Settings control`);
       assert.equal(action.height, 36, `${action.label} has a consistent target height`);
@@ -173,7 +177,8 @@ try {
       assert.equal(action.radius, '8px'); assert.equal(action.gap, '8px');
       if (action.iconWidth !== undefined) { assert.equal(action.iconWidth, 16); assert.equal(action.iconHeight, 16); }
     }
-    const rows = await page.locator('.settings-page .analysis-setting-row').evaluateAll(elements => elements.map(element => ({
+    if (!(await page.locator(".analysis-configuration").isVisible())) return;
+    const rows = await page.locator('.settings-page .analysis-setting-row:visible').evaluateAll(elements => elements.map(element => ({
       overflow: element.scrollWidth > element.clientWidth,
       label: element.querySelector('.analysis-setting-label').getBoundingClientRect().left,
     })));
@@ -181,6 +186,40 @@ try {
     assert.equal(rows.some(row => row.overflow), false, 'Quiet rows fit the available width');
     assert.ok(rows.every(row => Math.abs(row.label - rows[0].label) <= 1), `Preference labels align: ${JSON.stringify(rows)}`);
     assert.equal(await page.locator('.analysis-configuration').getByText(/Job and resume text go to|receives job and resume content/).count(), 0);
+  }
+  async function assertTextFocus(control, group) {
+    await control.focus();
+    await settleSidebar();
+    const styles = await control.evaluate((input, group) => {
+      const field = group ? input.closest(group) : input;
+      const inputStyle = getComputedStyle(input);
+      const fieldStyle = getComputedStyle(field);
+      return { focused: document.activeElement === input, outline: inputStyle.outlineStyle,
+        fieldOutline: fieldStyle.outlineStyle, shadow: fieldStyle.boxShadow, caret: inputStyle.caretColor,
+        innerShadow: inputStyle.boxShadow };
+    }, group);
+    assert.equal(styles.focused, true);
+    assert.equal(styles.outline, "none");
+    assert.equal(styles.fieldOutline, "none");
+    assert.match(styles.shadow, /0px -2px 0px 0px inset/);
+    assert.ok(styles.shadow.includes(styles.caret), "The underline uses the caret accent");
+    if (group) assert.equal(styles.innerShadow, "none", "Compound fields draw a single underline");
+  }
+  async function assertSettingsLayout(name) {
+    const dimensions = await page.locator(".settings-layout").evaluate(layout => {
+      const directory = layout.querySelector("nav");
+      const panel = layout.querySelector(".settings-pane:not([hidden])");
+      const menu = directory.getBoundingClientRect(), page = panel.getBoundingClientRect();
+      return {
+        separate: menu.right <= page.left || menu.bottom <= page.top,
+        overflow: [layout.closest(".desktop-workspace"), layout, directory, panel, ...directory.querySelectorAll("button"),
+          ...panel.querySelectorAll(".settings-content, .credit-pack, .analysis-setting-row")]
+          .filter(element => element.scrollWidth > element.clientWidth + 1)
+          .map(element => [element.className, element.clientWidth, element.scrollWidth]),
+      };
+    });
+    assert.ok(dimensions.separate, `${name} stays clear of the settings menu`);
+    assert.deepEqual(dimensions.overflow, [], `${name} fits at ${page.viewportSize().width}px`);
   }
   async function assertActivityTooltipBounds() {
     const bounds = await page.locator('.activity-bars').boundingBox();
@@ -312,7 +351,8 @@ try {
       setEngine: (engine) => { initialState.localEngine = engine; for (const listener of listeners) listener(snapshot()); },
       setCompute: (compute) => { initialState.localCompute = compute; for (const listener of listeners) listener(snapshot()); } };
     window.desktop = { state: async () => initialState,
-      boardsState: async () => ({ filePath: "", filename: "", dirty: false, error: "", boards: [], progress: [] }),
+      boardsState: async () => ({ filePath: "C:/Work/Applications-boards.sqlite", filename: "Applications-boards.sqlite",
+        dirty: false, error: "", boards: [], progress: [] }),
       onBoardsChanged: () => () => {},
       onDatabaseChanged: (listener) => { databaseListeners.add(listener); return () => databaseListeners.delete(listener); }, onNavigate: () => () => {},
       onAnalysisProgress: (listener) => { analysisListeners.add(listener); return () => analysisListeners.delete(listener); },
@@ -525,9 +565,17 @@ try {
           docx: { id: "tailored-word", filename: "Sample Product CV - 123456 - tailored.docx" },
           pdf: { id: "tailored-pdf", filename: "Sample Product CV - 123456 - tailored.pdf" }, generatedAt: "2026-10-31T20:00:00Z", sourceHash: "fixture" } });
         plan = plans.find(item => item.id === id); data = { plan };
-      } else { plan = { ...plan, matchStrength: 86,
+      } else {
+        const source = plans.find(item => item.id === pathname.split("/")[3]);
+        assert.ok(source);
+        const result = { ...source, matchStrength: 86,
+          keywords: plan.keywords, themes: plan.themes, keywordImportance: plan.keywordImportance, themeImportance: plan.themeImportance,
+          overview: plan.overview, overviewRationale: plan.overviewRationale,
         matchNotes: "Customer discovery and roadmap delivery are well demonstrated in the selected resume. The posting asks for deeper experimentation experience than the resume shows. The candidate has led product strategy, worked with design and engineering, and used customer evidence to prioritize work. The main gaps are direct experience in the posting's domain and clearer examples of experiments that connect product decisions to measured outcomes. The score reflects strong transferable product experience with room to demonstrate those specific requirements more clearly." };
-        plans = plans.map((item) => item.id === plan.id ? plan : item); data = { plan }; }
+        plans = plans.map(item => item.id === source.id ? result : item);
+        if (source.id === plan.id) plan = result;
+        data = { plan: result };
+      }
     } else if (pathname.startsWith("/api/plans/") && method === "PUT") {
       const id = pathname.split("/")[3];
       const previous = plans.find((item) => item.id === id);
@@ -682,26 +730,53 @@ try {
     assert.equal(await button.locator(".nav-touch svg").count(), 0);
     await page.emulateMedia({ reducedMotion: "no-preference" });
   }
+  const planTab = name => page.getByRole("tab", { name, exact: true });
+  const jobTab = () => openPlanTab(page, "Job & resume");
+  const matchTab = () => openPlanTab(page, "Match");
+  const keywordToggle = page.getByRole("button", { name: "ATS keywords", exact: true });
+  const themeToggle = page.getByRole("button", { name: "Themes", exact: true });
+  await page.getByRole("tab", { name: "Match", selected: true, exact: true }).waitFor();
+  assert.deepEqual(await page.getByRole("tab").allTextContents(), ["Match", "Job & resume", "Resume edits"]);
+  assert.equal(await page.locator(".plan-item[aria-current='page'] strong").innerText(), plan.company);
+  assert.equal(await page.locator(".plan-inputs, .overview-area").count(), 0);
+  const searchPlans = page.getByRole("textbox", { name: "Search plans", exact: true });
+  await assertTextFocus(searchPlans, ".search-field");
+  await captureSettings("plan-search-focus.png", false);
+  await searchPlans.fill("missing plan");
+  await page.getByText("No plans match this search.", { exact: true }).waitFor();
+  await searchPlans.press("Escape");
+  assert.equal(await searchPlans.inputValue(), "");
+  assert.equal(await page.locator(".plan-item").count(), 1);
+  await assertTextFocus(page.getByRole("textbox", { name: "Core ATS keyword 1", exact: true }));
   for (const control of [page.locator('.sidebar-toggle'), nav.getByRole('button', { name: 'Plan', exact: true }),
-    page.locator('.match-why summary'), page.getByRole('button', { name: 'Analyze', exact: true })]) {
+    page.locator('.match-why summary'), planTab("Job & resume")]) {
     assert.equal(await control.evaluate(element => getComputedStyle(element).cursor), "default");
   }
-  assert.equal(await page.getByRole('textbox', { name: 'Current summary', exact: true }).evaluate(element => getComputedStyle(element).cursor), "text");
-  await page.locator(".match-why summary").click();
+  assert.equal(await page.locator(".match-why").evaluate(element => element.open), true);
   assert.equal(await page.locator(".match-why").getByRole("button", { name: "Add explanation", exact: true }).count(), 1);
-  assert.equal(await page.locator(".cv-section").getByRole("button", { name: "Analyze", exact: true }).count(), 1);
   assert.equal(await page.locator(".analysis-section").getByRole("button", { name: "Analyze", exact: true }).count(), 0);
+  for (const [key, destination] of [["ArrowLeft", "Resume edits"], ["Home", "Match"], ["End", "Resume edits"], ["ArrowRight", "Match"], ["ArrowRight", "Job & resume"]]) {
+    await page.getByRole("tab", { selected: true }).press(key);
+    await page.getByRole("tabpanel", { name: destination, exact: true }).waitFor();
+    await page.waitForFunction(label => document.activeElement?.textContent === label && document.activeElement.getAttribute("aria-selected") === "true", destination);
+  }
+  assert.equal(await page.getByRole("button", { name: "Analyze", exact: true }).evaluate(element => getComputedStyle(element).cursor), "default");
+  assert.equal(await page.getByRole('textbox', { name: 'Current summary', exact: true }).evaluate(element => getComputedStyle(element).cursor), "text");
+  await assertTextFocus(page.getByRole("textbox", { name: "Current summary", exact: true }));
+  assert.equal(await page.locator(".cv-section").getByRole("button", { name: "Analyze", exact: true }).count(), 1);
   const analyzePosition = await page.locator(".cv-section").evaluate((element) =>
     element.querySelector(".plan-analyze-actions").getBoundingClientRect().top >= element.querySelector(".resume-field").getBoundingClientRect().bottom);
   assert.equal(analyzePosition, true);
   const progressSlotHeight = await page.locator('.plan-progress-slot').evaluate(element => element.getBoundingClientRect().height);
   await page.getByRole("button", { name: "Analyze", exact: true }).click();
   await page.getByRole("status", { name: "Analyzing role" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Analysis in progress", exact: true }).isDisabled(), true);
+  await matchTab();
   assert.doesNotMatch(await page.locator(".match-result").innerText(), /Analyzing|Calculating/);
   assert.equal(await page.locator(".match-why").count(), 0);
-  assert.equal(await page.getByRole("button", { name: "Analysis in progress", exact: true }).isDisabled(), true);
   assert.equal(await page.getByRole("button", { name: "Move to Applied", exact: true }).isDisabled(), true);
   assert.equal(await page.getByRole("button", { name: "Copy keyword 1", exact: true }).isDisabled(), true);
+  await jobTab();
   const planAnalysisPath = "/api/plans/plan-1/analyze";
   await waitForAnalysis(planAnalysisPath);
   async function reportPlanProgress(stage, requestId = analysisRequestIds.get(planAnalysisPath)) {
@@ -751,6 +826,11 @@ try {
   assert.deepEqual(await page.evaluate(() => window.analysisQA.cancelled), []);
   const runningPlan = await page.locator('.plan-item[aria-current="page"] strong').innerText();
   await page.getByRole('button', { name: 'New plan', exact: true }).click();
+  await page.locator(".plan-inputs").waitFor();
+  assert.equal(await page.getByRole("tab").count(), 0);
+  assert.equal(await page.locator(".match-result, .analysis-grid, .overview-area, .tailored-resume-section").count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Analyze", exact: true }).isDisabled(), true);
+  await captureSettings("plan-new-windows-light.png", false);
   const secondOverview = 'A new draft remains editable while another role is analyzed.';
   await page.getByLabel('Current summary', { exact: true }).fill(secondOverview);
   await reportPlanProgress('generating');
@@ -781,7 +861,9 @@ try {
   const finishedRequestId = analysisRequestIds.get(planAnalysisPath);
   await completeAnalysis("/api/plans/plan-1/analyze");
   await page.locator(".match-result").getByText("86%").waitFor();
+  assert.equal(await planTab("Match").getAttribute("aria-selected"), "true");
   assert.equal(await planProgress.count(), 0);
+  await jobTab();
   assert.equal(await page.locator('.plan-progress-slot').evaluate(element => element.getBoundingClientRect().height), progressSlotHeight);
   await reportPlanProgress('thinking', finishedRequestId);
   assert.equal(await planProgress.count(), 0);
@@ -794,10 +876,12 @@ try {
   await page.waitForFunction(() => !document.querySelector('.plan-analysis-progress'));
   assert.equal(await page.getByText('Analysis cancelled.', { exact: true }).count(), 0);
   assert.equal(await planProgress.count(), 0);
+  await matchTab();
   assert.match(await page.locator('.match-result').innerText(), /86%/);
   await completeAnalysis(planAnalysisPath);
   await page.waitForFunction(() => window.analysisQA.cancelled.length === 1);
   failNextPlanAnalysis = true;
+  await jobTab();
   await page.getByRole('button', { name: 'Analyze', exact: true }).click();
   await waitForAnalysis(planAnalysisPath);
   await reportPlanProgress('saving', cancelledRequestId);
@@ -806,7 +890,9 @@ try {
   await completeAnalysis(planAnalysisPath);
   await page.getByText('Synthetic interrupted analysis. Try again.', { exact: true }).waitFor();
   assert.equal(await planProgress.count(), 0);
+  await matchTab();
   assert.match(await page.locator('.match-result').innerText(), /86%/);
+  await jobTab();
   await page.getByRole('button', { name: 'Analyze', exact: true }).click();
   await waitForAnalysis(planAnalysisPath);
   await page.evaluate(requestId => {
@@ -821,6 +907,9 @@ try {
   await page.getByRole('status').filter({ hasText: /^Saved$/ }).waitFor();
   assert.equal(await planProgress.count(), 0);
   await page.locator(".match-why summary").focus();
+  assert.equal(await page.locator(".match-why").evaluate(element => element.open), true);
+  await page.keyboard.press("Enter");
+  assert.equal(await page.locator(".match-why").evaluate(element => element.open), false);
   await page.keyboard.press("Enter");
   assert.equal(await page.locator(".match-why").getAttribute("open"), "");
   assert.match(await page.locator(".match-why").innerText(), /deeper experimentation experience/);
@@ -839,11 +928,16 @@ try {
   const keywordRows = page.locator(".recommendations-keywords .recommendation-row");
   const themeRows = page.locator(".recommendations-themes .recommendation-row");
   assert.equal(await keywordRows.first().locator(".recommendation-importance").innerText(), "96%");
-  assert.equal(await themeRows.first().locator(".recommendation-importance").innerText(), "95%");
+  assert.equal(await themeRows.count(), 0);
+  assert.equal(await page.locator(".importance-column").innerText(), "Importance");
   assert.equal(await page.getByRole("button", { name: "Copy ATS keywords", exact: true }).count(), 0);
   assert.equal(await page.getByRole("button", { name: "Copy resume themes", exact: true }).count(), 0);
   await page.getByRole("button", { name: "Copy keyword 1", exact: true }).click();
   assert.equal(await page.evaluate(() => window.controlsQA.copied), "Product strategy");
+  await themeToggle.press("Enter");
+  assert.equal(await themeRows.first().locator(".recommendation-importance").innerText(), "95%");
+  assert.equal(await keywordRows.count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Copy resume themes", exact: true }).count(), 0);
   await page.getByRole("button", { name: "Copy theme 1", exact: true }).click();
   assert.equal(await page.evaluate(() => window.controlsQA.copied), "Lead discovery");
   await page.getByText("Copied theme 1", { exact: true }).waitFor();
@@ -857,9 +951,23 @@ try {
   await page.getByRole("button", { name: "Copy theme 1", exact: true }).click();
   assert.equal(await page.getByRole("alert").filter({ hasText: "Could not copy." }).count(), 0);
   assert.equal(await page.getByText("Estimated job importance.", { exact: false }).count(), 0);
-  assert.equal(await page.locator('.importance-column').getByText('Importance', { exact: true }).count(), 2);
+  assert.equal(await page.locator(".importance-column").innerText(), "Importance");
   assert.equal(await page.locator(".brand-mark").evaluate((element) => element.complete && element.naturalWidth > 0), true);
+  await captureSettings("plan-themes-windows-light.png", false);
+  await keywordToggle.click();
   await captureSettings("plan-windows-light.png");
+  await page.getByRole("button", { name: "Review edits", exact: true }).click();
+  assert.equal(await planTab("Resume edits").getAttribute("aria-selected"), "true");
+  const suggestion = page.getByRole("textbox", { name: "Suggested edits - Resume summary", exact: true });
+  const useSuggestion = page.getByRole("button", { name: "Use suggestion", exact: true });
+  assert.equal(await suggestion.inputValue(), plan.overview);
+  assert.equal(await useSuggestion.isDisabled(), true);
+  await page.getByText("No wording changes", { exact: true }).waitFor();
+  await captureSettings("plan-edits-windows-light.png", false);
+  await page.getByRole("button", { name: "Edit summary", exact: true }).click();
+  await page.waitForFunction(() => document.activeElement?.matches(".current-overview-area"));
+  assert.equal(await planTab("Job & resume").getAttribute("aria-selected"), "true");
+  await captureSettings("plan-job-windows-light.png", false);
   if (captureImages) await page.locator(".cv-section").screenshot({ path: path.join(output, "plan-cv-actions-light.png") });
   const overviewBeforeCollapse = await page.getByRole("textbox", { name: "Current summary", exact: true }).inputValue();
   await page.getByRole("button", { name: "Collapse navigation", exact: true }).focus();
@@ -879,35 +987,64 @@ try {
   await page.getByRole("button", { name: "Collapse navigation", exact: true }).waitFor();
   await settleSidebar();
   assert.equal(await nav.locator(".nav-label").first().isVisible(), true);
+  await matchTab();
   await captureAnalysis("plan-analysis-light.png", "readme-plan.png");
   await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
   await captureSettings("plan-windows-dark.png");
   await captureAnalysis("plan-analysis-dark.png");
+  await jobTab();
   if (captureImages) await page.locator(".cv-section").screenshot({ path: path.join(output, "plan-cv-actions-dark.png") });
+  await matchTab();
   await page.setViewportSize({ width: 1050, height: 900 });
   await captureSettings("plan-windows-compact.png");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await page.setViewportSize({ width: 790, height: 850 });
   await captureSettings("plan-windows-narrow.png");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  const savedPlans = page.getByRole("button", { name: /^Saved plans \(/ });
+  await savedPlans.click();
+  assert.equal(await savedPlans.getAttribute("aria-expanded"), "true");
+  await assertTextFocus(searchPlans, ".search-field");
+  await captureSettings("plan-saved-narrow-dark.png", false);
+  await savedPlans.click();
+  assert.equal(await savedPlans.getAttribute("aria-expanded"), "false");
+  await openPlanTab(page, "Resume edits");
+  assert.equal(await page.locator(".plan-document-scroll").evaluate(element => element.scrollWidth > element.clientWidth), false);
+  await captureSettings("plan-edits-narrow-dark.png", false);
+  const editedSuggestion = "I lead product teams and measure customer outcomes.";
+  await suggestion.fill(editedSuggestion);
+  await useSuggestion.click();
+  assert.equal(await useSuggestion.isDisabled(), true);
+  await jobTab();
+  await captureSettings("plan-job-narrow-dark.png", false);
   await page.setViewportSize({ width: 1550, height: 850 });
   // Percentages survive CV edits but become unknown when the job or term changes.
   const currentOverview = page.getByRole("textbox", { name: "Current summary", exact: true });
-  const originalOverview = await currentOverview.inputValue();
-  await currentOverview.fill("I lead product teams and measure customer outcomes.");
+  const originalOverview = overviewBeforeCollapse;
+  assert.equal(await currentOverview.inputValue(), editedSuggestion);
+  await matchTab();
   assert.equal(await page.locator(".match-why").count(), 0);
   assert.equal(await page.locator(".match-result").getByText("Not analyzed", { exact: true }).count(), 1);
   assert.equal(await keywordRows.first().locator(".recommendation-importance").innerText(), "96%");
+  await openPlanTab(page, "Resume edits");
+  await suggestion.fill(originalOverview);
+  await jobTab();
   await currentOverview.fill(originalOverview);
+  await matchTab();
   await page.getByRole("textbox", { name: "Core ATS keyword 1", exact: true }).fill("Product vision");
   await page.getByRole("button", { name: "Copy keyword 1", exact: true }).click();
   assert.equal(await page.evaluate(() => window.controlsQA.copied), "Product vision");
   assert.equal(await keywordRows.first().locator(".recommendation-importance").innerText(), "Unrated");
   assert.equal(await keywordRows.nth(1).locator(".recommendation-importance").innerText(), "94%");
   await page.getByRole("textbox", { name: "Core ATS keyword 1", exact: true }).fill("Product strategy");
+  await jobTab();
   await page.getByRole("textbox", { name: "Company", exact: true }).fill("Changed company");
+  await matchTab();
+  assert.equal(await keywordRows.count(), plan.keywords.length);
   assert.equal(await page.locator(".recommendation-importance:not(.unrated)").count(), 0);
+  await jobTab();
   await page.getByRole("textbox", { name: "Company", exact: true }).fill("Expedia Group");
+  await matchTab();
   await page.getByRole("button", { name: "Add keyword", exact: true }).click();
   assert.equal(await page.getByRole("button", { name: "Copy keyword 7", exact: true }).isDisabled(), true);
   await page.getByRole("textbox", { name: "Core ATS keyword 7", exact: true }).fill("SQL");
@@ -918,13 +1055,32 @@ try {
   assert.equal(await page.getByText("Unsaved changes", { exact: true }).count(), 0);
   assert.equal(await keywordRows.count(), 0);
   await currentOverview.fill("I lead discovery and turn evidence into clear product decisions.");
-  await page.getByRole("textbox", { name: "Job listing link", exact: true }).fill("https://example.org/new-role");
+  const jobLink = page.getByRole("textbox", { name: "Job listing link", exact: true });
+  await jobLink.fill("https://example.org/new-role");
+  await jobLink.press("Enter");
+  await page.getByText("Details added", { exact: true }).waitFor();
+  assert.equal(await page.getByRole("textbox", { name: "Job description", exact: true }).inputValue(), description);
+  await page.getByRole("combobox", { name: "Resume", exact: true }).selectOption(resume.id);
   await page.getByRole("button", { name: "Save plan", exact: true }).click();
   await page.getByRole("status").filter({ hasText: /^Saved$/ }).waitFor();
+  await page.locator(".plan-item[aria-current='page']").filter({ hasText: "Example" }).waitFor();
+  assert.equal(await page.getByRole("tab").count(), 0, "Saving alone does not expose empty analysis views");
+  const firstAnalysis = `/api/plans/${plans[0].id}/analyze`;
+  await page.getByRole("button", { name: "Analyze", exact: true }).click();
+  await waitForAnalysis(firstAnalysis);
+  assert.equal(await page.getByRole("tab").count(), 0);
+  await completeAnalysis(firstAnalysis);
+  await page.getByRole("tabpanel", { name: "Match", exact: true }).waitFor();
+  assert.equal(await page.locator(".plan-item[aria-current='page'] .plan-item-score").innerText(), "86%");
+  assert.equal(await page.locator(".plan-item[aria-current='page'] strong").innerText(), "Example");
+  assert.equal(await keywordRows.count(), plan.keywords.length);
+  await captureSettings("plan-first-match-dark.png", false);
   await page.getByRole("button", { name: "New plan", exact: true }).click();
   assert.equal(await currentOverview.inputValue(), lastCurrentOverview);
   assert.equal(lastCurrentOverview, "I lead discovery and turn evidence into clear product decisions.");
-  await page.getByRole("button", { name: /Senior Product Manager.*Expedia Group.*Edited/ }).click();
+  await page.locator(".plan-item").filter({ hasText: "Expedia Group" }).filter({ hasText: "Senior Product Manager" }).click();
+  assert.equal(await planTab("Match").getAttribute("aria-selected"), "true");
+  await jobTab();
   assert.equal(await currentOverview.inputValue(), originalOverview, "Opening an existing plan keeps that plan's overview.");
   const savedPriority = plan.keywordImportance;
   plan = { ...plan, keywordImportance: [], themeImportance: [] }; plans = [plan, ...plans.filter((item) => item.id !== plan.id)];
@@ -955,7 +1111,8 @@ try {
   await captureSettings("plan-move-mac-dark.png", false);
   await page.setViewportSize({ width: 1550, height: 850 });
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; document.documentElement.dataset.platform = "win32"; });
-  await page.getByRole("textbox", { name: "Suggested edits - Resume summary", exact: true }).fill("An edited overview to preserve.");
+  await openPlanTab(page, "Resume edits");
+  await suggestion.fill("An edited overview to preserve.");
   const moveRequests = [], recordMoveRequest = request => moveRequests.push(new URL(request.url()).pathname);
   const quoteCountBeforeMove = await page.evaluate(() => window.creditQA.quoteRequests.length);
   page.on("request", recordMoveRequest);
@@ -986,12 +1143,16 @@ try {
   assert.equal(await page.getByText("Analysis details", { exact: true }).count(), 0);
   const tailorButton = page.getByRole("button", { name: "Create tailored resume", exact: true });
   const referencePicker = page.getByRole("combobox", { name: "Resume", exact: true });
+  await jobTab();
   const referenceId = await referencePicker.inputValue();
   await referencePicker.selectOption("");
+  await matchTab();
   assert.equal(await tailorButton.isDisabled(), true);
-  await page.getByText("Upload a reference resume in the section above.", { exact: true }).waitFor();
+  await page.getByText("Choose a reference resume in Job & resume.", { exact: true }).waitFor();
   await captureSettings("plan-reference-required.png", false);
+  await jobTab();
   await referencePicker.selectOption(referenceId);
+  await matchTab();
   assert.equal(await tailorButton.isEnabled(), true);
   const tailoringPath = `/api/plans/${plans[0].id}/tailor`;
   await tailorButton.click(); await waitForAnalysis(tailoringPath);
@@ -1292,6 +1453,16 @@ try {
   const provider = page.getByRole("combobox", { name: "Analyze with", exact: true });
   await page.getByRole("main", { name: "Settings", exact: true }).waitFor();
   assert.equal(await page.getByRole("heading", { name: "Settings", exact: true }).count(), 1);
+  const sections = settingsSections(page);
+  const sectionNames = ["Your data storage", "Analysis", "Credits", "Boards", "Appearance", "Updates", "Logs"];
+  assert.deepEqual(await sections.getByRole("button").evaluateAll(buttons => buttons.map(button => button.textContent.trim())), sectionNames);
+  assert.equal(await sections.getByRole("button", { name: "Your data storage", exact: true }).getAttribute("aria-current"), "page");
+  assert.equal(await provider.isVisible(), false);
+  assert.equal(await page.getByRole("link", { name: "Report an issue", exact: true }).isVisible(), false);
+  await assertSettingsActions();
+  await page.getByText("Applications-boards.sqlite", { exact: true }).waitFor();
+  await captureSettings("settings-data-windows-light.png", false);
+  await assertSettingsLayout("Your data storage");
   assert.equal(await page.getByText("Preferences for this computer.", { exact: true }).count(), 0);
   assert.equal(await page.getByRole("switch", { name: /logs|errors/i }).count(), 0);
   assert.equal(await page.getByRole("button", { name: "Create database copy", exact: true }).count(), 0);
@@ -1300,6 +1471,14 @@ try {
   await page.getByRole("button", { name: "Create new database", exact: true }).click();
   await page.getByRole("button", { name: "Open database", exact: true }).click();
   assert.deepEqual(await page.evaluate(() => window.modelQA.databaseRequests), ["create", "open"]);
+  await sections.getByRole("button", { name: "Logs", exact: true }).press("Enter");
+  assert.equal(await sections.getByRole("button", { name: "Logs", exact: true }).getAttribute("aria-current"), "page");
+  assert.equal(await page.getByRole("button", { name: "Open database", exact: true }).isVisible(), false);
+  assert.equal(await page.getByRole("switch", { name: /logs|errors/i }).count(), 0);
+  assert.doesNotMatch(await page.locator(".settings-page").innerText(), /Logs may include/i);
+  assert.equal(await page.locator("#settings-logs .settings-link:visible").count(), 2);
+  await captureSettings("settings-logs-windows-light.png", false);
+  await assertSettingsLayout("Logs");
   assert.equal(await page.getByRole("link", { name: "Report an issue", exact: true }).getAttribute("href"),
     "https://github.com/desigrit/zebby-the-scout/issues/new");
   assert.equal(await page.getByRole("link", { name: "Report an issue", exact: true }).getAttribute("target"), "_blank");
@@ -1310,7 +1489,10 @@ try {
   await page.getByRole("button", { name: "Open logs folder", exact: true }).click();
   assert.equal(await page.evaluate(() => window.modelQA.logOpens), 1);
   assert.equal(await page.getByRole("alert").count(), 0);
+  await openSettingsSection(page, "Analysis");
   await page.getByRole("combobox", { name: "Model", exact: true }).getByRole("option", { name: "qwen3.8:27b", exact: true }).waitFor({ state: "attached" });
+  await assertTextFocus(provider);
+  await assertSettingsLayout("Analysis");
   await assertSettingsActions();
   await page.getByRole('combobox', { name: 'Model', exact: true }).selectOption('qwen3:8b');
   await page.getByRole('combobox', { name: 'Model', exact: true }).selectOption('qwen3.8:27b');
@@ -1393,7 +1575,14 @@ try {
   const analysisModel = page.getByRole('combobox', { name: 'Model', exact: true });
   const thinking = page.getByRole('radiogroup', { name: 'Thinking level', exact: true });
   assert.deepEqual(await analysisModel.locator('option').evaluateAll(options => options.map(option => option.value)),
-    ['gpt-6.1-sol', 'gpt-6-luna', 'gpt-6-astra']);
+    ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6.1-sol', 'gpt-6-luna', 'gpt-6-astra']);
+  assert.equal(await analysisModel.inputValue(), "gpt-6.1-sol", "Existing model preferences survive the expanded catalog");
+  for (const id of ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra"]) {
+    await analysisModel.selectOption(id);
+    await thinking.getByRole("radio", { name: id === "gpt-6.1-terra" ? "Medium" : "High", checked: true, exact: true }).waitFor();
+    assert.equal(await thinking.getByRole("radio", { name: "Off", exact: true }).count(), id === "gpt-6.1-terra" ? 1 : 0);
+  }
+  await analysisModel.selectOption("gpt-6.1-sol");
   await thinking.getByRole('radio', { name: 'Maximum', exact: true }).click(); await analysisModel.selectOption('gpt-6-luna');
   await thinking.getByRole('radio', { name: 'Off', exact: true }).waitFor();
   await thinking.getByRole('radio', { name: 'High', checked: true, exact: true }).waitFor();
@@ -1455,6 +1644,13 @@ try {
   await page.getByRole('textbox', { name: 'API key', exact: true }).press('Tab');
   await page.getByRole('button', { name: 'Remove key', exact: true }).waitFor();
   await assertSettingsActions();
+  assert.deepEqual(await analysisModel.locator("option").evaluateAll(options => options.map(option => option.value)),
+    ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-4-5-20251001"]);
+  for (const id of ["claude-opus-5-6", "claude-sonnet-5-6"]) {
+    await analysisModel.selectOption(id);
+    await thinking.getByRole("radio", { name: "Medium", checked: true, exact: true }).waitFor();
+    assert.equal(await thinking.getByRole("radio").count(), 5);
+  }
   await analysisModel.selectOption('claude-haiku-4-5-20251001');
   const binaryThinking = page.getByRole('switch', { name: 'Extended thinking', exact: true });
   await binaryThinking.waitFor();
@@ -1472,6 +1668,7 @@ try {
   await page.getByText("Installed", { exact: true }).waitFor();
   assert.equal(await page.getByText("Installed", { exact: true }).count(), 1);
   await captureSettings("settings-windows-ready.png");
+  await openSettingsSection(page, "Appearance");
   const palette = page.getByRole("radiogroup", { name: "Theme", exact: true });
   const colors = await palette.getByRole("radio").evaluateAll(radios => radios.map(radio => radio.value));
   assert.deepEqual(colors, ["ember", "ochre", "pine", "harbor", "plum"]);
@@ -1546,10 +1743,13 @@ try {
   await palette.getByRole("radio", { name: "Ember", exact: true }).check();
   await page.getByRole("radio", { name: "Light", exact: true }).check();
   await nav.getByRole("button", { name: "Plan", exact: true }).click();
+  await jobTab();
   await page.getByText("Compact mode uses basic keyword coverage and limited overview suggestions.").waitFor();
   await nav.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettingsSection(page, "Appearance");
   await page.getByRole("radio", { name: "Dark", exact: true }).check();
   await captureSettings("settings-windows-dark.png");
+  await openSettingsSection(page, "Analysis");
   await localModel.selectOption("qwen3-4b");
   await page.evaluate(() => window.modelQA.update("qwen3-4b", { status: "ready", downloadedBytes: 2497280256 }));
   await page.locator('.local-model-library > summary').click();
@@ -1563,7 +1763,9 @@ try {
   assert.equal(await page.getByRole('button', { name: 'Remove SmolLM2 360M', exact: true }).count(), 0);
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.evaluate(() => { window.modelQA.setPlatform("darwin"); });
+  await openSettingsSection(page, "Appearance");
   await page.getByRole("radio", { name: "Light", exact: true }).check();
+  await openSettingsSection(page, "Analysis");
   if (process.env.ZEBBY_CAPTURE_DOCS) await captureSettings("readme-settings.png", false);
   await page.getByText("Storage and privacy", { exact: true }).click();
   await page.getByText("Delete models here before removing Zebby from your Mac.", { exact: false }).waitFor();
@@ -1578,15 +1780,19 @@ try {
   await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
   await page.getByRole("button", { name: "Collapse navigation", exact: true }).waitFor();
   await page.setViewportSize({ width: 790, height: 850 });
+  await openSettingsSection(page, "Appearance");
   await page.getByRole("radio", { name: "Dark", exact: true }).check();
+  await openSettingsSection(page, "Analysis");
   await captureSettings("settings-mac-compact-dark.png");
-  await assertSettingsActions();
+  await assertSettingsActions({ linksOnly: true });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   // The newly added models require explicit agreement before download.
   for (const id of ["lfm25-350m", "gemma3-270m"]) {
     await page.evaluate((platform) => window.modelQA.setPlatform(platform), id === "lfm25-350m" ? "win32" : "darwin");
     await page.setViewportSize(id === "lfm25-350m" ? { width: 1440, height: 960 } : { width: 790, height: 850 });
+    await openSettingsSection(page, "Appearance");
     await page.getByRole("radio", { name: id === "lfm25-350m" ? "Light" : "Dark", exact: true }).check();
+    await openSettingsSection(page, "Analysis");
     await localModel.selectOption(id);
     await page.getByText("Review model terms to continue", { exact: true }).waitFor();
     assert.equal(await page.getByRole("progressbar").count(), 0);
@@ -1603,18 +1809,24 @@ try {
     await page.getByText("Installed", { exact: true }).waitFor();
     assert.equal(await page.getByRole("button", { name: "Agree and download", exact: true }).count(), 0);
     await nav.getByRole("button", { name: "Plan", exact: true }).click();
+    await jobTab();
     assert.equal(await page.locator(".plan-analyze-actions small").innerText(), LOCAL_MODELS.find((model) => model.id === id).name);
     assert.equal(await page.getByText("Compact mode uses basic keyword coverage and limited overview suggestions.").count(), 0);
-    await nav.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.locator(".plan-analyze-actions small button").click();
+    await localModel.waitFor();
+    assert.equal(await sections.getByRole("button", { name: "Analysis", exact: true }).getAttribute("aria-current"), "page");
+    assert.equal(await localModel.inputValue(), id);
     await captureSettings(`settings-${id}-ready.png`);
   }
   await page.setViewportSize({ width: 1550, height: 850 });
   await page.evaluate(() => window.modelQA.setPlatform("darwin"));
   await provider.selectOption("ollama");
+  await openSettingsSection(page, "Appearance");
   await page.getByRole("radio", { name: "Light", exact: true }).check();
   await nav.getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("textbox", { name: "Core ATS keyword 1", exact: true }).waitFor();
   await captureSettings("plan-mac-light.png");
+  await themeToggle.click();
   await page.getByRole("button", { name: "Copy theme 1", exact: true }).click();
   assert.equal(await page.evaluate(() => window.controlsQA.copied), await page.getByRole("textbox", { name: "Core resume theme 1", exact: true }).inputValue());
   await page.locator(".analysis-section").evaluate((element) => {
@@ -1636,6 +1848,7 @@ try {
   await page.setViewportSize({ width: 790, height: 850 });
   await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
   await captureSettings("plan-mac-compact-dark.png");
+  await themeToggle.click();
   await page.locator(".analysis-section").evaluate((element) => {
     const scroll = element.closest(".plan-document-scroll");
     scroll.scrollTop += element.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 24;
@@ -1659,6 +1872,7 @@ try {
   });
   assert.deepEqual(macInsets, { top: 25, left: 25 });
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+  await jobTab();
   await assertLocationKeyboard(page.locator(".location-editor"), "Mac Plan");
   await page.getByRole("button", { name: "Save plan", exact: true }).click();
   await page.getByRole("status").filter({ hasText: /^Saved$/ }).waitFor();
@@ -1680,6 +1894,7 @@ try {
   await nav.getByRole("button", { name: "Applications", exact: true }).click();
   await nav.getByRole("button", { name: "Settings", exact: true }).click();
   await settingsPage.waitFor();
+  await openSettingsSection(page, "Analysis");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const guideLink = settingsPage.getByRole("button", { name: "Need help deciding?", exact: true });
   await page.mouse.move(0, 0);
@@ -1730,22 +1945,61 @@ try {
   await releaseMemory.click(); await releaseMemory.waitFor({ state: "hidden" });
   await page.setViewportSize({ width: 1550, height: 850 });
   await page.evaluate(() => { window.modelQA.setPlatform("win32"); document.documentElement.dataset.platform = "win32"; document.documentElement.dataset.theme = "light"; });
+  const buyFromAnalysis = settingsPage.getByRole("button", { name: "Buy credits", exact: true });
+  const inlineCheckout = emptyCredits.getByRole("button", { name: "Continue to checkout · $5", exact: true });
   for (const method of ["ollama", "builtin", "openai", "anthropic"]) {
     await page.getByRole("combobox", { name: "Analyze with", exact: true }).selectOption(method);
-    assert.equal(await settingsPage.getByRole("button", { name: "Buy credits", exact: true }).count(), 1);
+    assert.equal(await buyFromAnalysis.count(), 0);
+    await openSettingsSection(page, "Credits");
+    assert.equal(await inlineCheckout.isEnabled(), true);
+    await openSettingsSection(page, "Analysis");
+    assert.equal(await provider.inputValue(), method);
   }
   await page.getByRole("combobox", { name: "Analyze with", exact: true }).selectOption("credits");
-  assert.equal(await settingsPage.getByRole("button", { name: "Buy credits", exact: true }).count(), 2);
-  assert.equal(await emptyCredits.getByRole("button", { name: "Buy credits", exact: true }).isEnabled(), true);
-  assert.equal(await emptyCredits.getByRole("button", { name: "Buy credits", exact: true }).count(), 1);
+  assert.equal(await buyFromAnalysis.count(), 1);
+  assert.equal(await buyFromAnalysis.isEnabled(), true);
+  await openSettingsSection(page, "Credits");
+  assert.equal(await emptyCredits.getByRole("radio").count(), 4);
+  assert.equal(await emptyCredits.getByRole("button", { name: "Buy credits", exact: true }).count(), 0);
+  assert.equal(await inlineCheckout.isEnabled(), true);
+  await emptyCredits.getByRole("radio", { name: /\$20\b/ }).check();
+  assert.equal(await emptyCredits.getByRole("button", { name: "Continue to checkout · $20", exact: true }).isEnabled(), true);
+  await emptyCredits.getByRole("radio", { name: /\$5\b/ }).check();
+  assert.equal(await page.evaluate(() => window.creditQA.checkouts.length), 0);
   assert.equal(await emptyCredits.getByRole("combobox").count(), 0);
   assert.doesNotMatch(await settingsPage.innerText(), /Paid credits are not|not connected yet/);
   await settingsPage.evaluate(element => { element.scrollTop = 0; });
-  await assertSettingsActions();
+  assert.equal(await inlineCheckout.evaluate(element => element.classList.contains("button-primary")), true);
   await captureSettings("credits-empty-windows-light.png", false);
+  await assertSettingsLayout("Credits");
+  const creditColumns = () => emptyCredits.locator(".credit-pack").evaluateAll(packs =>
+    new Set(packs.map(pack => Math.round(pack.getBoundingClientRect().left))).size);
+  assert.equal(await creditColumns(), 4);
+  await inlineCheckout.click();
+  const inlineCheckoutDialog = page.getByRole("dialog", { name: "Finish checkout in your browser", exact: true });
+  await inlineCheckoutDialog.getByRole("alert").filter({ hasText: "Could not reach the credits service. Try again." }).waitFor();
+  assert.equal(await inlineCheckoutDialog.getByRole("button", { name: "Check payment", exact: true }).count(), 0);
+  await page.keyboard.press("Escape");
+  await inlineCheckoutDialog.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.activeElement?.closest(".credit-settings-links") && document.activeElement.classList.contains("button-primary"));
+  assert.equal(await page.evaluate(() => window.creditQA.checkouts.length), 0);
   await page.setViewportSize({ width: 790, height: 850 });
   await page.evaluate(() => { window.modelQA.setPlatform("darwin"); document.documentElement.dataset.platform = "darwin"; document.documentElement.dataset.theme = "dark"; });
+  assert.equal(await emptyCredits.evaluate(element => element.scrollWidth > element.clientWidth), false);
   await captureSettings("credits-empty-mac-dark-narrow.png", false);
+  await assertSettingsLayout("Credits");
+  assert.equal(await creditColumns(), 2);
+  await page.setViewportSize({ width: 600, height: 760 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const name of sectionNames) {
+    await openSettingsSection(page, name);
+    await assertSettingsLayout(name);
+    assert.equal(await page.locator(".settings-pane:visible").evaluate(pane => pane.getAnimations().length), 0);
+  }
+  await openSettingsSection(page, "Credits");
+  await captureSettings("settings-credits-small-dark.png", false);
+  await page.setViewportSize({ width: 790, height: 850 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   assert.equal(await emptyCredits.getByRole("button", { name: "Restore credits", exact: true }).count(), 0);
   assert.equal(await emptyCredits.getByRole("button", { name: "Connect this computer", exact: true }).count(), 0);
   await emptyCredits.getByRole("button", { name: "Manage credits", exact: true }).click();
@@ -1759,17 +2013,19 @@ try {
   await creditHelp.waitFor({ state: "hidden" });
   assert.equal(await emptyCredits.getByRole("button", { name: "Manage credits", exact: true }).evaluate(element => element === document.activeElement), true);
   // A cold or unavailable host must not hold up choosing a pack or cancelling.
+  await openSettingsSection(page, "Analysis");
+  const warmupsBeforeBuy = await page.evaluate(() => window.creditQA.warmups);
   await page.evaluate(() => { window.creditQA.warmupMode = "pending"; });
-  await emptyCredits.getByRole("button", { name: "Buy credits", exact: true }).click();
+  await buyFromAnalysis.click();
   const pricingDialog = page.getByRole("dialog", { name: "A little fuel for your next move", exact: true });
   await pricingDialog.getByRole("radio", { name: /\$5\b/ }).waitFor();
-  assert.equal(await page.evaluate(() => window.creditQA.warmups), 1);
+  assert.equal(await page.evaluate(() => window.creditQA.warmups), warmupsBeforeBuy + 1);
   assert.equal(await page.evaluate(() => window.creditQA.checkouts.length), 0);
   assert.equal(await pricingDialog.getByRole("button", { name: "Continue to checkout · $5", exact: true }).isEnabled(), true);
   await pricingDialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await pricingDialog.waitFor({ state: "hidden" });
   await page.evaluate(() => { window.creditQA.finishWarmup(); window.creditQA.finishWarmup = null; window.creditQA.warmupMode = "error"; });
-  await emptyCredits.getByRole("button", { name: "Buy credits", exact: true }).click();
+  await buyFromAnalysis.click();
   await pricingDialog.getByRole("radio", { name: /\$5\b/ }).waitFor();
   assert.equal(await pricingDialog.getByRole("alert").count(), 0);
   assert.equal(await pricingDialog.getByRole("button", { name: "Continue to checkout · $5", exact: true }).isEnabled(), true);
@@ -1778,6 +2034,7 @@ try {
   await page.evaluate(() => { window.creditQA.warmupMode = "ready"; });
   await page.getByRole("combobox", { name: "Analyze with", exact: true }).selectOption("openai");
   await nav.getByRole("button", { name: "Plan", exact: true }).click();
+  await jobTab();
   const analyze = page.getByRole("button", { name: "Analyze", exact: true });
   const analysisDialog = page.getByRole("dialog");
   await analyze.click();
@@ -1881,10 +2138,13 @@ try {
   await analysisDialog.getByText("Recovery code saved.", { exact: true }).waitFor();
   await analysisDialog.getByRole("button", { name: "Change in Settings", exact: true }).click();
   await analysisDialog.waitFor({ state: "hidden" });
+  await provider.waitFor();
+  assert.equal(await sections.getByRole("button", { name: "Analysis", exact: true }).getAttribute("aria-current"), "page");
   try {
     await page.waitForFunction(() => {
-      const heading = document.getElementById("ai-settings");
-      return heading && heading.getBoundingClientRect().top >= 44 && heading.getBoundingClientRect().top < 120;
+      const heading = document.getElementById("ai-settings")?.getBoundingClientRect();
+      const workspace = document.querySelector(".desktop-workspace")?.getBoundingClientRect();
+      return heading && workspace && heading.top >= workspace.top && heading.bottom <= workspace.top + workspace.height / 2;
     });
   } catch (error) {
     console.error("Analysis settings anchor", await page.evaluate(() => ({
@@ -1897,6 +2157,7 @@ try {
     throw error;
   }
   await nav.getByRole("button", { name: "Plan", exact: true }).click();
+  await jobTab();
   await analyze.click();
   await page.waitForFunction(() => window.creditQA.quoteRequests.length > 0);
   const paidPlanSource = await page.evaluate(() => window.creditQA.quoteRequests.at(-1).source);
@@ -1913,6 +2174,8 @@ try {
   await completeAnalysis("/api/applications/app-1/analyze");
   await completeAnalysis(paidPlanPath);
   await nav.getByRole("button", { name: "Plan", exact: true }).click();
+  await page.getByRole("tab", { name: "Match", exact: true, selected: true }).waitFor();
+  await jobTab();
   await analyze.waitFor();
   // Credit checks fail inline and can retry. Cancel also works during a cold start.
   await page.evaluate(() => { window.creditQA.quoteMode = "error"; });
@@ -1946,7 +2209,8 @@ try {
   await page.evaluate(() => { window.creditQA.quote.pending = false; });
   await analyze.click(); await waitForAnalysis(paidPlanPath);
   assert.equal(paidAnalysisRequests.at(-1).quoteId, "recovery-fixture"); assert.equal(await analysisDialog.count(), 0);
-  await completeAnalysis(paidPlanPath); await analyze.waitFor();
+  await completeAnalysis(paidPlanPath);
+  await page.getByRole("tab", { name: "Match", exact: true, selected: true }).waitFor();
   await page.evaluate(() => {
     window.creditQA.quote = null;
     window.creditQA.update({ wallet: { balance: 500000000, reserved: 0, used: 0, purchased: 500000000, recent: [] } });
@@ -1956,6 +2220,7 @@ try {
   await analysisDialog.getByRole("heading", { name: "A little fuel for your next move", exact: true }).waitFor();
   await analysisDialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await nav.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettingsSection(page, "Analysis");
   const creditsSettings = page.getByRole("region", { name: "Credits", exact: true });
   const paidSettingsModel = settingsPage.getByRole("combobox", { name: "Model", exact: true });
   await paidSettingsModel.waitFor();
@@ -2006,15 +2271,20 @@ try {
   await paidSettingsModel.selectOption("gpt-6-astra");
   await settingsPage.getByRole("radiogroup", { name: "Thinking level", exact: true }).getByRole("radio", { name: "High", exact: true }).click();
   await nav.getByRole("button", { name: "Plan", exact: true }).click();
+  await jobTab();
   await analyze.click(); await waitForAnalysis(paidPlanPath);
   assert.deepEqual(await page.evaluate(() => ({ model: window.creditQA.quoteRequests.at(-1).model,
     thinking: window.creditQA.quoteRequests.at(-1).thinking })), { model: "gpt-6-astra", thinking: "high" });
   assert.equal(await analysisDialog.count(), 0);
-  await completeAnalysis(paidPlanPath); await analyze.waitFor();
+  await completeAnalysis(paidPlanPath);
+  await page.getByRole("tab", { name: "Match", exact: true, selected: true }).waitFor();
   await nav.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettingsSection(page, "Analysis");
   assert.equal(await paidSettingsModel.inputValue(), "gpt-6-astra");
+  assert.equal(await buyFromAnalysis.count(), 1);
+  await openSettingsSection(page, "Credits");
   assert.equal(await creditsSettings.getByRole("combobox", { name: "Model", exact: true }).count(), 0);
-  assert.equal(await settingsPage.getByRole("button", { name: "Buy credits", exact: true }).count(), 2);
+  assert.equal(await settingsPage.getByRole("button", { name: "Buy credits", exact: true }).count(), 1);
   assert.equal(await creditsSettings.getByRole("button", { name: "Buy credits", exact: true }).count(), 1);
   assert.equal(await creditsSettings.getByRole("button", { name: "Sign out", exact: true }).count(), 0);
   await creditsSettings.getByRole("button", { name: "Manage credits", exact: true }).click();
@@ -2097,8 +2367,10 @@ try {
   await sidebarWallet.press("Enter");
   await analysisDialog.getByRole("heading", { name: "A little fuel for your next move", exact: true }).waitFor();
   await page.keyboard.press("Escape"); await analysisDialog.waitFor({ state: "hidden" });
+  await openSettingsSection(page, "Analysis");
   await paidSettingsModel.selectOption("gpt-6.1-sol");
   await paidSettingsModel.selectOption("gpt-6-astra");
+  await openSettingsSection(page, "Credits");
   await page.setViewportSize({ width: 1550, height: 850 });
   await page.evaluate(() => { window.modelQA.setPlatform("win32"); document.documentElement.dataset.platform = "win32"; document.documentElement.dataset.theme = "light"; });
   await creditsSettings.getByRole("button", { name: "Manage credits", exact: true }).click();
@@ -2207,6 +2479,7 @@ try {
   await creditsSettings.getByRole("button", { name: "Retry connection", exact: true }).click();
   await page.waitForFunction(() => !document.querySelector(".credit-connection-pending"));
   assert.equal(await creditsSettings.getByRole("alert").count(), 0);
+  await openSettingsSection(page, "Analysis");
   await paidSettingsModel.waitFor();
   assert.deepEqual(await page.evaluate(() => window.creditQA.checkouts), ["starter"]);
   await page.getByRole("combobox", { name: "Analyze with", exact: true }).selectOption("ollama");
@@ -2217,6 +2490,7 @@ try {
   await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
   // Updates are available in both navigation modes and Settings, without opening an installer during QA.
   await nav.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettingsSection(page, "Updates");
   await page.getByRole('button', { name: 'Check for updates', exact: true }).click();
   await page.getByText('Up to date', { exact: true }).waitFor();
   await page.evaluate(() => window.modelQA.updateState({ available: { version: '2.0.0', size: 100, sha256: 'a'.repeat(64),
@@ -2252,6 +2526,7 @@ try {
   await page.getByRole('button', { name: 'Close form', exact: true }).click();
   await nav.getByRole('button', { name: 'Plan', exact: true }).click();
   await page.getByRole('textbox', { name: 'Core ATS keyword 1', exact: true }).waitFor();
+  await jobTab();
   await page.getByRole('textbox', { name: 'Current summary', exact: true }).fill('Unsaved update guard fixture');
   await page.locator('.save-state.unsaved').waitFor();
   page.once('dialog', dialog => dialog.dismiss());

@@ -462,7 +462,6 @@ html:not([data-theme="dark"]) .company-logo img[data-background="dark"] { paddin
 .desktop-shell .ledger-editor .field.ledger-text .application-description { height: clamp(94px, 14vh, 156px); }
 .ledger-editor .ledger-fields .field :is(input, textarea, select)::placeholder { color: var(--ink-soft); }
 .ledger-editor .ledger-text { gap: 6px; }
-.ledger-editor :is(input,textarea,select):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .ledger-editor .form-actions, .boards-editor-actions {
   display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0;
 }
@@ -608,7 +607,7 @@ html:not([data-theme="dark"]) .company-logo img[data-background="dark"] { paddin
 .recommendation-row :is(input, textarea) { min-width: 0; width: 100%; min-height: 34px; padding: 7px 4px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--ink); font: inherit; font-size: 12px; outline: 0; }
 .recommendation-row textarea { field-sizing: content; min-height: 50px; max-height: 220px; resize: vertical; line-height: 1.6; }
 .recommendation-row :is(input, textarea):hover:not(:disabled) { background: var(--surface-hover); }
-.recommendation-row :is(input, textarea):focus { border-color: var(--focus); background: var(--field); box-shadow: 0 0 0 2px var(--focus-ring); }
+.recommendation-row :is(input, textarea):focus { background: var(--field); }
 .recommendation-row :is(input, textarea)::placeholder { color: var(--ink-soft); opacity: 1; }
 .recommendation-importance { color: var(--accent); font-size: 12px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 .recommendation-importance.unrated { color: var(--ink-soft); font-size: 10px; font-weight: 400; }
@@ -1188,7 +1187,12 @@ html[data-theme="dark"] .score-track { background: var(--line); }
   .chatgpt-job-list > li, .chatgpt-job-toggle { column-gap: 12px; }
   .chatgpt-token-breakdown { column-gap: 16px; }
 }
-@container analysis-settings (max-width: 380px) {
+@container analysis-settings (min-width: 320px) and (max-width: 440px) {
+  .chatgpt-job-list > li, .chatgpt-job-toggle { column-gap: 8px; }
+  .chatgpt-run-details { width: 32px; min-height: 32px; justify-content: center; }
+  .chatgpt-run-details span { display: none; }
+}
+@container analysis-settings (width < 320px) {
   .chatgpt-job-list > li { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .chatgpt-run-details { justify-self: start; margin: 0 0 12px; }
 }
