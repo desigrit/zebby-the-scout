@@ -80,6 +80,7 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
   const listingInput = useRef<HTMLInputElement>(null);
   const summaryInput = useRef<HTMLTextAreaElement>(null);
   const descriptionInput = useRef<HTMLTextAreaElement>(null);
+  const focusAfterNavigation = useRef<"link" | "summary" | "description" | null>(null);
   const tailoringSection = useRef<HTMLDivElement>(null);
   const progressSlot = useRef<HTMLDivElement>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -121,6 +122,15 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
   useLayoutEffect(() => {
     if (documentScroll.current) documentScroll.current.scrollTop = 0;
   }, [selectedId, activeTab]);
+  // Focus as the requested fields mount. A later animation frame could
+  // interrupt someone already typing in another field.
+  useLayoutEffect(() => {
+    const field = focusAfterNavigation.current;
+    if (!field) return;
+    focusAfterNavigation.current = null;
+    const input = field === "link" ? listingInput : field === "summary" ? summaryInput : descriptionInput;
+    input.current?.focus();
+  });
   useLayoutEffect(() => {
     if (error && documentScroll.current) documentScroll.current.scrollTop = 0;
   }, [error]);
@@ -214,7 +224,8 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
 
   function openPanel(tab: PlanTab, field?: "summary" | "description") {
     setPlanTab(tab);
-    if (field) requestAnimationFrame(() => (field === "summary" ? summaryInput : descriptionInput).current?.focus());
+    if (field && activeTab === tab) (field === "summary" ? summaryInput : descriptionInput).current?.focus();
+    else if (field) focusAfterNavigation.current = field;
     else document.getElementById(`plan-tab-${tab}`)?.focus({ preventScroll: true });
   }
 
@@ -245,7 +256,7 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
     setPlanTab(null); setTopic("keywords");
     if (!plan) {
       setFilter("");
-      requestAnimationFrame(() => listingInput.current?.focus());
+      focusAfterNavigation.current = "link";
     }
     setPlanListExpanded(false);
     setDraft(plan ? inputFromPlan(plan) : emptyPlan(lastCurrentOverview));
