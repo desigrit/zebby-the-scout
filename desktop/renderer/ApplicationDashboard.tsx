@@ -27,7 +27,7 @@ import {
 import type { JobDetails } from "../../lib/job-details";
 import type { Plan } from "../store";
 import { parseLocations } from "../../lib/locations";
-import { normalizedListingUrl } from "../../lib/listing-url";
+import { normalizedListingUrl, unchangedLinkedInDescription } from "../../lib/listing-url";
 import { pasteJobDescription } from "../../lib/job-text-paste";
 import LocationEditor from "./LocationEditor";
 import CompanyLogo from "./CompanyLogo";
@@ -405,7 +405,9 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
         if (text) {
           next.snapshotText = text;
           next.snapshotSource = "page";
-          if (!current.jobDescription.trim()) next.jobDescription = text;
+          if (!current.jobDescription.trim() || (force && unchangedLinkedInDescription(current, current.jobDescription))) {
+            next.jobDescription = text;
+          }
         }
         return next;
       });
@@ -844,7 +846,7 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
                     <input aria-label="Match strength" type="number" min="0" max="100" step="1" value={form.matchStrength} onChange={(event) => updateField("matchStrength", event.target.value)} placeholder="Score later" />
                     <span>%</span>
                   </span>
-                  <small>{["credits", "chatgpt"].includes(analysisFlow.state.analysisProvider) ? "Analyze the match after saving, or enter a score." : analysisFlow.canAutoAnalyze() ? "Calculated after saving when a resume and job description are included." : "Set up analysis in Settings, or enter a score."}</small>
+                  <small>{analysisFlow.state.analysisProvider === "credits" ? "Analyze the match after saving, or enter a score." : analysisFlow.canAutoAnalyze() ? "Calculated after saving when a resume and job description are included." : "Set up analysis in Settings, or enter a score."}</small>
                 </label>
                 <div className="field">
                   <span>Status</span>

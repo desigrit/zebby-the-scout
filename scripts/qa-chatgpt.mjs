@@ -35,11 +35,28 @@ try {
   browser = await chromium.launch({ headless: true });
   page = await browser.newPage({ viewport: { width: 1550, height: 950 }, locale: "en-US" });
   const errors = [];
+  const resume = { id: "resume-1", filename: "Resume.pdf" };
+  const savedApplications = [];
+  const matchRequests = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.route("**/api/**", route => {
     const pathname = new URL(route.request().url()).pathname;
-    const data = pathname === "/api/plans" ? { plans: [], lastCurrentOverview: "" } : pathname === "/api/resumes" ? { resumes: [] }
-      : pathname === "/api/applications" ? { applications: [] } : pathname === "/api/locations/recent" ? { locations: [] } : null;
+    if (pathname === "/api/applications" && route.request().method() === "POST") {
+      const application = { ...route.request().postDataJSON(), id: "record-" + savedApplications.length,
+        resumeName: resume.filename, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+      savedApplications.push(application);
+      return route.fulfill({ json: { application } });
+    }
+    if (pathname.endsWith("/analyze")) {
+      matchRequests.push(pathname);
+      const application = savedApplications.find(item => pathname === "/api/applications/" + item.id + "/analyze");
+      assert.equal(application.resumeId, resume.id);
+      assert.equal(application.matchStrength, null);
+      Object.assign(application, { matchStrength: 83, matchNotes: "Strong experience.", updatedAt: new Date().toISOString() });
+      return route.fulfill({ json: { application } });
+    }
+    const data = pathname === "/api/plans" ? { plans: [], lastCurrentOverview: "" } : pathname === "/api/resumes" ? { resumes: [resume] }
+      : pathname === "/api/applications" ? { applications: savedApplications } : pathname === "/api/locations/recent" ? { locations: [] } : null;
     assert.ok(data, `Unexpected API: ${pathname}`);
     return route.fulfill({ json: data });
   });
@@ -102,6 +119,16 @@ try {
   await page.getByLabel("ChatGPT thinking level", { exact: true }).selectOption("high");
   await page.getByRole("button", { name: "Test connection", exact: true }).click();
   await page.getByText("Connected. Structured analysis and image inputs verified.", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Applications", exact: true }).click();
+  await page.getByRole("button", { name: "Add application", exact: true }).click();
+  await page.getByPlaceholder("Company name", { exact: true }).fill("Northstar");
+  await page.getByPlaceholder("Senior Product Manager", { exact: true }).fill("Product Manager");
+  await page.locator(".resume-field select:visible").selectOption(resume.id);
+  await page.locator("textarea.application-description").fill("Define product strategy and work with research, engineering and design on content discovery.");
+  await page.getByRole("button", { name: "Save application", exact: true }).click();
+  await page.locator(".match-score strong").filter({ hasText: "83%" }).first().waitFor({ timeout: 10000 });
+  assert.deepEqual(matchRequests, ["/api/applications/record-0/analyze"]);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   for (const theme of ["light", "dark"]) {
     await page.getByRole("radio", { name: theme === "light" ? "Light" : "Dark", exact: true }).check();
     for (const width of [1550, 1050, 790]) {

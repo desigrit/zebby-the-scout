@@ -13,6 +13,66 @@ import {
 } from "../lib/job-details.ts";
 import { descriptionFromHtml, descriptionText, formattedJobText, readListingResponse } from "../lib/job-fetch.ts";
 import { parseLocations, serializeLocations } from "../lib/locations.ts";
+import { unchangedLinkedInDescription } from "../lib/listing-url.ts";
+
+const linkedInUrl = new URL("https://www.linkedin.com/jobs/view/4489133558/?trk=share");
+test("refilling a LinkedIn listing protects edited descriptions and manual entries", () => {
+  const record = { listingUrl: linkedInUrl.href, snapshotText: "Old page with suggestions", snapshotSource: "page" };
+  assert.equal(unchangedLinkedInDescription(record, record.snapshotText), true);
+  assert.equal(unchangedLinkedInDescription(record, "My corrections"), false);
+  assert.equal(unchangedLinkedInDescription({ ...record, snapshotSource: "manual" }, record.snapshotText), false);
+  assert.equal(unchangedLinkedInDescription({ ...record, listingUrl: "https://notlinkedin.com/jobs/view/123" }, record.snapshotText), false);
+});
+const linkedInHtml = `
+  <link rel="canonical" href="https://www.linkedin.com/jobs/view/content-discovery-at-roku-4489133558">
+  <meta property="og:title" content="Senior Product Manager - Content Discovery at Roku | LinkedIn Jobs">
+  <main>
+    <section class="top-card-layout">
+      <h1 class="top-card-layout__title topcard__title">Senior Product Manager - Content Discovery</h1>
+      <div class="topcard__flavor-row">
+        <span class="topcard__flavor"><a class="topcard__org-name-link">Roku</a></span>
+        <span class="topcard__flavor topcard__flavor--bullet">San Jose, CA</span>
+      </div>
+      <div class="topcard__flavor-row"><span class="topcard__flavor--bullet topcard__flavor--metadata">200 applicants</span></div>
+    </section>
+    <div class="description__text"><section class="show-more-less-html">
+      <div class="show-more-less-html__markup show-more-less-html__markup--clamp-after-20">
+        Join our team.<p>&nbsp;</p><strong>Responsibilities</strong><p>Help viewers discover more of the shows they enjoy.</p>
+        <ul><li>Partner with design &amp; research.</li><li>Measure results.</li></ul>
+      </div><button>Show more</button>
+    </section></div>
+    <article>Similar jobs. <h2>Senior Designer</h2><div class="show-more-less-html__markup">Another description.</div></article>
+    <footer>Sign in to LinkedIn</footer>
+  </main>`;
+
+test("LinkedIn imports the primary role, location and full description without recommendations", async () => {
+  assert.deepEqual(await detailsFromHtml(linkedInHtml, linkedInUrl), {
+    company: "Roku", title: "Senior Product Manager", team: "Content Discovery", locations: "San Jose, CA",
+  });
+  const text = descriptionFromHtml(linkedInHtml);
+  assert.match(text, /^Join our team\.\n+Responsibilities\n+Help viewers/);
+  assert.match(text, /• Partner with design & research\.\n• Measure results\.$/);
+  assert.doesNotMatch(text, /Show more|Sign in|Similar jobs|applicants|Senior Designer|Another description/);
+});
+
+test("LinkedIn preserves work arrangements, locations and titles that are not role and team pairs", async () => {
+  for (const title of ["Senior Product Manager - San Jose", "Product Manager - Remote", "Designer - Video"]) {
+    const details = await detailsFromHtml(linkedInHtml.replaceAll("Senior Product Manager - Content Discovery", title));
+    assert.equal(details.title, title);
+    assert.equal(details.team, "");
+  }
+});
+
+test("LinkedIn supports structured-only jobs and rejects sign-in pages or a different job", async () => {
+  const description = "Define product strategy, build accessible search experiences and track customer outcomes.";
+  const structured = '<script type="application/ld+json">' + JSON.stringify({
+    "@type": "JobPosting", title: "Product Manager", hiringOrganization: { name: "Studio" }, description,
+  }) + "</script>";
+  assert.equal(descriptionFromHtml(structured, linkedInUrl), description);
+  assert.equal((await detailsFromHtml(structured, linkedInUrl)).company, "Studio");
+  assert.throws(() => descriptionFromHtml("<main>" + "Sign in to see more listings. ".repeat(8) + "</main>", linkedInUrl), /paste the description/);
+  await assert.rejects(detailsFromHtml(linkedInHtml.replace("4489133558", "777"), linkedInUrl), /different job/);
+});
 
 test("Uber's Cloudflare challenge explains the import block and logs only response diagnostics", async () => {
   const response = new Response("<title>Just a moment...</title><p>private-challenge-body</p>", {

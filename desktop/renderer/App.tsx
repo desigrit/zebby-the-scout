@@ -9,6 +9,7 @@ import ResumePicker from "./ResumePicker";
 import AnalysisErrorBanner from "./AnalysisErrorBanner";
 import { ErrorBanner, ErrorStyleProvider, SavedFeedbackProvider, useSavedFeedback } from "./WorkspaceFeedback";
 import { pasteJobDescription } from "../../lib/job-text-paste";
+import { linkedInJobId, unchangedLinkedInDescription } from "../../lib/listing-url";
 import type { DesktopState } from "../bridge";
 import { ACCENT_COLORS, DEFAULT_ACCENT, THEME_CANVAS, type AccentColor } from "../accent-colors";
 import type { Plan, PlanInput } from "../store";
@@ -235,13 +236,18 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: url.trim() }), signal: controller.signal }));
       if (controller.signal.aborted) return;
-      setDraft((current) => current.listingUrl.trim() === url.trim() ? ({ ...current,
-        company: current.company || details.company, title: current.title || details.title,
-        team: current.team || details.team, locations: current.locations || details.locations,
-        description: current.description || text,
-        snapshotText: current.snapshotSource === "page" && current.snapshotText ? current.snapshotText : text || current.snapshotText,
-        snapshotSource: text ? "page" : current.snapshotSource,
-      }) : current);
+      setDraft((current) => {
+        if (current.listingUrl.trim() !== url.trim()) return current;
+        const pageTitle = /\|\s*LinkedIn(?: Jobs)?$/i.test(current.title) && linkedInJobId(new URL(url));
+        const refill = text && unchangedLinkedInDescription(current, current.description);
+        return { ...current,
+          company: current.company || details.company, title: pageTitle && details.title ? details.title : current.title || details.title,
+          team: current.team || details.team, locations: current.locations || details.locations,
+          description: refill ? text : current.description || text,
+          snapshotText: current.snapshotSource === "page" && current.snapshotText ? current.snapshotText : text || current.snapshotText,
+          snapshotSource: text ? "page" : current.snapshotSource,
+        };
+      });
       setListingMessage(text ? "Details added" : "Could not get the job description. Paste it below.");
     } catch (cause) {
       if (controller.signal.aborted) return;
