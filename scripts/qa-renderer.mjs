@@ -1457,15 +1457,15 @@ try {
   await page.getByRole("main", { name: "Settings", exact: true }).waitFor();
   assert.equal(await page.getByRole("heading", { name: "Settings", exact: true }).count(), 1);
   const sections = settingsSections(page);
-  const sectionNames = ["Your data storage", "Analysis", "Credits", "Boards", "Appearance", "Updates", "Logs"];
+  const sectionNames = ["Your data", "Analysis", "Credits", "Boards", "Appearance", "Updates", "Logs"];
   assert.deepEqual(await sections.getByRole("button").evaluateAll(buttons => buttons.map(button => button.textContent.trim())), sectionNames);
-  assert.equal(await sections.getByRole("button", { name: "Your data storage", exact: true }).getAttribute("aria-current"), "page");
+  assert.equal(await sections.getByRole("button", { name: "Your data", exact: true }).getAttribute("aria-current"), "page");
   assert.equal(await provider.isVisible(), false);
   assert.equal(await page.getByRole("link", { name: "Report an issue", exact: true }).isVisible(), false);
   await assertSettingsActions();
   await page.getByText("Applications-boards.sqlite", { exact: true }).waitFor();
   await captureSettings("settings-data-windows-light.png", false);
-  await assertSettingsLayout("Your data storage");
+  await assertSettingsLayout("Your data");
   assert.equal(await page.getByText("Preferences for this computer.", { exact: true }).count(), 0);
   assert.equal(await page.getByRole("switch", { name: /logs|errors/i }).count(), 0);
   assert.equal(await page.getByRole("button", { name: "Create database copy", exact: true }).count(), 0);
