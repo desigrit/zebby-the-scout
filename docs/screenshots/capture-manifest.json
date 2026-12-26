@@ -1,58 +1,277 @@
 {
-  "version": "2.3.7",
-  "daily": [
-    0,
-    2,
-    1,
-    0,
-    3,
-    1,
-    4,
-    0,
-    2,
-    3,
-    1,
-    0,
-    5,
-    2,
-    1,
-    3,
-    0,
-    4,
-    2,
-    3,
-    6,
-    0,
-    2,
-    4,
-    1,
-    0,
-    3,
-    5,
-    2,
-    4
-  ],
-  "applications": 65,
+  "version": "2.14.2",
+  "sourceRevision": "dd1fa8f2d97acd8ae147496ef0acf8953b643807",
   "viewport": {
-    "width": 1550,
-    "height": 960
+    "width": 1680,
+    "height": 1050
   },
   "deviceScaleFactor": 2,
-  "screenshotNames": [
-    "startup.png",
-    "plan.png",
-    "plan-input.png",
-    "move-to-applied.png",
-    "new-application.png",
-    "applications.png",
-    "settings.png",
-    "settings-server.png",
-    "settings-models.png",
-    "credits.png",
-    "plan-dark.png",
-    "applications-dark.png",
-    "settings-dark.png",
-    "credits-dark.png"
-  ],
-  "origin": "Compiled renderer; synthetic applications, resumes, analysis and API key hint; headless Chromium using Windows CSS. No desktop app, personal database, inference or payment."
+  "screenshots": [
+    {
+      "file": "startup.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 139910,
+      "sha256": "ab90cc42d9859cb913c8e6976ee88330d83c374a62d2d96f5392163566410cd6"
+    },
+    {
+      "file": "plan.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 244762,
+      "sha256": "960322d290568d049020f9dd362a44455eebc9e5f4212ff07d23329e219be524"
+    },
+    {
+      "file": "plan-themes.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 247950,
+      "sha256": "b35d99e764e9f2d0a1962708393939d91062ed6c73070af30ab55a45fd52e20d"
+    },
+    {
+      "file": "plan-input.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 278187,
+      "sha256": "7b6d8a75da1ac71001fa5d1e8f7098364f682728e25cd3bcdc5d122a7dcf5c1f"
+    },
+    {
+      "file": "plan-edits.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 249573,
+      "sha256": "bdf0033b55308f0b532dc7d3aa0022ad0faa9f0050785b0db9ed798dd0cc5159"
+    },
+    {
+      "file": "move-to-applied.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 329751,
+      "sha256": "975eb412bef4d31977de83e411367adacee903f75030d1c54faf7d86dfb872dd"
+    },
+    {
+      "file": "applications.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 327940,
+      "sha256": "c58dadba7b4ce847f8d0a1c3c58fd657c6b765db42a4fda0198e081baf541dd9"
+    },
+    {
+      "file": "application-flow.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 261489,
+      "sha256": "e475f1444f349d108fb8640271c2681dc7154711dc1c559fce7db155860172e4"
+    },
+    {
+      "file": "new-application.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 206985,
+      "sha256": "e9c82d76b1a4d5343f1f07b172778f7f01b931ef415d309f0fb0b21421487404"
+    },
+    {
+      "file": "boards.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 173740,
+      "sha256": "92456580bfadde145025e8f5127aee9b296991582315e23fd80fcc4fae1b8bd3"
+    },
+    {
+      "file": "board-listings.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 223209,
+      "sha256": "6fc912dc6d2523fde21ba815505688e39394f589a92d30825742fb54f914a8b7"
+    },
+    {
+      "file": "settings-data.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 115494,
+      "sha256": "fff091653d7c2eb4890f9b9bab8773389942dc3692723600518124459192f2b8"
+    },
+    {
+      "file": "settings-chatgpt.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 157981,
+      "sha256": "f7a3da1195bd979e5ebe4c8c6e2d26cbaf9ed5c5578a3925da646ea558ed9e51"
+    },
+    {
+      "file": "settings.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 120880,
+      "sha256": "e9a87ada8e96c700b154ef41f212319e5c8e384210a8e00ba4f22fa279ca26e1"
+    },
+    {
+      "file": "settings-server.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 116644,
+      "sha256": "fc62283c9ef2c13cf99453f56e2ca1d3a145c49b37bbac771eb275c64bbe10b8"
+    },
+    {
+      "file": "settings-models.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 142691,
+      "sha256": "12a43c0750d75e2c47f48a693197f05f99b2617b7b33474debf27231062206a3"
+    },
+    {
+      "file": "settings-boards.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 145126,
+      "sha256": "e10f3bd944779cd10c9a81463b8c97f34de998f555d4ba0223b5b7f29d3c33cd"
+    },
+    {
+      "file": "credits.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 193195,
+      "sha256": "320d317d25b3fe72316cad181faaeab13544deb087d85a001cd645172621af7c"
+    },
+    {
+      "file": "credit-activity.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 232742,
+      "sha256": "e89631836532679fba8e735530a98e348b89cd3f97bdf64318944e804cd824f9"
+    },
+    {
+      "file": "startup-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 139020,
+      "sha256": "1c2e56af6125ae6f14b3e78a043592f7cb3a56e5ab88d81828af66793ffbc770"
+    },
+    {
+      "file": "plan-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 241648,
+      "sha256": "458ecec249153c61443fbd9dcf617a8c452993a712cd5008e810012296d876fe"
+    },
+    {
+      "file": "plan-themes-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 244772,
+      "sha256": "86cb30a797192341ab0eeb3ef722c0e65f648cd120350066ab7c48d66e273d47"
+    },
+    {
+      "file": "plan-input-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 270341,
+      "sha256": "a247c362b30516a9620acab0dd5aaa6a705b6221bd163ae0c7f543b43c98260c"
+    },
+    {
+      "file": "plan-edits-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 244888,
+      "sha256": "5279c734a0b3e8e9320426d23f8bb81446bcbf3aedb9465d2b628f197ce6755f"
+    },
+    {
+      "file": "move-to-applied-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 319430,
+      "sha256": "ed65b9f7bf50b6a6a5bd9d7ca648c44101abe9b6a577fa7006666e4ca9b7fc78"
+    },
+    {
+      "file": "applications-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 316336,
+      "sha256": "1ea78a802fbe4aed6839289a3f48a052a91054c72125c3c24d051d1d1d1eb7ac"
+    },
+    {
+      "file": "application-flow-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 263658,
+      "sha256": "73fb6d49bb94eeed27bd9640704fa88cff38c1f032627228cc49fa823b1fa801"
+    },
+    {
+      "file": "new-application-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 198875,
+      "sha256": "9566bf7ed3aee17944d8dc1843fdaad828452223e35d4a903d490e2058f93d2e"
+    },
+    {
+      "file": "boards-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 172474,
+      "sha256": "c91f58c8095fdac736176ae59f13c27ccc239c183f5f07d1800c7436f167b532"
+    },
+    {
+      "file": "board-listings-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 221215,
+      "sha256": "e3d9e3343cb5213b70afb219215009609579ed1ebfb5050686fa4210cabd2626"
+    },
+    {
+      "file": "settings-data-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 114777,
+      "sha256": "6ba360e63c3ebd60a93f138fa57cbed122a87e2de567fcd65bfae54cbeba7ef7"
+    },
+    {
+      "file": "settings-chatgpt-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 154842,
+      "sha256": "0243611077cae9cf1cacad27fb8f5677ca9be38bcdc3bd2674cab3f43f8d0c76"
+    },
+    {
+      "file": "settings-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 118869,
+      "sha256": "4b294e8174c79c615843712bc6e08e5a2e6139f4865c2f0a0bd180111fcd6c24"
+    },
+    {
+      "file": "settings-server-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 114509,
+      "sha256": "976f441808206862569f00a859a12272a44bf09a6120bcf7df5924252387a291"
+    },
+    {
+      "file": "settings-models-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 140423,
+      "sha256": "8786a64e11d9fe53ee64552100a7c670d38559cf975549fde50b07f65dfb54c7"
+    },
+    {
+      "file": "settings-boards-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 143497,
+      "sha256": "bb7f72617fc7e95059834b91b2a0b795d11ab425008161533678464bdf5dcce0"
+    },
+    {
+      "file": "credits-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 190857,
+      "sha256": "28c92d8cb9e5a87c095b6e5ab899df3039aeeb417f4f2218770189e9420f5f80"
+    },
+    {
+      "file": "credit-activity-dark.png",
+      "width": 3360,
+      "height": 2100,
+      "bytes": 216968,
+      "sha256": "2e91f886282a969ecb38028b135b94634935e5ab6888e0c90f811b784ebca8f7"
+    }
+  ]
 }
