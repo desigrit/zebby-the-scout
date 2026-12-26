@@ -14,7 +14,7 @@ const output = path.resolve("qa-output/product-stills");
 const docs = path.join(output, "screenshots"), store = path.join(output, "store");
 for (const dir of [docs, store]) await mkdir(dir, { recursive: true });
 const { version } = JSON.parse(await readFile("package.json", "utf8"));
-const viewport = { width: 1600, height: 1000 }, deviceScaleFactor = 2;
+const viewport = { width: 1680, height: 1050 }, deviceScaleFactor = 2;
 const manifest = { version, sourceRevision: process.env.GITHUB_SHA, viewport, deviceScaleFactor };
 const captioned = [
   ["applications", "Track daily applications and hiring stages. Open a role to see the resume you sent, your match score and interview notes."],
@@ -61,12 +61,15 @@ async function prepare(page, scene) {
       },
       refreshCredits: snapshot, refreshCreditAccess: snapshot, warmCreditsService: async () => {},
       listOllamaModels: async () => [state.ollamaModel],
+      ollamaThinkingCapability: async () => ({
+        known: true, defaultValue: "on", options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }],
+      }),
     };
   }, { state, boardState, boardResults, schedule });
   const records = [...applications];
   const selected = { ...plans[0], ...(scene.name === "plan-edits" && { tailoredResume }) };
   const errors = [];
-  page.on("pageerror", error => errors.push(error.stack));
+  page.on("pageerror", error => { console.error(error.stack); errors.push(error.stack); });
   await page.route("**/*", async route => {
     const request = route.request(), { origin, pathname } = new URL(request.url());
     if (origin !== "http://localhost") {
@@ -113,8 +116,11 @@ async function prepare(page, scene) {
       await button("Test connection").click();
       await page.getByText("Connected", { exact: true }).waitFor();
     }
-    if (scene.name === "settings-models") await page.locator(".local-model-library summary").click();
-    if (scene.name === "settings-boards") await page.getByText(/Next check/).waitFor();
+    if (scene.name === "settings-models") await page.locator(".local-model-library > summary").click();
+    if (scene.name === "settings-boards") {
+      await page.getByText(/Next check/).waitFor();
+      await page.locator(".board-reader-settings summary").click();
+    }
     if (scene.name === "credits") await page.getByRole("radio", { name: /\$20\b/ }).check();
     if (scene.name === "credit-activity") {
       await button("Manage credits").click();
@@ -134,6 +140,7 @@ async function prepare(page, scene) {
       await page.locator(".application-row-select").nth(1).click();
       await page.locator(".inspector-notes").waitFor();
     } else if (scene.name === "application-flow") {
+      await button("Close details").click();
       await button("Switch to application flow").click();
       await page.getByRole("img", { name: "Applied, " + applications.length, exact: true }).waitFor();
     } else {
@@ -174,7 +181,7 @@ async function prepare(page, scene) {
       .map(image => image.decode()));
     const alerts = [...document.querySelectorAll('[role="alert"],.duplicate-warning,.company-initial')]
       .filter(element => element.checkVisibility() && element.getBoundingClientRect().top < innerHeight);
-    const overflow = [...document.querySelectorAll(".desktop-workspace,.application-row,.board-row,.settings-layout,.plan-layout")]
+    const overflow = [...document.querySelectorAll(".desktop-workspace,.application-row,.board-row,.settings-layout,.plan-list,.plan-document-scroll")]
       .filter(el => el.scrollWidth > el.clientWidth + 1);
     return [...alerts.map(el => el.innerText), ...overflow.map(el => el.className + " overflows")];
   });

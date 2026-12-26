@@ -11,7 +11,7 @@ export const resume = {
 const summary = "Product manager with seven years of experience building tools for creative teams. I work with designers, engineers and researchers to help people collaborate.";
 const description = [
   "Help design teams get feedback on their work, from the first sketch to the final handoff.",
-  "What you’ll do",
+  "\nWhat you’ll do",
   "• Own the roadmap for comments, sharing and design reviews.",
   "• Interview designers to find where feedback gets lost.",
   "• Test new ways to bring teammates into a file and measure how often they return.",
@@ -49,14 +49,14 @@ export const tailoredResume = {
 export const entry = {
   company: "Netflix", title: "Product Manager, Discovery", team: "Personalization", locations: "Los Gatos, CA",
   listingUrl: "https://jobs.netflix.com/jobs/352197641",
-  description: "Help members find their next favorite show. Partner with design and data science to test new ways to browse, improve recommendations and measure how quickly members find something to watch.",
+  description: "Help members find their next favorite show.\n\n• Partner with design and data science to test new ways to browse.\n• Improve recommendations and measure how quickly members find something to watch.\n• Set the quarterly roadmap for the TV experience.",
 };
 
 const roles = [
   ["Google", "Product Manager", "Search", "Mountain View, CA", 88],
-  ["Airbnb", "Senior Product Manager", "Guest experience", "San Francisco, CA", 94],
+  ["Airbnb", "Product Lead", "Guest experience", "San Francisco, CA", 94],
   ["Microsoft", "Product Manager II", "Copilot", "Redmond, WA", 85],
-  ["Stripe", "Product Lead", "Payments", "Seattle, WA", 83],
+  ["Stripe", "Product Manager, Payments", "Payments", "Seattle, WA", 83],
   ["Spotify", "Product Manager", "Personalization", "New York, NY", 91],
   ["Pinterest", "Product Manager", "Shopping", "San Francisco, CA", 79],
   ["Adobe", "Group Product Manager", "Creative Cloud", "San Jose, CA", 82],
@@ -99,9 +99,9 @@ export const boardState = {
   filePath: folder + "Applications-boards.sqlite", filename: "Applications-boards.sqlite", dirty: false, error: "", progress: [],
   boards: [
     ["Figma", "https://www.figma.com/careers/#job-openings", 3, 6, 25],
-    ["Netflix", "https://jobs.netflix.com/search", 2, 16, 73],
-    ["Microsoft", "https://careers.microsoft.com/", 0, 34, 90],
-    ["Stripe", "https://stripe.com/jobs/search", 4, 21, 135],
+    ["Netflix", "https://jobs.netflix.com/search?q=Product%20Manager", 2, 16, 73],
+    ["Microsoft", "https://careers.microsoft.com/?q=Product%20Management", 0, 34, 90],
+    ["Stripe", "https://stripe.com/jobs/search?team=Product", 4, 21, 135],
     ["Notion", "https://www.notion.com/careers", 1, 8, 150],
     ["Airbnb", "https://careers.airbnb.com/positions/", 0, 18, 183],
     ["Adobe", "https://careers.adobe.com/us/en/search-results", 2, 13, 210],
