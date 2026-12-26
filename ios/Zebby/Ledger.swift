@@ -20,22 +20,16 @@ extension Job {
         if description.isEmpty { description = listing.description }
     }
 
-    mutating func resetMatch() {
-        score = nil
-        explanation = ""
-        overview = ""
-        rationale = ""
-        keywords = []
-        themes = []
-    }
-
     mutating func apply(_ result: AnalysisResult) {
         score = result.score
         explanation = result.explanation
         keywords = result.keywords.map { Recommendation(text: $0.text, importance: $0.importance) }
-        themes = result.themes.map { Recommendation(text: $0.text, importance: $0.importance) }
-        overview = result.overview
-        rationale = result.overviewRationale
+        // An offline keyword refresh has no replacement summary or themes.
+        if !result.overview.isEmpty {
+            themes = result.themes.map { Recommendation(text: $0.text, importance: $0.importance) }
+            overview = result.overview
+            rationale = result.overviewRationale
+        }
     }
 }
 

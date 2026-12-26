@@ -17,6 +17,24 @@ final class AppTests: XCTestCase {
         XCTAssertNil(LogoCatalog.shared.logo(for: "Zebby test employer 123"))
     }
 
+    func testOfflineMatchPreservesTailoredWording() throws {
+        var job = Job(description: "Design systems and research", overview: "My revised summary",
+                      themes: [Recommendation(text: "Accessibility")])
+        job.apply(try KeywordMatch.compare(job: job.description, resume: "Design systems"))
+        XCTAssertNotNil(job.score)
+        XCTAssertEqual(job.overview, "My revised summary")
+        XCTAssertEqual(job.themes.first?.text, "Accessibility")
+    }
+
+    func testListingCannotOverwriteAnEdit() {
+        var draft = Job(company: "Studio", locations: ["Boston"])
+        draft.fillGaps(from: Job(company: "Other", title: "Designer", locations: ["Austin"], description: "Design systems"))
+        XCTAssertEqual(draft.company, "Studio")
+        XCTAssertEqual(draft.locations, ["Boston"])
+        XCTAssertEqual(draft.title, "Designer")
+        XCTAssertEqual(draft.description, "Design systems")
+    }
+
     func testOnlyNewerIOSPreviewsAreOffered() {
         let releases = ["v2.14.2", "android-v0.4.6", "ios-v0.1.1", "ios-v0.1.12", "ios-v0.2.0-rc"]
             .map { PreviewRelease(tag_name: $0, draft: false) } + [PreviewRelease(tag_name: "ios-v1.0.0", draft: true)]

@@ -16,7 +16,6 @@ struct RoleDetail: View {
     @State private var message: String?
     @State private var showingAll = false
     @State private var copied: String?
-    @State private var previous: String?
     @State private var applied = false
 
     private var matching: Bool { ledger.matching[id] != nil }

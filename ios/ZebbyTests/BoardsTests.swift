@@ -62,26 +62,40 @@ final class BoardsTests: XCTestCase {
             XCTAssertNil(CareersPage.publicURL(address))
         }
         XCTAssertEqual(try BoardReader.source("https://job-boards.greenhouse.io/acme/"), .greenhouse("acme"))
-        XCTAssertEqual(try BoardReader.source("https://jobs.eu.lever.co/acme"), .lever("acme", europe: true))
+        XCTAssertEqual(try BoardReader.source("https://boards.greenhouse.io/embed/job_board?for=acme"), .greenhouse("acme"))
+        XCTAssertEqual(try BoardReader.source("https://jobs.eu.lever.co/acme"), .lever("acme", europe: true, filters: []))
         let page = URL(string: "https://jobs.ashbyhq.com/acme?location=Seattle")!
         XCTAssertEqual(try BoardReader.source(page.absoluteString), .careersPage(page))
         XCTAssertEqual(try BoardReader.source("https://www.lifeatcanva.com/en/jobs/?pagesize=50#results"), .smartRecruiters("Canva"))
     }
 
     func testRejectsIncompleteOrUnsafeFeedAndSkipsUnlistedRoles() throws {
-        let green = #"{"jobs":[{"absolute_url":"https://example.org/42","title":"PM"}],"meta":{"total":1}}"#
+        let green = #"{"jobs":[{"id":42,"title":"PM"}],"meta":{"total":1}}"#
         let source = BoardReader.Feed.greenhouse("acme")
         XCTAssertEqual(try BoardReader.decode(source, data: Data(green.utf8)).first?.title, "PM")
         let truncated = green.replacingOccurrences(of: #"total":1"#, with: #"total":2"#)
         XCTAssertThrowsError(try BoardReader.decode(source, data: Data(truncated.utf8)))
-        let invalid = green.replacingOccurrences(of: "https://example.org", with: "file://")
+        let invalid = green.replacingOccurrences(of: "42", with: "-1")
         XCTAssertThrowsError(try BoardReader.decode(source, data: Data(invalid.utf8)))
 
-        let lever = #"[{"text":"Product manager","hostedUrl":"https://example.org/42","categories":{"team":"Growth","location":"Seattle"}}]"#
-        let results = try BoardReader.decode(.lever("acme", europe: false), data: Data(lever.utf8))
-        XCTAssertEqual(results, [Posting(url: "https://example.org/42", title: "Product manager", department: "Growth", location: "Seattle")])
-        let ashby = #"{"jobs":[{"isListed":false},{"title":"PM","jobUrl":"https://example.org/42"}]}"#
+        let lever = #"[{"id":"42","text":"Product manager","hostedUrl":"https://jobs.lever.co/acme/42","categories":{"team":"Growth","location":"Seattle"}}]"#
+        let results = try BoardReader.decode(.lever("acme", europe: false, filters: []), data: Data(lever.utf8))
+        XCTAssertEqual(results, [Posting(url: "https://jobs.lever.co/acme/42", title: "Product manager", department: "Growth", location: "Seattle")])
+        let ashby = #"{"jobs":[{"isListed":false},{"title":"PM","jobUrl":"https://jobs.ashbyhq.com/acme/42"}]}"#
         XCTAssertEqual(try BoardReader.decode(.ashby("acme"), data: Data(ashby.utf8)).count, 1)
+        XCTAssertThrowsError(try BoardReader.decode(.ashby("other"), data: Data(ashby.utf8)))
+    }
+
+    func testLeverValidatesFiltersAndReadsUntilEmpty() async throws {
+        let lever = #"[{"id":"42","text":"Product manager","hostedUrl":"https://jobs.lever.co/acme/42","categories":{"team":"Growth","location":"Seattle"}}]"#
+        let source = try BoardReader.source("https://jobs.lever.co/acme?team=Operations")
+        XCTAssertThrowsError(try BoardReader.decode(source, data: Data(lever.utf8)))
+        let results = try await BoardReader.postings(at: "https://jobs.lever.co/acme?team=Growth") { address in
+            XCTAssertTrue(address.contains("team=Growth"))
+            let data = address.contains("skip=0") ? lever : "[]"
+            return CareersPage(url: URL(string: address)!, data: Data(data.utf8))
+        }
+        XCTAssertEqual(results.map(\.title), ["Product manager"])
     }
 
     func testSmartRecruitersPaginationRequiresConsistentCounts() async throws {

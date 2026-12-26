@@ -12,6 +12,7 @@ struct RoleEditor: View {
     @State private var choosing = false
     @State private var discard = false
     @State private var message: String?
+    @State private var previousSummary = ""
     @State private var fetch: Task<Void, Never>?
     @FocusState private var enteringLocation: Bool
 
@@ -61,16 +62,26 @@ struct RoleEditor: View {
             }
             .modifier(ResumePicker(presented: $choosing) { draft.resumeID = $0.id })
             .reportErrors($message)
+            .onAppear {
+                if isNew && draft.plan { previousSummary = (try? ledger.store.lastOverview()) ?? "" }
+            }
             .onDisappear { fetch?.cancel() }
         }
     }
 
     private var listing: some View {
         Section {
-            TextField("Listing link", text: $draft.url)
-                .textInputAutocapitalization(.never).keyboardType(.URL).autocorrectionDisabled()
-                .disabled(reading).submitLabel(.go)
-                .onSubmit { if !draft.url.isEmpty { read() } }
+            HStack {
+                TextField("Listing link", text: $draft.url)
+                    .textInputAutocapitalization(.never).keyboardType(.URL).autocorrectionDisabled()
+                    .disabled(reading).submitLabel(.go)
+                    .onSubmit { if !draft.url.isEmpty { read() } }
+                if draft.url.isEmpty {
+                    PasteButton(payloadType: String.self) { strings in
+                        draft.url = strings.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    }.labelStyle(.iconOnly).buttonBorderShape(.circle)
+                }
+            }
             if reading {
                 HStack {
                     ProgressView()
@@ -152,8 +163,8 @@ struct RoleEditor: View {
             Button("Add resume", systemImage: "doc.badge.plus") { choosing = true }
             if draft.plan {
                 TextField("Current summary", text: $draft.currentOverview, axis: .vertical).lineLimit(2...8)
-                if draft.currentOverview.isEmpty, let previous = try? ledger.store.lastOverview(), !previous.isEmpty {
-                    Button("Use previous summary") { draft.currentOverview = previous }
+                if draft.currentOverview.isEmpty, !previousSummary.isEmpty {
+                    Button("Use previous summary") { draft.currentOverview = previousSummary }
                 }
             }
         } header: { Text("Your resume") } footer: {

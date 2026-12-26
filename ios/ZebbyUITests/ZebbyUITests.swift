@@ -13,7 +13,7 @@ final class ZebbyUITests: XCTestCase {
         tap(title)
         title.typeText("Design lead")
         tap(app.buttons["saveRole"])
-        XCTAssertTrue(app.staticTexts["Design lead"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["role.Design lead"].firstMatch.waitForExistence(timeout: 8))
         tap(app.tabBars.buttons["Settings"])
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 6))
     }
@@ -24,7 +24,7 @@ final class ZebbyUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-UITesting", "-Seed"]
         app.launch()
-        tap(app.staticTexts["Product Manager, AI"].firstMatch)
+        tap(app.buttons["role.Product Manager, AI"].firstMatch)
         XCTAssertTrue(app.staticTexts["Resume match"].waitForExistence(timeout: 8))
         capture("plan")
         tap(app.buttons["Done"].firstMatch)

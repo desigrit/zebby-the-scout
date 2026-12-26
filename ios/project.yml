@@ -45,6 +45,8 @@ targets:
       path: Zebby/Info.plist
       properties:
         CFBundleDisplayName: Zebby
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSRequiresIPhoneOS: true
         UIApplicationSupportsIndirectInputEvents: true
         NSLocalNetworkUsageDescription: Connect to the Ollama server you choose to analyze jobs and resumes.

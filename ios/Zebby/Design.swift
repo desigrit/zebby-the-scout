@@ -87,7 +87,8 @@ struct PrimaryAction: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let compression = min(0.065, 12 / max(1, width))
-        configuration.label.font(.headline)
+        let shouldAnimate = motion && !reduced
+        return configuration.label.font(.headline)
             .padding(.horizontal, 16).padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: 50)
             .foregroundStyle(palette.actionText)
@@ -96,7 +97,7 @@ struct PrimaryAction: ButtonStyle {
                 Color.clear.onChange(of: proxy.size.width, initial: true) { _, new in width = new }
             })
             .keyframeAnimator(initialValue: CGFloat(1), trigger: configuration.isPressed) { view, scale in
-                view.scaleEffect(motion && !reduced ? scale : 1)
+                view.scaleEffect(shouldAnimate ? scale : 1)
             } keyframes: { _ in
                 if configuration.isPressed {
                     CubicKeyframe(1 - compression, duration: 0.063)

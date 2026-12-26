@@ -34,8 +34,7 @@ jobs:
           fi
           xcodebuild -version
           xcrun simctl list devices available -j | python3 scripts/simulators.py >> "$GITHUB_ENV"
-          brew list --versions xcodegen || brew install xcodegen
-          xcodegen generate
+          plutil -lint Zebby/Info.plist Zebby/PrivacyInfo.xcprivacy
       - name: Compile simulator app and test bundles
         run: |
           xcrun simctl boot "$PHONE" || true
@@ -57,6 +56,14 @@ jobs:
         if: always() && hashFiles('ios/artifacts/Zebby-Simulator.zip') != ''
         run: |
           bash scripts/capture.sh
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('ios/artifacts/Zebby-Simulator.zip') != ''
+        with:
+          name: ios-inspection
+          path: |
+            ios/artifacts/screens
+            ios/test.log
+          retention-days: 2
       - name: Build iPhone and iPad release
         if: always() && hashFiles('ios/artifacts/Zebby-Simulator.zip') != ''
         run: |
@@ -66,7 +73,12 @@ jobs:
               tail -20 release.log
               exit 1
             }
-          ditto -ck --keepParent DerivedData/Build/Products/Release-iphoneos/Zebby.app artifacts/Zebby-Device-unsigned.zip
+          APP=DerivedData/Build/Products/Release-iphoneos/Zebby.app
+          plutil -extract CFBundleShortVersionString raw "$APP/Info.plist" | grep -Fx '0.1.0'
+          test -f "$APP/company-logos/artwork.bin"
+          test -f "$APP/AnalysisContracts.json"
+          test -f "$APP/brand-icon.png"
+          ditto -ck --keepParent "$APP" artifacts/Zebby-Device-unsigned.zip
       - name: Collect project and diagnostics
         if: always()
         run: |

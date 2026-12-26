@@ -232,7 +232,12 @@ private struct RoleRow: View {
                         Score(value: value)
                     }
                 }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(job.role)
+            .accessibilityValue([job.company, job.score.map { "\($0) percent match" } ?? ""]
+                .filter { !$0.isEmpty }.joined(separator: ", "))
+            .accessibilityIdentifier("role." + job.role)
             if !job.plan { StatusMenu(job: job) }
         }
     }
