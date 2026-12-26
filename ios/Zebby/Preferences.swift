@@ -85,6 +85,7 @@ struct Preferences: View {
             }
         }
         .scrollContentBackground(.hidden).background(palette.canvas).navigationTitle("Settings")
+        .toolbar { ToolbarItem(placement: .topBarLeading) { Zebra(size: 32) } }
     }
 
     private var notices: String {

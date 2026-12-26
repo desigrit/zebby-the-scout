@@ -55,7 +55,8 @@ struct RoleDetail: View {
                             Button("Edit analysis", systemImage: "square.and.pencil") { revising = true }
                         }
                         Button("Delete", systemImage: "trash", role: .destructive) { deleting = true }
-                    } label: { Label("More", systemImage: "ellipsis") }.disabled(matching)
+                    } label: { Label("More", systemImage: "ellipsis") }
+                    .disabled(matching).accessibilityIdentifier("roleActions")
                 }
             }
             .sheet(isPresented: $editing) { RoleEditor(initial: job) { _ in } }

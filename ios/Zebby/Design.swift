@@ -72,8 +72,14 @@ extension JobStatus {
 
 struct Zebra: View {
     var size: CGFloat
+
+    // The original desktop PNG is bundled as a file outside the asset catalog.
+    static let image = Bundle.main.path(forResource: "brand-icon", ofType: "png")
+        .flatMap { UIImage(contentsOfFile: $0) }
+
     var body: some View {
-        Image("brand-icon").resizable().scaledToFit().frame(width: size, height: size)
+        Image(uiImage: Self.image ?? UIImage()).renderingMode(.original)
+            .resizable().scaledToFit().frame(width: size, height: size)
             .clipShape(Circle()).accessibilityHidden(true)
     }
 }

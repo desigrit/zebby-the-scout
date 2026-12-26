@@ -19,6 +19,22 @@ final class ZebbyUITests: XCTestCase {
     }
 
     @MainActor
+    func testMoveCarriesScoreAndResume() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITesting", "-Seed"]
+        app.launch()
+        tap(app.buttons["role.Product Manager, AI"].firstMatch)
+        tap(app.buttons["roleActions"].firstMatch)
+        tap(app.buttons["Move to Applied"].firstMatch)
+        XCTAssertTrue(app.navigationBars["Application"].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.staticTexts["Resume match"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "93 percent match")).firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Maya Chen")).firstMatch.exists)
+        capture("applied")
+    }
+
+    @MainActor
     func testSavedAnalysisAndActivity() {
         continueAfterFailure = false
         let app = XCUIApplication()

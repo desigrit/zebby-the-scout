@@ -56,13 +56,14 @@ struct ActivityStrip: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 12) {
                 totals(activity)
-                ActivityChart(activity: activity, selection: .constant(nil)).frame(minWidth: 80, minHeight: 44)
-                    .allowsHitTesting(false)
+                // Keep chart gestures in the detail sheet. The entire summary is a single button.
+                Sparkline(activity: activity).frame(minWidth: 80).frame(height: 42)
                 average(activity)
                 Image(systemName: "chevron.right").foregroundStyle(.tertiary)
             }
             VStack(alignment: .leading) { totals(activity); average(activity) }
-        }.padding(.vertical, 6)
+        }.padding(.vertical, 7).frame(maxWidth: .infinity).contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
     }
     private func totals(_ activity: Activity) -> some View {
         VStack(alignment: .leading) {
@@ -77,6 +78,32 @@ struct ActivityStrip: View {
                 Text("Avg. match").font(.caption).foregroundStyle(.secondary)
             }
         }.fixedSize(horizontal: true, vertical: false)
+    }
+}
+
+private struct Sparkline: View {
+    let activity: Activity
+    var body: some View {
+        Canvas { context, size in
+            let step = size.width / CGFloat(activity.days.count)
+            let unit = (size.height - 1) / CGFloat(max(1, activity.days.map(\.total).max() ?? 0))
+            let width = min(step * 0.68, 6)
+            for (index, day) in activity.days.enumerated() {
+                let x = step * (CGFloat(index) + 0.5) - width / 2
+                var y = size.height
+                if day.total == 0 {
+                    context.fill(Path(roundedRect: CGRect(x: x, y: y - 2, width: width, height: 2), cornerRadius: 1),
+                                 with: .color(.secondary.opacity(0.25)))
+                }
+                for status in JobStatus.allCases {
+                    guard let count = day.counts[status] else { continue }
+                    let height = CGFloat(count) * unit
+                    y -= height
+                    context.fill(Path(roundedRect: CGRect(x: x, y: y, width: width, height: max(1, height - 1)), cornerRadius: 1.6),
+                                 with: .color(status.ink))
+                }
+            }
+        }.accessibilityHidden(true).allowsHitTesting(false)
     }
 }
 
@@ -128,6 +155,7 @@ struct ActivityDetail: View {
             }
             .scrollContentBackground(.hidden).background(palette.canvas)
             .navigationTitle("Activity")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
         }
     }

@@ -12,7 +12,8 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(rows.average, 87)
     }
 
-    func testLogoPackAndLookup() {
+    @MainActor func testLogoPackAndLookup() {
+        XCTAssertNotNil(Zebra.image)
         XCTAssertNotNil(LogoCatalog.shared.logo(for: "Figma, Inc."))
         XCTAssertNil(LogoCatalog.shared.logo(for: "Zebby test employer 123"))
     }

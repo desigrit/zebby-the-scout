@@ -12,7 +12,7 @@ Below are the [model evaluation](#model-evaluation), [design exploration and sel
 
 <a href="https://apps.microsoft.com/detail/9p4qwz4dbf52?hl=en-US&amp;gl=US"><picture><source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20light.svg" width="200"><img alt="Get Zebby from the Microsoft Store" src="https://get.microsoft.com/images/en-us%20dark.svg" width="200"></picture></a>
 
-**[Windows and Mac installers](https://github.com/desigrit/zebby-the-scout/releases/latest)** · [Getting started](docs/guide.md#install) · [Report an issue](https://github.com/desigrit/zebby-the-scout/issues)
+**[Windows and Mac installers](https://github.com/desigrit/zebby-the-scout/releases/latest)** · [iPhone and iPad preview](ios/README.md) · [Getting started](docs/guide.md#install) · [Report an issue](https://github.com/desigrit/zebby-the-scout/issues)
 
 [![Zebby applications, match analysis and resume edits in light and dark themes](docs/screenshots/zebby-collage.jpg)](docs/screenshots/zebby-collage.png)
 

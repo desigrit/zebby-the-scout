@@ -9,6 +9,7 @@ struct Roles: View {
     @Environment(\.palette) private var palette
     @State private var draft: Job?
     @State private var selectedID: String?
+    @State private var movedID: String?
     @State private var query = ""
     @State private var filter: JobStatus?
     @State private var sort = Sort.recent
@@ -68,7 +69,7 @@ struct Roles: View {
                 NavigationStack { listing }
             }
         }
-        .sheet(item: compactSelection) { job in
+        .sheet(item: compactSelection, onDismiss: finishMove) { job in
             NavigationStack { detail(job) }
                 .presentationDetents([.fraction(0.78), .large])
                 .presentationDragIndicator(.visible)
@@ -97,16 +98,27 @@ struct Roles: View {
 
     private func detail(_ job: Job) -> some View {
         RoleDetail(id: job.id, closable: !split, close: { selectedID = nil }) { id in
+            movedID = id
             selectedID = nil
-            didApply(id)
+            if split { finishMove() }
         }
+    }
+
+    private func finishMove() {
+        guard let id = movedID else { return }
+        movedID = nil
+        didApply(id)
     }
 
     private var listing: some View {
         List {
             if !plan && !records.isEmpty {
-                Button { activity = true } label: { ActivityStrip(jobs: records) }
+                Button { activity = true } label: {
+                    ActivityStrip(jobs: records).contentShape(Rectangle())
+                }
                     .buttonStyle(.plain).listRowBackground(Color.clear)
+                    .accessibilityLabel("Activity")
+                    .accessibilityValue(activitySummary)
                     .accessibilityHint("Show activity and filter by stage")
                     .accessibilityIdentifier("activity")
             }
@@ -177,6 +189,12 @@ struct Roles: View {
 
     private func highlight(_ job: Job) -> Bool {
         split && (selectedID ?? visible.first?.id) == job.id
+    }
+
+    private var activitySummary: String {
+        let snapshot = Activity(records)
+        return "\(snapshot.recent) applications in the last 30 days" +
+            (snapshot.average.map { ", \($0) percent average match" } ?? "")
     }
 
     private var sortMenu: some View {

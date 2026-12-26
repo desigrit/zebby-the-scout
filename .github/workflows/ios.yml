@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-${{ github.ref }}
+  group: zebby-ios-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -74,7 +74,8 @@ jobs:
               exit 1
             }
           APP=DerivedData/Build/Products/Release-iphoneos/Zebby.app
-          plutil -extract CFBundleShortVersionString raw "$APP/Info.plist" | grep -Fx '0.1.0'
+          VERSION=$(awk '/MARKETING_VERSION:/{gsub(/"/, "", $2); print $2; exit}' project.yml)
+          plutil -extract CFBundleShortVersionString raw "$APP/Info.plist" | grep -Fx "$VERSION"
           test -f "$APP/company-logos/artwork.bin"
           test -f "$APP/AnalysisContracts.json"
           test -f "$APP/brand-icon.png"
