@@ -1,0 +1,34 @@
+name: Product stills
+on:
+  push:
+    branches: ["codex/product-stills-2142"]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      ZEBBY_DISTRIBUTION_CHANNEL: store
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run desktop:build
+      - run: node node_modules/playwright-core/cli.js install chromium --only-shell
+      - run: node --experimental-strip-types scripts/capture-product.mjs
+      - run: node scripts/build-screen-flow.mjs qa-output/product-stills/screenshots
+      - if: always()
+        run: npx eslint scripts/capture-product.mjs scripts/product-workspace.mjs scripts/build-screen-flow.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: product-stills
+          retention-days: 3
+          path: qa-output/product-stills
