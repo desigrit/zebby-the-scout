@@ -257,7 +257,7 @@ try {
   await openSettingsSection(page, "Appearance");
   await page.getByRole("radio", { name: "Dark" }).check();
   await page.locator('html[data-theme="dark"]').waitFor();
-  await openSettingsSection(page, "Your data storage");
+  await openSettingsSection(page, "Your data");
   await page.waitForFunction(() => !document.querySelector('.settings-actions button')?.disabled);
   await page.waitForFunction(() => {
     const button = document.querySelector('.settings-actions .button-secondary');

@@ -39,7 +39,7 @@ export async function checkDigestRenderer(page, nav, output) {
   await frequency.selectOption("custom");
   await section.getByRole("button", { name: "Saturday" }).click();
   await section.getByRole("textbox", { name: /Email new openings to/ }).fill("reader@example.org");
-  await openSettingsSection(page, "Your data storage");
+  await openSettingsSection(page, "Your data");
   await openSettingsSection(page, "Boards");
   assert.equal(await frequency.inputValue(), "custom");
   assert.equal(await section.getByRole("textbox", { name: /Email new openings to/ }).inputValue(), "reader@example.org");

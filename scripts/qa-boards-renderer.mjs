@@ -478,7 +478,7 @@ export async function checkBoardsRenderer(page, nav) {
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
   await nav.getByRole("button", { name: "Settings", exact: true }).click();
   const syncHint = page.getByText("Quit Zebby and let both files sync before switching computers.", { exact: true });
-  await page.getByRole("heading", { name: "Your data storage", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Your data", exact: true }).waitFor();
   await page.getByText("Work-boards.sqlite", { exact: true }).waitFor();
   assert.equal(await syncHint.count(), 0);
   await capture("boards-settings-spacing");
@@ -496,7 +496,7 @@ export async function checkBoardsRenderer(page, nav) {
   await page.getByRole("combobox", { name: "Time per attempt", exact: true }).selectOption("30");
   await page.getByRole("combobox", { name: "Model requests per attempt", exact: true }).selectOption("120");
   assert.equal((await page.evaluate(() => window.boardsQA.get().readerSettings)).modelCalls, 120);
-  await openSettingsSection(page, "Your data storage");
+  await openSettingsSection(page, "Your data");
   await openSettingsSection(page, "Boards");
   assert.equal(await page.getByRole("combobox", { name: "Time per attempt", exact: true }).inputValue(), "30");
   assert.equal(await page.getByRole("combobox", { name: "Model requests per attempt", exact: true }).inputValue(), "120");
