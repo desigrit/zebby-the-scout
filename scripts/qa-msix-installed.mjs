@@ -227,7 +227,7 @@ try {
     const selectedDatabase = path.join(native.documents, "Zebby", "MSIX QA", "Applications.sqlite");
     assert.equal(await exists(selectedDatabase), false);
     await app.evaluate(({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }); }, selectedDatabase);
-    await openSettingsSection(page, "Your data storage");
+    await openSettingsSection(page, "Your data");
     await page.getByRole("button", { name: "Create new database", exact: true }).click();
     await page.waitForFunction(async (file) => (await window.desktop.state()).filePath === file, selectedDatabase);
     const selectedBoards = await page.evaluate(() => window.desktop.boardsState());

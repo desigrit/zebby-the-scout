@@ -629,7 +629,7 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
 }
 
 const settingsSections = [
-  ["data", "Your data storage", Database],
+  ["data", "Your data", Database],
   ["analysis", "Analysis", Sparkles],
   ["credits", "Credits", Coins],
   ["boards", "Boards", PanelsTopLeft],
@@ -717,7 +717,7 @@ function SettingsView({ state, onState, accentColor, onAccentChange, onUpdate, o
       </nav>
       <div className="settings-pane" id="settings-data" hidden={section !== "data"}>
         <section className="settings-section" aria-labelledby="database-settings">
-          <div className="settings-section-heading"><h2 id="database-settings">Your data storage</h2></div>
+          <div className="settings-section-heading"><h2 id="database-settings">Your data</h2></div>
           {notice && <p className="notice" role="status">{notice}</p>}
           <div className="settings-content">
             <div className="database-location"><span>Applications file</span><strong>{state.filename || "No database selected"}</strong>
