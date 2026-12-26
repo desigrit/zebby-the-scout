@@ -1959,6 +1959,9 @@ try {
     assert.equal(await provider.inputValue(), method);
   }
   await page.getByRole("combobox", { name: "Analyze with", exact: true }).selectOption("credits");
+  // Selecting a provider resolves through the desktop bridge before its controls render.
+  await buyFromAnalysis.click({ trial: true, timeout: 5000 });
+  assert.equal(await provider.inputValue(), "credits");
   assert.equal(await buyFromAnalysis.count(), 1);
   assert.equal(await buyFromAnalysis.isEnabled(), true);
   await openSettingsSection(page, "Credits");
