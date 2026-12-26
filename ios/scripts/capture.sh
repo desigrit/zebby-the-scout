@@ -22,8 +22,12 @@ for page in plans applications boards settings; do
 done
 xcrun simctl ui "$PHONE" appearance dark
 capture "$PHONE" dark -Seed -Screen applications
+for page in plans boards settings; do
+  capture "$PHONE" "dark-$page" -Seed -Screen "$page"
+done
 xcrun simctl ui "$PHONE" content_size accessibility-large
 capture "$PHONE" large-type -Seed -Screen plans
+capture "$PHONE" large-applications -Seed -Screen applications
 xcrun simctl shutdown "$PHONE"
 prepare "$TABLET"
 capture "$TABLET" ipad -Seed -Screen applications

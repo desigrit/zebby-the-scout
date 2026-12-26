@@ -85,7 +85,8 @@ struct Library: Identifiable, Hashable {
         UserDefaults.standard.set(library.id, forKey: "activeLibrary")
     }
 
-    func install(files: [URL] = []) async throws {
+    func install(files: [URL] = [], name: String = "My job search",
+                 populate: (@Sendable (Workspace) throws -> Void)? = nil) async throws {
         guard !busy, matching.isEmpty else { throw WorkspaceError("Finish or cancel the current task first.") }
         let library = Library(url: root.appending(path: UUID().uuidString, directoryHint: .isDirectory))
         let fresh = Workspace(directory: library.url)
@@ -94,7 +95,8 @@ struct Library: Identifiable, Hashable {
         let title = try await Task.detached(priority: .userInitiated) {
             if files.isEmpty {
                 try fresh.create()
-                return "My job search"
+                try populate?(fresh)
+                return name
             }
             let accessed = files.filter { $0.startAccessingSecurityScopedResource() }
             defer { accessed.forEach { $0.stopAccessingSecurityScopedResource() } }
@@ -106,13 +108,13 @@ struct Library: Identifiable, Hashable {
             try fresh.importFiles(applications: app, boards: companion)
             return app.deletingPathExtension().lastPathComponent
         }.value
-        var name = title
+        var uniqueName = title
         var n = 1
-        while libraries.contains(where: { $0.name == name }) {
+        while libraries.contains(where: { $0.name == uniqueName }) {
             n += 1
-            name = "\(title) \(n)"
+            uniqueName = "\(title) \(n)"
         }
-        UserDefaults.standard.set(name, forKey: "name.\(library.id)")
+        UserDefaults.standard.set(uniqueName, forKey: "name.\(library.id)")
         busy = false
         try open(library)
         libraries.append(library)

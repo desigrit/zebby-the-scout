@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		089DF347027673055D6626D8 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = B832382955E8F580C2D340C6 /* Design.swift */; };
+		0AD4257AFE476D8F58BCC61C /* PhoneDock.swift in Sources */ = {isa = PBXBuildFile; fileRef = B89DF5B38919FBD9C8F59792 /* PhoneDock.swift */; };
 		14F882A0F9B53AFAE05736B2 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A156703F20CBEC55193BDE /* Models.swift */; };
 		16C49E96254FC6797A2F425A /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = A48AB1BF86C9082EB64162B6 /* ZIPFoundation */; };
 		2F49EF1FB60491AEDAB5FDF6 /* AnalysisEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63E0001AD56E2E61E02E16DC /* AnalysisEngine.swift */; };
@@ -93,6 +94,7 @@
 		B6052E0260AFF9CD8062C62B /* Schema.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Schema.swift; sourceTree = "<group>"; };
 		B6AE3484B41262EA205021B3 /* AppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTests.swift; sourceTree = "<group>"; };
 		B832382955E8F580C2D340C6 /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
+		B89DF5B38919FBD9C8F59792 /* PhoneDock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneDock.swift; sourceTree = "<group>"; };
 		BF2CFBB757F986CBC9CF7F0F /* AnalysisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisTests.swift; sourceTree = "<group>"; };
 		C899664EE502338C63C25C24 /* ZebbyApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZebbyApp.swift; sourceTree = "<group>"; };
 		CA6F93450F881CA3185FE520 /* AnalysisContracts.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = AnalysisContracts.json; sourceTree = "<group>"; };
@@ -125,6 +127,7 @@
 				1D5218F5708E7E1259038BAD /* Assets.xcassets */,
 				B832382955E8F580C2D340C6 /* Design.swift */,
 				402C58E32A5F8FCE62BEEDF9 /* Ledger.swift */,
+				B89DF5B38919FBD9C8F59792 /* PhoneDock.swift */,
 				FE47FEFDFFCA540C664E47C2 /* Preferences.swift */,
 				AD759098BA63B65D333A005E /* PreviewContent.swift */,
 				FC6C2593A6A7C1AA0B693C91 /* PrivacyInfo.xcprivacy */,
@@ -379,6 +382,7 @@
 				660D755745AB8C989CAB8B00 /* BoardStore.swift in Sources */,
 				9CC48F0EA6EB6DE7377685D6 /* BoardsView.swift in Sources */,
 				089DF347027673055D6626D8 /* Design.swift in Sources */,
+				0AD4257AFE476D8F58BCC61C /* PhoneDock.swift in Sources */,
 				77E891CBA65C916C8C4721BB /* Jobs.swift in Sources */,
 				5FED51A09C752649A1C07E89 /* Ledger.swift in Sources */,
 				AA41C70608B2CB90F4E5C5BB /* ListingReader.swift in Sources */,
@@ -483,7 +487,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -497,7 +501,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.1.1;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -595,7 +599,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -615,7 +619,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.1.1;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

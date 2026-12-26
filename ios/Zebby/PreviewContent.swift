@@ -1,14 +1,38 @@
 #if DEBUG
-import Foundation
+import SwiftUI
+
+#if targetEnvironment(simulator)
+struct SampleWorkspaceButton: View {
+    @Environment(Ledger.self) private var ledger
+
+    var body: some View {
+        Button {
+            Task {
+                do { try await PreviewContent.createSample(in: ledger) }
+                catch { ledger.error = error.localizedDescription }
+            }
+        } label: {
+            Label("Try sample workspace", systemImage: "sparkles")
+                .frame(minHeight: 44)
+        }
+        .disabled(ledger.busy)
+        .accessibilityIdentifier("sampleWorkspace")
+    }
+}
+#endif
 
 enum PreviewContent {
+    @MainActor static func createSample(in ledger: Ledger) async throws {
+        try await ledger.install(name: "Sample workspace") { store in
+            try populate(store)
+        }
+    }
+
     @MainActor static func load(in ledger: Ledger) async throws -> Destination {
         let args = ProcessInfo.processInfo.arguments
         guard args.contains("-UITesting"), args.contains("-Seed") else { return .plans }
         if ledger.current == nil {
-            try await ledger.install()
-            try populate(ledger.store)
-            try ledger.refresh()
+            try await createSample(in: ledger)
         }
         guard let screen = args.firstIndex(of: "-Screen"), screen + 1 < args.count else { return .plans }
         switch args[screen + 1] {

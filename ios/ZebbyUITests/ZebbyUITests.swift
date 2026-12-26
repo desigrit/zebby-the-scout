@@ -14,7 +14,7 @@ final class ZebbyUITests: XCTestCase {
         title.typeText("Design lead")
         tap(app.buttons["saveRole"])
         XCTAssertTrue(app.buttons["role.Design lead"].firstMatch.waitForExistence(timeout: 8))
-        tap(app.tabBars.buttons["Settings"])
+        tap(app.buttons["dock.Settings"])
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 6))
     }
 
@@ -44,14 +44,40 @@ final class ZebbyUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Resume match"].waitForExistence(timeout: 8))
         capture("plan")
         tap(app.buttons["Done"].firstMatch)
-        tap(app.tabBars.buttons["Applications"])
+        tap(app.buttons["dock.Applications"])
         tap(app.buttons["activity"])
         XCTAssertTrue(app.navigationBars["Activity"].waitForExistence(timeout: 8))
         capture("activity")
         tap(app.buttons["Done"].firstMatch)
-        tap(app.tabBars.buttons["Boards"])
+        tap(app.buttons["dock.Boards"])
         tap(app.buttons["addBoard"])
         XCTAssertTrue(app.navigationBars["Add board"].waitForExistence(timeout: 8))
+    }
+
+    @MainActor
+    func testSampleWorkspaceAndCompactDock() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITesting", "-motion", "NO"]
+        app.launch()
+        tap(app.buttons["sampleWorkspace"])
+        XCTAssertTrue(app.buttons["role.Product Manager, AI"].firstMatch.waitForExistence(timeout: 10))
+        let titles = ["Plan", "Applications", "Boards", "Settings"]
+        for title in titles {
+            let button = app.buttons["dock." + title]
+            XCTAssertTrue(button.exists)
+            XCTAssertEqual(button.label, title)
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+            XCTAssertLessThanOrEqual(button.frame.height, 54)
+        }
+        for title in ["Boards", "Settings", "Applications", "Plan"] {
+            let button = app.buttons["dock." + title]
+            tap(button)
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 8))
+            XCTAssertTrue(button.isSelected)
+            if app.tabBars.firstMatch.exists { XCTAssertFalse(app.tabBars.firstMatch.isHittable) }
+        }
     }
 
     @MainActor private func tap(_ element: XCUIElement) {

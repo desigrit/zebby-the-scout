@@ -1,7 +1,27 @@
 import XCTest
+import UIKit
 @testable import Zebby
 
 final class AppTests: XCTestCase {
+    @MainActor func testDockAssetsAndTouchTargets() {
+        XCTAssertEqual(Destination.allCases.map(\.rawValue), ["Plan", "Applications", "Boards", "Settings"])
+        for item in Destination.allCases {
+            XCTAssertNotNil(UIImage(named: item.icon), item.rawValue)
+        }
+        for width: CGFloat in [268, 323, 350, 408] {
+            for label: CGFloat in [27, 78, 165, 320] {
+                let metrics = DockMetrics(width: width, labelWidth: label)
+                XCTAssertGreaterThanOrEqual(metrics.base, 44)
+                XCTAssertEqual(metrics.base * 3 + metrics.width(selected: true), width, accuracy: 0.01)
+                if metrics.showsLabel {
+                    XCTAssertGreaterThanOrEqual(metrics.width(selected: true), 44 + label)
+                }
+            }
+        }
+        XCTAssertTrue(DockMetrics(width: 268, labelWidth: 78).showsLabel)
+        XCTAssertFalse(DockMetrics(width: 268, labelWidth: 165).showsLabel)
+    }
+
     func testActivityKeepsAppliedDay() {
         let day = Date()
         let item = Job(plan: false, appliedDate: day, status: .offer, score: 87)
