@@ -1,0 +1,739 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		089DF347027673055D6626D8 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = B832382955E8F580C2D340C6 /* Design.swift */; };
+		14F882A0F9B53AFAE05736B2 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3A156703F20CBEC55193BDE /* Models.swift */; };
+		16C49E96254FC6797A2F425A /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = A48AB1BF86C9082EB64162B6 /* ZIPFoundation */; };
+		2F49EF1FB60491AEDAB5FDF6 /* AnalysisEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63E0001AD56E2E61E02E16DC /* AnalysisEngine.swift */; };
+		34675498D74A66489302F7C5 /* BoardsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F92C134EDE13128B6092DB0 /* BoardsTests.swift */; };
+		389C14CEBF8F9CD413EA114A /* SwiftSoup in Frameworks */ = {isa = PBXBuildFile; productRef = 38CBFB96042DC17F2D32E7DC /* SwiftSoup */; };
+		3B9144D629145AA1C89487FE /* PreviewContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD759098BA63B65D333A005E /* PreviewContent.swift */; };
+		4AE34AD5D2B7E1BECC5E87FD /* AnalysisContracts.json in Resources */ = {isa = PBXBuildFile; fileRef = CA6F93450F881CA3185FE520 /* AnalysisContracts.json */; };
+		5FED51A09C752649A1C07E89 /* Ledger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 402C58E32A5F8FCE62BEEDF9 /* Ledger.swift */; };
+		62EC3FFE3E361BBF24F8CC95 /* BoardReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B858ABD36BD0DA31B057B7D /* BoardReader.swift */; };
+		636DDBA7A6052B68219B9E18 /* ResumeDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 848B3961C5DED3809B4BE53E /* ResumeDocument.swift */; };
+		660D755745AB8C989CAB8B00 /* BoardStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9532FD894B6A0DC445A218 /* BoardStore.swift */; };
+		6D124D7D4BE79EE66B516585 /* Roles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C5C37414A12ADC55E541F05 /* Roles.swift */; };
+		6D7B0021A7780817D6C8F9B4 /* Schema.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6052E0260AFF9CD8062C62B /* Schema.swift */; };
+		71BF9F86E5F5AB793AAB4DAE /* AnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF2CFBB757F986CBC9CF7F0F /* AnalysisTests.swift */; };
+		77E891CBA65C916C8C4721BB /* Jobs.swift in Sources */ = {isa = PBXBuildFile; fileRef = F439FEAA69075BE4268C33F2 /* Jobs.swift */; };
+		786E9B2CCDB77432A5AE50DA /* Activity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2460FDACE9609374788E22D /* Activity.swift */; };
+		80DD0A46B3B65A3D353C6445 /* RoleEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC6BC79D53EE66879AAF0DCD /* RoleEditor.swift */; };
+		85A6E975AF590EFCB1F9F995 /* DataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13179FC36A8A1D00C3072505 /* DataTests.swift */; };
+		8B0A78134C3B46D96BD764C0 /* company-logos in Resources */ = {isa = PBXBuildFile; fileRef = 1C2A27ECD3713477F7D24161 /* company-logos */; };
+		8B76AAE699161B310A2FE6E6 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = FC6C2593A6A7C1AA0B693C91 /* PrivacyInfo.xcprivacy */; };
+		8C386526401FDAFD244E653C /* BoardFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C1EE668084F7DBAC1EE7E0B /* BoardFilter.swift */; };
+		978E3ABE3BAC4A2960269AD1 /* AppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6AE3484B41262EA205021B3 /* AppTests.swift */; };
+		9CC48F0EA6EB6DE7377685D6 /* BoardsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1F17F2892FD599B2BB2DAFC /* BoardsView.swift */; };
+		9E52C3B63A2105312343B8CE /* ZebbyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E615982C55BB282E278F0DC /* ZebbyUITests.swift */; };
+		AA41C70608B2CB90F4E5C5BB /* ListingReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB969D2F534FB660E7B23C93 /* ListingReader.swift */; };
+		B7E1B8EF21DD4A17C264B25D /* SQLite.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E247CC28E630C6EB95C05F9 /* SQLite.swift */; };
+		B817CAB997FB6079131206D1 /* iOS-third-party.txt in Resources */ = {isa = PBXBuildFile; fileRef = 848B00EAFBB6ECF0A67F466E /* iOS-third-party.txt */; };
+		CAA67701180F3D586C87D452 /* AnalysisResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EBE986B1906EE3761C3182D /* AnalysisResult.swift */; };
+		CBE95701CD351EDC845C2266 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A652BE93F0093EF1ECDE38B3 /* Workspace.swift */; };
+		D905ECE67474D7EF5CA6F4DF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1D5218F5708E7E1259038BAD /* Assets.xcassets */; };
+		E10C3A24190EE0BD984403FE /* brand-icon.png in Resources */ = {isa = PBXBuildFile; fileRef = CBF8772295F9CB6D119467E4 /* brand-icon.png */; };
+		E3B6281B2A1FEFD475B6E569 /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE47FEFDFFCA540C664E47C2 /* Preferences.swift */; };
+		EA3127DE4D9B34BB57BF0FC2 /* AnalysisSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABDAC5522A28BBE6454AB41F /* AnalysisSettings.swift */; };
+		F88AFFFCA54341BE8CBB42FA /* RoleDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF549CDD26517AE75615C091 /* RoleDetail.swift */; };
+		F8CB40431AD2807D8286AFD2 /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 28417B31567625C979552F9C /* libsqlite3.tbd */; };
+		FA8B355FB93BA558EA73D737 /* ZebbyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C899664EE502338C63C25C24 /* ZebbyApp.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		03559316DADA805F7D329D00 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A7F6620C8FE5EABDC9C1C2C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8CDCBF69E4E1CB56B0E4EC92;
+			remoteInfo = Zebby;
+		};
+		3825755BB95253427E50291B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A7F6620C8FE5EABDC9C1C2C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8CDCBF69E4E1CB56B0E4EC92;
+			remoteInfo = Zebby;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		13179FC36A8A1D00C3072505 /* DataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataTests.swift; sourceTree = "<group>"; };
+		1C2A27ECD3713477F7D24161 /* company-logos */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "company-logos"; path = "../public/company-logos"; sourceTree = SOURCE_ROOT; };
+		1D5218F5708E7E1259038BAD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		28417B31567625C979552F9C /* libsqlite3.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libsqlite3.tbd; path = usr/lib/libsqlite3.tbd; sourceTree = SDKROOT; };
+		2F92C134EDE13128B6092DB0 /* BoardsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardsTests.swift; sourceTree = "<group>"; };
+		3E247CC28E630C6EB95C05F9 /* SQLite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLite.swift; sourceTree = "<group>"; };
+		3E615982C55BB282E278F0DC /* ZebbyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZebbyUITests.swift; sourceTree = "<group>"; };
+		402C58E32A5F8FCE62BEEDF9 /* Ledger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ledger.swift; sourceTree = "<group>"; };
+		41A486AA1481BCF639097394 /* ZebbyUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ZebbyUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4B858ABD36BD0DA31B057B7D /* BoardReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardReader.swift; sourceTree = "<group>"; };
+		5A48DF3B6C86FF3B7295F006 /* Zebby.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Zebby.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5C5C37414A12ADC55E541F05 /* Roles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Roles.swift; sourceTree = "<group>"; };
+		5E9532FD894B6A0DC445A218 /* BoardStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardStore.swift; sourceTree = "<group>"; };
+		63E0001AD56E2E61E02E16DC /* AnalysisEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisEngine.swift; sourceTree = "<group>"; };
+		8289112793ECE072D638FF30 /* ZebbyTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ZebbyTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		848B00EAFBB6ECF0A67F466E /* iOS-third-party.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "iOS-third-party.txt"; sourceTree = "<group>"; };
+		848B3961C5DED3809B4BE53E /* ResumeDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResumeDocument.swift; sourceTree = "<group>"; };
+		8EBE986B1906EE3761C3182D /* AnalysisResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisResult.swift; sourceTree = "<group>"; };
+		9C1EE668084F7DBAC1EE7E0B /* BoardFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardFilter.swift; sourceTree = "<group>"; };
+		A3A156703F20CBEC55193BDE /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		A652BE93F0093EF1ECDE38B3 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
+		AB969D2F534FB660E7B23C93 /* ListingReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListingReader.swift; sourceTree = "<group>"; };
+		ABDAC5522A28BBE6454AB41F /* AnalysisSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisSettings.swift; sourceTree = "<group>"; };
+		AD759098BA63B65D333A005E /* PreviewContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewContent.swift; sourceTree = "<group>"; };
+		AF549CDD26517AE75615C091 /* RoleDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoleDetail.swift; sourceTree = "<group>"; };
+		B2460FDACE9609374788E22D /* Activity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Activity.swift; sourceTree = "<group>"; };
+		B6052E0260AFF9CD8062C62B /* Schema.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Schema.swift; sourceTree = "<group>"; };
+		B6AE3484B41262EA205021B3 /* AppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTests.swift; sourceTree = "<group>"; };
+		B832382955E8F580C2D340C6 /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
+		BF2CFBB757F986CBC9CF7F0F /* AnalysisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisTests.swift; sourceTree = "<group>"; };
+		C899664EE502338C63C25C24 /* ZebbyApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZebbyApp.swift; sourceTree = "<group>"; };
+		CA6F93450F881CA3185FE520 /* AnalysisContracts.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = AnalysisContracts.json; sourceTree = "<group>"; };
+		CBF8772295F9CB6D119467E4 /* brand-icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "brand-icon.png"; sourceTree = "<group>"; };
+		D1F17F2892FD599B2BB2DAFC /* BoardsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardsView.swift; sourceTree = "<group>"; };
+		EC6BC79D53EE66879AAF0DCD /* RoleEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoleEditor.swift; sourceTree = "<group>"; };
+		F439FEAA69075BE4268C33F2 /* Jobs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Jobs.swift; sourceTree = "<group>"; };
+		FC6C2593A6A7C1AA0B693C91 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		FE47FEFDFFCA540C664E47C2 /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preferences.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		F9D9B846F3DAD43D3DF454D8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F8CB40431AD2807D8286AFD2 /* libsqlite3.tbd in Frameworks */,
+				389C14CEBF8F9CD413EA114A /* SwiftSoup in Frameworks */,
+				16C49E96254FC6797A2F425A /* ZIPFoundation in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		01CE057DDCC69A2350710364 /* Zebby */ = {
+			isa = PBXGroup;
+			children = (
+				B2460FDACE9609374788E22D /* Activity.swift */,
+				1D5218F5708E7E1259038BAD /* Assets.xcassets */,
+				B832382955E8F580C2D340C6 /* Design.swift */,
+				402C58E32A5F8FCE62BEEDF9 /* Ledger.swift */,
+				FE47FEFDFFCA540C664E47C2 /* Preferences.swift */,
+				AD759098BA63B65D333A005E /* PreviewContent.swift */,
+				FC6C2593A6A7C1AA0B693C91 /* PrivacyInfo.xcprivacy */,
+				AF549CDD26517AE75615C091 /* RoleDetail.swift */,
+				EC6BC79D53EE66879AAF0DCD /* RoleEditor.swift */,
+				5C5C37414A12ADC55E541F05 /* Roles.swift */,
+				C899664EE502338C63C25C24 /* ZebbyApp.swift */,
+				333E5235A9B6AF4ED6A54CCD /* Analysis */,
+				607C03DC719F5948BB4EC4A3 /* Boards */,
+				4B75B912C6B3FB6EE4D5CC5F /* Data */,
+			);
+			path = Zebby;
+			sourceTree = "<group>";
+		};
+		15F350E46F0740A8AEFE822F /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				28417B31567625C979552F9C /* libsqlite3.tbd */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		333E5235A9B6AF4ED6A54CCD /* Analysis */ = {
+			isa = PBXGroup;
+			children = (
+				CA6F93450F881CA3185FE520 /* AnalysisContracts.json */,
+				63E0001AD56E2E61E02E16DC /* AnalysisEngine.swift */,
+				8EBE986B1906EE3761C3182D /* AnalysisResult.swift */,
+				ABDAC5522A28BBE6454AB41F /* AnalysisSettings.swift */,
+				848B00EAFBB6ECF0A67F466E /* iOS-third-party.txt */,
+				848B3961C5DED3809B4BE53E /* ResumeDocument.swift */,
+			);
+			path = Analysis;
+			sourceTree = "<group>";
+		};
+		3FF00CE166EC239E3E0279B3 /* ZebbyUITests */ = {
+			isa = PBXGroup;
+			children = (
+				3E615982C55BB282E278F0DC /* ZebbyUITests.swift */,
+			);
+			path = ZebbyUITests;
+			sourceTree = "<group>";
+		};
+		4B75B912C6B3FB6EE4D5CC5F /* Data */ = {
+			isa = PBXGroup;
+			children = (
+				5E9532FD894B6A0DC445A218 /* BoardStore.swift */,
+				F439FEAA69075BE4268C33F2 /* Jobs.swift */,
+				A3A156703F20CBEC55193BDE /* Models.swift */,
+				B6052E0260AFF9CD8062C62B /* Schema.swift */,
+				3E247CC28E630C6EB95C05F9 /* SQLite.swift */,
+				A652BE93F0093EF1ECDE38B3 /* Workspace.swift */,
+			);
+			path = Data;
+			sourceTree = "<group>";
+		};
+		607C03DC719F5948BB4EC4A3 /* Boards */ = {
+			isa = PBXGroup;
+			children = (
+				9C1EE668084F7DBAC1EE7E0B /* BoardFilter.swift */,
+				4B858ABD36BD0DA31B057B7D /* BoardReader.swift */,
+				D1F17F2892FD599B2BB2DAFC /* BoardsView.swift */,
+				AB969D2F534FB660E7B23C93 /* ListingReader.swift */,
+			);
+			path = Boards;
+			sourceTree = "<group>";
+		};
+		8F1ED0D636358BBEEAF18B07 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5A48DF3B6C86FF3B7295F006 /* Zebby.app */,
+				8289112793ECE072D638FF30 /* ZebbyTests.xctest */,
+				41A486AA1481BCF639097394 /* ZebbyUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A0C19835113946DBFAD0E3EC /* public */ = {
+			isa = PBXGroup;
+			children = (
+				CBF8772295F9CB6D119467E4 /* brand-icon.png */,
+				1C2A27ECD3713477F7D24161 /* company-logos */,
+			);
+			path = public;
+			sourceTree = "<group>";
+		};
+		BED634C18210240E82C1572A = {
+			isa = PBXGroup;
+			children = (
+				01CE057DDCC69A2350710364 /* Zebby */,
+				D00658978708331F6D2A53B2 /* zebby-the-scout */,
+				ED1DBA36D3E6737FF27D8159 /* ZebbyTests */,
+				3FF00CE166EC239E3E0279B3 /* ZebbyUITests */,
+				15F350E46F0740A8AEFE822F /* Frameworks */,
+				8F1ED0D636358BBEEAF18B07 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D00658978708331F6D2A53B2 /* zebby-the-scout */ = {
+			isa = PBXGroup;
+			children = (
+				A0C19835113946DBFAD0E3EC /* public */,
+			);
+			name = "zebby-the-scout";
+			path = ..;
+			sourceTree = "<group>";
+		};
+		ED1DBA36D3E6737FF27D8159 /* ZebbyTests */ = {
+			isa = PBXGroup;
+			children = (
+				BF2CFBB757F986CBC9CF7F0F /* AnalysisTests.swift */,
+				B6AE3484B41262EA205021B3 /* AppTests.swift */,
+				2F92C134EDE13128B6092DB0 /* BoardsTests.swift */,
+				13179FC36A8A1D00C3072505 /* DataTests.swift */,
+			);
+			path = ZebbyTests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		83A7101F182A1EC646D6BFDC /* ZebbyTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 177C8B1D1B7887F754CFDCD4 /* Build configuration list for PBXNativeTarget "ZebbyTests" */;
+			buildPhases = (
+				C96B3065C8A06D44B83DE995 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				72B03FFA4ABE16E365B6D197 /* PBXTargetDependency */,
+			);
+			name = ZebbyTests;
+			packageProductDependencies = (
+			);
+			productName = ZebbyTests;
+			productReference = 8289112793ECE072D638FF30 /* ZebbyTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		8BECF2BB1917B7E9D95FC3A1 /* ZebbyUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 56D541647ECAF1FD10A49B10 /* Build configuration list for PBXNativeTarget "ZebbyUITests" */;
+			buildPhases = (
+				E9ED8D8F476ABA571EFAB682 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				1B22BA62E0825C0AA4A881D4 /* PBXTargetDependency */,
+			);
+			name = ZebbyUITests;
+			packageProductDependencies = (
+			);
+			productName = ZebbyUITests;
+			productReference = 41A486AA1481BCF639097394 /* ZebbyUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		8CDCBF69E4E1CB56B0E4EC92 /* Zebby */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CE55ECAF7B5CC500130112B0 /* Build configuration list for PBXNativeTarget "Zebby" */;
+			buildPhases = (
+				09782EC0A636DB870569BC1B /* Sources */,
+				B066574B42634E16E963E7FC /* Resources */,
+				F9D9B846F3DAD43D3DF454D8 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Zebby;
+			packageProductDependencies = (
+				38CBFB96042DC17F2D32E7DC /* SwiftSoup */,
+				A48AB1BF86C9082EB64162B6 /* ZIPFoundation */,
+			);
+			productName = Zebby;
+			productReference = 5A48DF3B6C86FF3B7295F006 /* Zebby.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		0A7F6620C8FE5EABDC9C1C2C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					83A7101F182A1EC646D6BFDC = {
+						ProvisioningStyle = Automatic;
+					};
+					8BECF2BB1917B7E9D95FC3A1 = {
+						ProvisioningStyle = Automatic;
+						TestTargetID = 8CDCBF69E4E1CB56B0E4EC92;
+					};
+					8CDCBF69E4E1CB56B0E4EC92 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = E8B58522D0D8A11D1663D68E /* Build configuration list for PBXProject "Zebby" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = BED634C18210240E82C1572A;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				B5EA1F0F27B251F691FF14C7 /* XCRemoteSwiftPackageReference "SwiftSoup" */,
+				E877B20AE2DEA032DEDEB718 /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 8F1ED0D636358BBEEAF18B07 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				8CDCBF69E4E1CB56B0E4EC92 /* Zebby */,
+				83A7101F182A1EC646D6BFDC /* ZebbyTests */,
+				8BECF2BB1917B7E9D95FC3A1 /* ZebbyUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B066574B42634E16E963E7FC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4AE34AD5D2B7E1BECC5E87FD /* AnalysisContracts.json in Resources */,
+				D905ECE67474D7EF5CA6F4DF /* Assets.xcassets in Resources */,
+				8B76AAE699161B310A2FE6E6 /* PrivacyInfo.xcprivacy in Resources */,
+				E10C3A24190EE0BD984403FE /* brand-icon.png in Resources */,
+				8B0A78134C3B46D96BD764C0 /* company-logos in Resources */,
+				B817CAB997FB6079131206D1 /* iOS-third-party.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		09782EC0A636DB870569BC1B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				786E9B2CCDB77432A5AE50DA /* Activity.swift in Sources */,
+				2F49EF1FB60491AEDAB5FDF6 /* AnalysisEngine.swift in Sources */,
+				CAA67701180F3D586C87D452 /* AnalysisResult.swift in Sources */,
+				EA3127DE4D9B34BB57BF0FC2 /* AnalysisSettings.swift in Sources */,
+				8C386526401FDAFD244E653C /* BoardFilter.swift in Sources */,
+				62EC3FFE3E361BBF24F8CC95 /* BoardReader.swift in Sources */,
+				660D755745AB8C989CAB8B00 /* BoardStore.swift in Sources */,
+				9CC48F0EA6EB6DE7377685D6 /* BoardsView.swift in Sources */,
+				089DF347027673055D6626D8 /* Design.swift in Sources */,
+				77E891CBA65C916C8C4721BB /* Jobs.swift in Sources */,
+				5FED51A09C752649A1C07E89 /* Ledger.swift in Sources */,
+				AA41C70608B2CB90F4E5C5BB /* ListingReader.swift in Sources */,
+				14F882A0F9B53AFAE05736B2 /* Models.swift in Sources */,
+				E3B6281B2A1FEFD475B6E569 /* Preferences.swift in Sources */,
+				3B9144D629145AA1C89487FE /* PreviewContent.swift in Sources */,
+				636DDBA7A6052B68219B9E18 /* ResumeDocument.swift in Sources */,
+				F88AFFFCA54341BE8CBB42FA /* RoleDetail.swift in Sources */,
+				80DD0A46B3B65A3D353C6445 /* RoleEditor.swift in Sources */,
+				6D124D7D4BE79EE66B516585 /* Roles.swift in Sources */,
+				B7E1B8EF21DD4A17C264B25D /* SQLite.swift in Sources */,
+				6D7B0021A7780817D6C8F9B4 /* Schema.swift in Sources */,
+				CBE95701CD351EDC845C2266 /* Workspace.swift in Sources */,
+				FA8B355FB93BA558EA73D737 /* ZebbyApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C96B3065C8A06D44B83DE995 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				71BF9F86E5F5AB793AAB4DAE /* AnalysisTests.swift in Sources */,
+				978E3ABE3BAC4A2960269AD1 /* AppTests.swift in Sources */,
+				34675498D74A66489302F7C5 /* BoardsTests.swift in Sources */,
+				85A6E975AF590EFCB1F9F995 /* DataTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E9ED8D8F476ABA571EFAB682 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9E52C3B63A2105312343B8CE /* ZebbyUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		1B22BA62E0825C0AA4A881D4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8CDCBF69E4E1CB56B0E4EC92 /* Zebby */;
+			targetProxy = 03559316DADA805F7D329D00 /* PBXContainerItemProxy */;
+		};
+		72B03FFA4ABE16E365B6D197 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8CDCBF69E4E1CB56B0E4EC92 /* Zebby */;
+			targetProxy = 3825755BB95253427E50291B /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0162FB33D864D5C17E6E1BD4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.desigrit.zebby.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Zebby.app/Zebby";
+			};
+			name = Release;
+		};
+		67794588F879D7759768A23C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		96F1985C2BF9892B27D1DB45 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.desigrit.zebby.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Zebby;
+			};
+			name = Debug;
+		};
+		A16813565DE30BE720E69749 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Zebby/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.desigrit.zebby;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		CED2503ED2649F83A2B9929F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.desigrit.zebby.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Zebby.app/Zebby";
+			};
+			name = Debug;
+		};
+		E085BF0459E4A11F3F6CA635 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		EBADE21E7A2F092F1CC4FE3A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.desigrit.zebby.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Zebby;
+			};
+			name = Release;
+		};
+		F1DFF4F086AAC36C608E8C2D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Zebby/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.desigrit.zebby;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		177C8B1D1B7887F754CFDCD4 /* Build configuration list for PBXNativeTarget "ZebbyTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CED2503ED2649F83A2B9929F /* Debug */,
+				0162FB33D864D5C17E6E1BD4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		56D541647ECAF1FD10A49B10 /* Build configuration list for PBXNativeTarget "ZebbyUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				96F1985C2BF9892B27D1DB45 /* Debug */,
+				EBADE21E7A2F092F1CC4FE3A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CE55ECAF7B5CC500130112B0 /* Build configuration list for PBXNativeTarget "Zebby" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F1DFF4F086AAC36C608E8C2D /* Debug */,
+				A16813565DE30BE720E69749 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E8B58522D0D8A11D1663D68E /* Build configuration list for PBXProject "Zebby" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E085BF0459E4A11F3F6CA635 /* Debug */,
+				67794588F879D7759768A23C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		B5EA1F0F27B251F691FF14C7 /* XCRemoteSwiftPackageReference "SwiftSoup" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/scinfu/SwiftSoup.git";
+			requirement = {
+				kind = exactVersion;
+				version = 2.15.1;
+			};
+		};
+		E877B20AE2DEA032DEDEB718 /* XCRemoteSwiftPackageReference "ZIPFoundation" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/weichsel/ZIPFoundation.git";
+			requirement = {
+				kind = exactVersion;
+				version = 0.9.21;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		38CBFB96042DC17F2D32E7DC /* SwiftSoup */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B5EA1F0F27B251F691FF14C7 /* XCRemoteSwiftPackageReference "SwiftSoup" */;
+			productName = SwiftSoup;
+		};
+		A48AB1BF86C9082EB64162B6 /* ZIPFoundation */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E877B20AE2DEA032DEDEB718 /* XCRemoteSwiftPackageReference "ZIPFoundation" */;
+			productName = ZIPFoundation;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 0A7F6620C8FE5EABDC9C1C2C /* Project object */;
+}

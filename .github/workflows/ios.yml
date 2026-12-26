@@ -1,0 +1,101 @@
+name: iOS
+on:
+  pull_request:
+    paths: ["ios/**", ".github/workflows/ios.yml", "public/brand-icon.png", "public/company-logos/**"]
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/ios.yml", "public/brand-icon.png", "public/company-logos/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: zebby-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: ios
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare Xcode and simulators
+        run: |
+          mkdir -p artifacts
+          if [ -d /Applications/Xcode_26.3.app ]; then
+            sudo xcode-select -s /Applications/Xcode_26.3.app
+          fi
+          xcodebuild -version
+          xcrun simctl list devices available -j | python3 scripts/simulators.py >> "$GITHUB_ENV"
+          plutil -lint Zebby/Info.plist Zebby/PrivacyInfo.xcprivacy
+      - name: Compile simulator app and test bundles
+        run: |
+          xcrun simctl boot "$PHONE" || true
+          xcodebuild -project Zebby.xcodeproj -scheme Zebby -destination "platform=iOS Simulator,id=$PHONE" \
+            -derivedDataPath DerivedData CODE_SIGN_IDENTITY=- build-for-testing > build.log 2>&1 || {
+              grep -E 'error:|warning:' build.log | tail -80
+              tail -20 build.log
+              exit 1
+            }
+          ditto -ck --keepParent DerivedData/Build/Products/Debug-iphonesimulator/Zebby.app artifacts/Zebby-Simulator.zip
+      - name: Exercise iPhone workflows
+        run: |
+          xcrun simctl bootstatus "$PHONE" -b
+          xcodebuild -project Zebby.xcodeproj -scheme Zebby -destination "platform=iOS Simulator,id=$PHONE" \
+            -parallel-testing-enabled NO -derivedDataPath DerivedData -resultBundlePath results.xcresult \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 150 CODE_SIGN_IDENTITY=- \
+            test-without-building > test.log 2>&1 || { tail -100 test.log; exit 1; }
+      - name: Capture light, dark, large text and iPad screens
+        if: always() && hashFiles('ios/artifacts/Zebby-Simulator.zip') != ''
+        run: |
+          bash scripts/capture.sh
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('ios/artifacts/Zebby-Simulator.zip') != ''
+        with:
+          name: ios-inspection
+          path: |
+            ios/artifacts/screens
+            ios/test.log
+          retention-days: 2
+      - name: Build iPhone and iPad release
+        if: always() && hashFiles('ios/artifacts/Zebby-Simulator.zip') != ''
+        run: |
+          xcodebuild -project Zebby.xcodeproj -scheme Zebby -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build > release.log 2>&1 || {
+              grep -E 'error:' release.log | tail -40
+              tail -20 release.log
+              exit 1
+            }
+          APP=DerivedData/Build/Products/Release-iphoneos/Zebby.app
+          VERSION=$(awk '/MARKETING_VERSION:/{gsub(/"/, "", $2); print $2; exit}' project.yml)
+          plutil -extract CFBundleShortVersionString raw "$APP/Info.plist" | grep -Fx "$VERSION"
+          test -f "$APP/company-logos/artwork.bin"
+          test -f "$APP/AnalysisContracts.json"
+          test -f "$APP/brand-icon.png"
+          ditto -ck --keepParent "$APP" artifacts/Zebby-Device-unsigned.zip
+      - name: Collect project and diagnostics
+        if: always()
+        run: |
+          mkdir -p artifacts
+          if [ -d Zebby.xcodeproj ]; then
+            ditto -ck --keepParent Zebby.xcodeproj artifacts/Zebby-project.zip
+            cp Zebby/Info.plist artifacts/
+          fi
+          cp ./*.log artifacts/ || true
+          if [ -d results.xcresult ]; then
+            xcrun xcresulttool get test-results summary --path results.xcresult > artifacts/tests.json
+            xcrun xcresulttool export attachments --path results.xcresult --output-path artifacts/attachments || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zebby-ios
+          path: ios/artifacts
+          retention-days: 7
