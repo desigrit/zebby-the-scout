@@ -4,7 +4,7 @@
 
 **Plan roles. Track applications. Keep your CVs straight.**
 
-**[Visit the Zebby website](https://zebbythescout.com/)**
+**[Visit the Zebby website](https://zebbythescout.com/)** · [Watch the 22-second tour](https://zebbythescout.com/assets/zebby-tour.mp4)
 
 I built Zebby while organizing my own job search: reviewing roles, deciding what my resume needed, and remembering which version went where. I wanted something my peers could use without a complicated AI setup. The zebra came along for moral support.
 
@@ -14,11 +14,11 @@ Below are the [model evaluation](#model-evaluation), [design exploration and sel
 
 **[Windows and Mac installers](https://github.com/desigrit/zebby-the-scout/releases/latest)** · [Getting started](docs/guide.md#install) · [Report an issue](https://github.com/desigrit/zebby-the-scout/issues)
 
-[![Zebby's Plan and Applications screens, showing resume matching, ATS keywords and application tracking](docs/screenshots/zebby-collage.jpg)](docs/screenshots/zebby-collage.png)
+[![Zebby applications, match analysis and resume edits in light and dark themes](docs/screenshots/zebby-collage.jpg)](docs/screenshots/zebby-collage.png)
 
 ## What's included
 
-[![Zebby screens: OOBE, Plan mode, New application, Applications stats and Settings, connected by arrows.](docs/screenshots/screen-flow-overview.png)](docs/screenshots/screen-flow.png)
+[![From Welcome to Plan or Add application, then Applications and Settings](docs/screenshots/screen-flow-overview.png)](docs/screenshots/screen-flow.png)
 
 <sub>[Explore the full-resolution flow](docs/screenshots/screen-flow.png) · [Browse individual screens](docs/screenshots/README.md)</sub>
 
@@ -29,7 +29,7 @@ Below are the [model evaluation](#model-evaluation), [design exploration and sel
 - **Boards (Beta)** tracks new jobs on saved career pages, including filtered searches and optional role instructions. [Using Boards](docs/boards.md)
 - **Your files** sit together in your chosen folder. Applications and resumes use one database. Boards history uses a companion file.
 
-![Zebby Plan, showing individual keyword and theme importance, a resume match score and suggested summary edits](docs/screenshots/plan.png?v=2.3.8)
+![Match in Plan with the resume score and each keyword’s importance](docs/screenshots/plan.png?v=2.14.2)
 
 Keyword and theme percentages estimate importance to the job. Review AI suggestions before updating your CV.
 
@@ -47,7 +47,7 @@ Keyword and theme percentages estimate importance to the job. Review AI suggesti
 
 Choose your provider, model and supported thinking level. Keys stay on this computer.
 
-![Zebby Analysis settings with OpenAI selected, a masked demo key and supported thinking levels](docs/screenshots/settings.png?v=2.3.8)
+![Analysis settings with an OpenAI key and thinking levels](docs/screenshots/settings.png?v=2.14.2)
 
 </details>
 
@@ -151,13 +151,13 @@ Direct downloads check for updates and offer **Restart to update** when a verifi
 <details>
 <summary>Dark mode</summary>
 
-![Zebby's dark Applications workspace with varied daily totals and stacked statuses](docs/screenshots/applications-dark.png?v=2.3.8)
+![Zebby's dark Applications workspace with varied daily totals and stacked statuses](docs/screenshots/applications-dark.png?v=2.14.2)
 
-![Zebby's dark Plan workspace with keyword and theme importance](docs/screenshots/plan-dark.png?v=2.3.8)
+![Match in dark mode with ranked ATS keywords](docs/screenshots/plan-dark.png?v=2.14.2)
 
-![Zebby's dark Settings with a masked demo API key](docs/screenshots/settings-dark.png?v=2.3.8)
+![Analysis settings in dark mode with a masked API key](docs/screenshots/settings-dark.png?v=2.14.2)
 
-![Zebby's dark credit purchase dialog](docs/screenshots/credits-dark.png?v=2.3.8)
+![Zebby credit packs in dark mode](docs/screenshots/credits-dark.png?v=2.14.2)
 
 </details>
 
