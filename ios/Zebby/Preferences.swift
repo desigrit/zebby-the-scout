@@ -147,6 +147,9 @@ private struct Workspaces: View {
                     }
                 }
                 Button("Open existing database", systemImage: "folder") { picking = true }
+                #if DEBUG && targetEnvironment(simulator)
+                SampleWorkspaceButton()
+                #endif
                 Button("Export both files", systemImage: "square.and.arrow.up") {
                     let store = ledger.store
                     exporting = true

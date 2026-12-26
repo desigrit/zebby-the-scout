@@ -16,17 +16,23 @@ import UniformTypeIdentifiers
     }
 }
 
-enum Destination: Int { case plans, applications, boards, settings }
-
 private struct Root: View {
     @Environment(Ledger.self) private var ledger
     @Environment(\.palette) private var palette
+    @Environment(\.horizontalSizeClass) private var horizontal
     @Environment(\.accessibilityReduceMotion) private var reduced
     @AppStorage("motion") private var motion = true
     @State private var destination: Destination = .plans
     @State private var boardDraft: Job?
     @State private var celebration = false
     @State private var applicationID: String?
+
+    private var useDock: Bool {
+        if #available(iOS 18, *), UIDevice.current.userInterfaceIdiom == .pad, horizontal == .regular {
+            return false
+        }
+        return true
+    }
 
     var body: some View {
         @Bindable var ledger = ledger
@@ -35,24 +41,33 @@ private struct Root: View {
             if ledger.current == nil {
                 Welcome()
             } else {
+                let tabBar: Visibility = useDock ? .hidden : .automatic
+                let newListings = ledger.boards.reduce(0) { $0 + $1.added }
                 TabView(selection: $destination) {
                     Roles(plan: true, pending: .constant(nil)) { id in
                         applicationID = id
                         destination = .applications
                     }
+                    .toolbar(tabBar, for: .tabBar)
                     .tabItem { Label("Plan", systemImage: "doc.text.magnifyingglass") }.tag(Destination.plans)
                     Roles(plan: false, pending: $applicationID) { _ in }
+                        .toolbar(tabBar, for: .tabBar)
                         .tabItem { Label("Applications", systemImage: "briefcase") }.tag(Destination.applications)
                     NavigationStack {
                         BoardsView { job in boardDraft = job }
                     }
+                    .toolbar(tabBar, for: .tabBar)
                     .tabItem { Label("Boards", systemImage: "rectangle.3.group") }
-                    .badge(ledger.boards.reduce(0) { $0 + $1.added })
+                    .badge(newListings)
                     .tag(Destination.boards)
                     NavigationStack { Preferences() }
+                        .toolbar(tabBar, for: .tabBar)
                         .tabItem { Label("Settings", systemImage: "gearshape") }.tag(Destination.settings)
                 }
                 .id(ledger.current?.id)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if useDock { PhoneDock(selection: $destination, newListings: newListings) }
+                }
             }
             if celebration {
                 OfferCelebration(animated: motion && !reduced)
@@ -144,6 +159,9 @@ private struct Welcome: View {
                         Label("Open existing database", systemImage: "folder")
                             .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                     }
+                    #if DEBUG && targetEnvironment(simulator)
+                    SampleWorkspaceButton()
+                    #endif
                     Text("Open a copy from Files, including iCloud Drive.")
                         .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }

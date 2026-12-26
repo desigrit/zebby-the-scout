@@ -4,7 +4,12 @@ Keep a shortlist, work on your resume and follow applications from first contact
 
 ## Run the preview
 
-Download [Zebby for iOS 0.1.0](https://github.com/desigrit/zebby-the-scout/releases/tag/ios-v0.1.0). On a Mac with Apple silicon and Xcode 26, open Simulator and start an iPhone or iPad. Unzip `Zebby-Simulator.zip` and drag `Zebby.app` onto the simulator.
+Download [Zebby-Simulator.zip](https://github.com/desigrit/zebby-the-scout/releases/download/ios-v0.1.1/Zebby-Simulator.zip) to try Zebby without an iPhone.
+
+- **Mac with Apple silicon**. Open Xcode 26, install the iOS simulator runtime in Settings > Components and choose Xcode > Open Developer Tool > Simulator. Start an iPhone or iPad, unzip the download and drag `Zebby.app` onto the simulated device.
+- **Windows**. In a browser, upload the intact ZIP to [Appetize](https://appetize.io/upload), choose an iPhone running iOS 17 or later and press Play. [Supported build format](https://docs.appetize.io/platform/app-management/uploading-apps/ios).
+
+Choose **Try sample workspace** to explore Plan, Applications, Boards and Settings with a populated database. In an existing simulator workspace this option is under **Settings > Your data > Workspace**. Each sample opens separately. Use Command-1 through Command-4 to switch tabs with a hardware keyboard on compact layouts.
 
 For a physical device, open `ios/Zebby.xcodeproj` in Xcode 26. Select the Zebby app target, choose your team under Signing & Capabilities and use a bundle ID registered to your team. Select your connected device and run the Zebby scheme. Xcode signs the build for that device.
 
@@ -12,7 +17,7 @@ For a physical device, open `ios/Zebby.xcodeproj` in Xcode 26. Select the Zebby 
 
 Choose **Create database** to start fresh. To use your existing job search, close Zebby on your computer and let the files finish syncing. Choose **Open existing database** and select your Applications file and optional companion ending in `-boards.sqlite` together in Files.
 
-Each import creates a private copy on the device. Switch copies under **Settings > Your data > Workspace**. **Export both files** opens the share sheet so you can save them together to iCloud Drive or another Files provider. Open the exported copy on your computer to continue. The two copies change independently.
+Each import creates a private copy on the device. Switch copies under **Settings > Your data > Workspace**. **Export both files > Save to Files** lets you save them together to iCloud Drive or another Files provider. To use OneDrive or Google Drive, sign in to the provider’s app and [enable it in Files](https://support.apple.com/en-us/102238) under Browse > More > Edit. Open the exported copy on your computer to continue. Changes do not sync automatically. If both copies changed, export to a new folder to preserve both.
 
 ## Plan and apply
 
