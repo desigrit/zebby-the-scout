@@ -42,8 +42,10 @@ import org.json.JSONArray
     var delete by remember {mutableStateOf(false)};var replaceDescription by remember {mutableStateOf(false)}
     var duplicate by remember {mutableStateOf<Job?>(null)}
     fun change(key:String,value:String) {
-        var next=draft.with(key,value)
-        if(next.source()!=draft.source()) {
+        // Keyboard events from adjacent fields can arrive before the next composition.
+        val current = Job.fromJson(serialized)
+        var next = current.with(key, value)
+        if (next.source() != current.source()) {
             next=next.with("match_strength","").with("match_notes","").with("match_analyzed_at","")
             if(key !in listOf("current_overview","resume_id")) next=next.with("keyword_importance_json","[]").with("theme_importance_json","[]")
         }
@@ -82,7 +84,10 @@ import org.json.JSONArray
                     autoMatchOnSave(draft, vm.app.preferences.provider, stored == null),
                     fill = { if (draft.description.isNotBlank()) replaceDescription = true else fill() },
                     upload = { resumePicker.launch(arrayOf("application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain")) },
-                    change = ::change, status = { serialized = it.toJson() })
+                    change = ::change, status = { selected ->
+                        serialized = Job.fromJson(serialized).withStatus(
+                            selected.status, selected.rejectionStage, selected.interviewType).toJson()
+                    })
             }
             if (!draft.plan || !results) {
             if (draft.plan) {

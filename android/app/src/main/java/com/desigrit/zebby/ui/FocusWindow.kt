@@ -71,7 +71,7 @@ import java.time.format.DateTimeFormatter
                     Box(Modifier.weight(1f).clickable(onClickLabel = if (expanded) "Lower editor" else "Expand editor") {
                         expanded = !expanded
                     }) {
-                        Box(Modifier.align(Alignment.TopCenter)) { DrawerHandle() }
+                        Box(Modifier.align(Alignment.TopCenter).offset(x = 18.dp)) { DrawerHandle() }
                         Text(title, Modifier.padding(top = 26.dp, bottom = 12.dp).semantics { heading() },
                             style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     }
