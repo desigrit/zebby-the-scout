@@ -84,6 +84,7 @@ async function prepare(page, scene) {
     let json;
     if (pathname === "/api/plans") json = { plans: [selected, ...plans.slice(1)], lastCurrentOverview: selected.currentOverview };
     else if (pathname === "/api/resumes") json = { resumes: [resume] };
+    else if (pathname === "/api/application-chart") json = { rows: records };
     else if (pathname === "/api/applications") json = { applications: records };
     else if (pathname === "/api/locations/recent") json = { locations: ["Seattle, WA", "New York, NY"] };
     else if (pathname === "/api/job-posting") json = { details: entry, text: entry.description };

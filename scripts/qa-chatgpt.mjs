@@ -57,6 +57,7 @@ try {
       return route.fulfill({ json: { application } });
     }
     const data = pathname === "/api/plans" ? { plans: [], lastCurrentOverview: "" } : pathname === "/api/resumes" ? { resumes: [resume] }
+      : pathname === "/api/application-chart" ? { rows: savedApplications }
       : pathname === "/api/applications" ? { applications: savedApplications } : pathname === "/api/locations/recent" ? { locations: [] } : null;
     assert.ok(data, `Unexpected API: ${pathname}`);
     return route.fulfill({ json: data });

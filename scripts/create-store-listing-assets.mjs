@@ -134,6 +134,7 @@ try {
     if (!url.pathname.startsWith("/api/")) { await route.continue(); return; }
     let data;
     if (url.pathname === "/api/applications") data = { applications };
+    else if (url.pathname === "/api/application-chart") data = { rows: applications };
     else if (url.pathname === "/api/plans") data = { plans, lastCurrentOverview: summary };
     else if (url.pathname === "/api/resumes") data = { resumes: [resume] };
     else if (url.pathname === "/api/locations/recent") data = { locations: ["Seattle, WA", "San Francisco, CA", "Remote", "New York, NY"] };
