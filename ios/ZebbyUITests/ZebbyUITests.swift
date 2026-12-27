@@ -55,6 +55,37 @@ final class ZebbyUITests: XCTestCase {
     }
 
     @MainActor
+    func testApplicationAndBoardEditors() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITesting", "-Seed"]
+        app.launch()
+        tap(app.buttons["dock.Applications"])
+        tap(app.buttons["newApplication"])
+        let role = app.textFields["jobTitle"]
+        XCTAssertTrue(app.textFields["listingLink"].waitForExistence(timeout: 8))
+        XCTAssertTrue(role.waitForExistence(timeout: 8))
+        XCTAssertLessThan(app.textFields["listingLink"].frame.minY, role.frame.minY)
+        tap(role)
+        role.typeText("Research lead")
+        capture("application-focus")
+        tap(app.buttons["saveRole"])
+        XCTAssertTrue(app.buttons["role.Research lead"].firstMatch.waitForExistence(timeout: 10))
+        tap(app.buttons["dock.Boards"])
+        tap(app.buttons["addBoard"])
+        let link = app.textFields["boardLink"]
+        tap(link)
+        XCTAssertFalse(app.buttons["saveBoard"].isEnabled)
+        link.typeText("https://figma.com/careers")
+        tap(app.buttons["Fill company"])
+        XCTAssertTrue(app.buttons["saveBoard"].isEnabled)
+        capture("board-focus")
+        tap(app.buttons["Cancel"].firstMatch)
+        tap(app.buttons["Discard"].firstMatch)
+        XCTAssertTrue(app.buttons["addBoard"].waitForExistence(timeout: 8))
+    }
+
+    @MainActor
     func testSampleWorkspaceAndCompactDock() {
         continueAfterFailure = false
         let app = XCUIApplication()

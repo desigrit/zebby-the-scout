@@ -157,7 +157,7 @@ struct BoardsView: View {
                     BoardEditor(original: route.board, checks: checks)
                 }
             }
-            .presentationDetents(route.board == nil || route.editing ? [.large] : [.fraction(0.78), .large])
+            .presentationDetents(route.board == nil || route.editing ? [.fraction(0.65), .large] : [.fraction(0.78), .large])
             .presentationDragIndicator(.visible)
             .tint(palette.accent)
         }
@@ -316,52 +316,81 @@ private struct BoardEditor: View {
             CareersPage.publicURL(board.url) != nil
     }
 
+    @State private var discard = false
+
+    private var changed: Bool {
+        board.company != (original?.company ?? "") || board.url != (original?.url ?? "") ||
+            board.instructions != (original?.instructions ?? "")
+    }
+
+    private var companySuggestion: String? {
+        guard let url = CareersPage.publicURL(board.url), let host = url.host?.lowercased() else { return nil }
+        let parts = host.split(separator: ".")
+        let index = parts.count >= 3 && ["co", "com"].contains(parts[parts.count - 2]) ? 3 : 2
+        guard parts.count >= index else { return nil }
+        let domain = String(parts[parts.count - index])
+        let shared = ["greenhouse", "lever", "ashbyhq", "smartrecruiters"]
+        let name = shared.contains(domain) ? url.pathComponents.dropFirst().first : domain
+        return name?.replacingOccurrences(of: "-", with: " ").capitalized
+    }
+
     var body: some View {
-        Form {
-            Section {
-                TextField("Company", text: $board.company).textContentType(.organizationName)
-                TextField("Careers page", text: $board.url, axis: .vertical)
-                    .keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never)
-                    .autocorrectionDisabled().lineLimit(1...4)
-            } footer: {
-                if board.company.count > 120 || board.url.count > 4_000 {
-                    Text("Use up to 120 characters for the company and 4,000 for the link.").foregroundStyle(JobStatus.rejected.ink)
-                } else {
-                    Text("Use a public HTTPS link from Greenhouse, Lever, Ashby, SmartRecruiters or a page with structured job listings.")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 21) {
+                InkField("Careers page", $board.url, "Paste a careers link", id: "boardLink", link: true) {
+                    if board.url.isEmpty {
+                        PasteButton(payloadType: String.self) { items in
+                            board.url = items.first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                        }.labelStyle(.iconOnly).buttonBorderShape(.circle)
+                    } else if board.company.isEmpty, let suggestion = companySuggestion {
+                        Button { board.company = suggestion } label: {
+                            HStack(spacing: 5) { Image(systemName: "sparkles"); Text("Fill") }.frame(minHeight: 44)
+                        }.accessibilityLabel("Fill company")
+                    }
                 }
+                InkField("Company", $board.company, "Company name", id: "boardCompany", company: true)
+                InkField("Tracking instructions", $board.instructions, "Which roles should Zebby track?",
+                         id: "trackingInstructions", lines: 5...10, optional: true)
+                feedback
             }
-            .listRowBackground(palette.paper)
-            Section {
-                TextField("For example, product roles in Seattle or remote", text: $board.instructions, axis: .vertical)
-                    .lineLimit(3...10)
-            } header: {
-                Text("Tracking instructions (optional)")
-            } footer: {
-                if board.instructions.count > 2_000 {
-                    Text("Use up to 2,000 characters for tracking instructions.").foregroundStyle(JobStatus.rejected.ink)
-                } else if !board.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text("Open the board to check it with your selected model. You can review the request before it runs.")
-                } else {
-                    Text("The first check saves the current openings. Later checks highlight new roles.")
-                }
-            }
-            .listRowBackground(palette.paper)
-            if let original, original.checked != nil,
-               original.url != board.url || original.instructions != board.instructions {
-                Text("Changing the link or instructions starts a new history for this board.")
-                    .font(.footnote).foregroundStyle(.secondary).listRowBackground(Color.clear)
-            }
+            .padding(.horizontal, 22).padding(.vertical, 20)
         }
-        .scrollContentBackground(.hidden).background(palette.canvas)
+        .scrollDismissesKeyboard(.interactively)
+        .background(palette.paper)
         .navigationTitle(original == nil ? "Add board" : "Edit board")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") { if changed { discard = true } else { dismiss() } }
+            }
             ToolbarItem(placement: .confirmationAction) {
-                Button(original == nil ? "Add" : "Save", action: save).disabled(!valid)
+                Button(original == nil ? "Add" : "Save", action: save).buttonStyle(.borderedProminent)
+                    .disabled(!valid).accessibilityIdentifier("saveBoard")
             }
         }
+        .interactiveDismissDisabled(changed)
+        .confirmationDialog("Discard changes?", isPresented: $discard, titleVisibility: .visible) {
+            Button("Discard", role: .destructive) { dismiss() }
+        }
         .reportErrors($error)
+    }
+
+    private var feedback: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if board.company.count > 120 || board.url.count > 4_000 {
+                Text("Use up to 120 characters for the company and 4,000 for the link.").foregroundStyle(JobStatus.rejected.ink)
+            } else if board.instructions.count > 2_000 {
+                Text("Use up to 2,000 characters for tracking instructions.").foregroundStyle(JobStatus.rejected.ink)
+            } else if !board.url.isEmpty && CareersPage.publicURL(board.url) == nil {
+                Text("Use a public HTTPS link.").foregroundStyle(JobStatus.rejected.ink)
+            } else if !board.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Label("Review model use before checking this board.", systemImage: "info.circle")
+            }
+            if let original, original.checked != nil,
+               original.url != board.url || original.instructions != board.instructions {
+                Text("Changing the link or instructions starts a new history for this board.")
+            }
+        }.font(.footnote).foregroundStyle(.secondary)
     }
 
     private func save() {
@@ -406,6 +435,7 @@ private struct BoardDetail: View {
                 .toolbar { actions(board) }
                 .sheet(isPresented: $editing) {
                     NavigationStack { BoardEditor(original: board, checks: checks) }
+                        .presentationDetents([.fraction(0.65), .large]).presentationDragIndicator(.visible)
                         .tint(palette.accent)
                 }
                 .alert("Remove \(board.company) and its history?", isPresented: $confirmRemoval) {
