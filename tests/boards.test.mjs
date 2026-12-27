@@ -12,6 +12,31 @@ import { build } from "esbuild";
 import { onlineAnalysis } from "../desktop/online-analysis.ts";
 import { boardListingTitle } from "../shared/board-listing-title.ts";
 import { boardLastCheckedLabel } from "../shared/board-last-checked.ts";
+import { boardLabel, companyFromUrl } from "../shared/board-label.ts";
+
+test("board labels use the company, meaningful paths and the most specific search", () => {
+  for (const [link, label] of [
+    ["https://motional.com/open-positions#/?search=Product+Management", "Motional · Open Positions · Search"],
+    ["https://jobs.uber.com/en/jobs/?team=Product&subTeam=Product%20Management&countries=United%20States", "Uber · Jobs · Product Management"],
+    ["https://slack.com/careers/dept/product", "Slack · Careers · Dept · Product"],
+    ["https://explore.jobs.netflix.net/careers?Teams=Product%20Management&Region=ucan&domain=netflix.com&sort_by=relevance", "Netflix · Careers · Product Management"],
+    ["https://www.google.com/about/careers/applications/jobs/results/?q=%22Product%20Manager%22&location=United%20States&hl=en", "Google · Careers · Results · Product Manager"],
+    ["https://careersatdoordash.com/job-search/?function=Product%20Management%7C", "DoorDash · Job Search · Product Management"],
+    ["https://stripe.com/careers/search?query=%22Product+Manager%22&locations=North+America--United+States", "Stripe · Careers · Search · Product Manager"],
+    ["https://workday.wd5.myworkdayjobs.com/Workday/?source=Careers_Website&jobFamilyGroup=3745527d2b3049a889f9cec4740ae41c", "Workday · Jobs"],
+    ["https://www.lyft.com/careers#openings?category=product", "Lyft · Careers · Product"],
+    ["https://job-boards.greenhouse.io/taskrabbit?departments%5B%5D=1758", "Taskrabbit · Jobs"],
+    ["https://www.anthropic.com/careers/jobs?team=4002057008&office=4001218008", "Anthropic · Careers"],
+    ["https://jobs.apple.com/en-us/search?search=Product+Manager&sort=relevance&page=4", "Apple · Jobs · Search · Product Manager"],
+    ["https://www.lifeatcanva.com/en/jobs/?search=&pagesize=20#results", "Canva · Jobs"],
+    ["https://example.co.uk/en/careers/AI?utm_source=partner", "Example · Careers · AI"],
+  ]) {
+    assert.equal(boardLabel(link), label, link);
+    assert.equal(companyFromUrl(link), label.split(" · ")[0]);
+  }
+  assert.equal(boardLabel("https://example.com/%E0%A4"), "Board link");
+  assert.equal(companyFromUrl("https://"), "");
+});
 
 test("recent board checks use elapsed hours across midnight and explicit time zones", () => {
   const now = Date.parse("2026-11-18T08:30:00Z"), hour = 60 * 60 * 1000;

@@ -6,6 +6,7 @@ import { useAnalysisFlow } from "./AnalysisFlow";
 import { BOARDS_MISSING_FILE, BOARD_CREDIT_MESSAGE, type Board, type BoardsState, type BoardListing, type BoardListings, type BoardRunPreview } from "../../shared/boards";
 import { defaultBoardReaderSettings } from "../../shared/board-exploration";
 import { boardListingTitle } from "../../shared/board-listing-title";
+import { boardLabel, companyFromUrl } from "../../shared/board-label";
 import { boardLastCheckedLabel } from "../../shared/board-last-checked";
 import SettingsAction from "./SettingsAction";
 import { ErrorBanner } from "./WorkspaceFeedback";
@@ -150,14 +151,6 @@ export function BoardReaderSettings({ controls }: { controls: ReturnType<typeof 
   </section>;
 }
 
-function companyFromUrl(value: string) {
-  if (!URL.canParse(value)) return "";
-  const url = new URL(value), host = url.hostname.replace(/^(www\.|jobs\.|careers\.)/, "");
-  if (host === "metacareers.com") return "Meta";
-  const name = /greenhouse|lever\.co|ashbyhq/.test(host) ? url.pathname.split("/").filter(Boolean)[0] || host : host.split(".")[0];
-  return name.charAt(0).toUpperCase() + name.slice(1);
-}
-
 export function BoardTooltipButton({ content, children, className, label, above = false, disabled = false, busy = false, onClick }: {
   content: string; children: ReactNode; className: string; label?: string; above?: boolean; disabled?: boolean; busy?: boolean; onClick?(): void;
 }) {
@@ -275,23 +268,6 @@ function BoardRemoveButton({ board, disabled, onRemove }: {
       </div>
     </div>, document.body)}
   </>;
-}
-
-function boardSlug(link: string) {
-  try {
-    const url = new URL(link);
-    const path = url.pathname.split("/").filter(Boolean);
-    const tail = path.at(-1);
-    const slug = tail && !/^(?:[a-z]{2}(?:-[a-z]{2})?|index\.html?)$/i.test(tail)
-      ? decodeURIComponent(tail) : url.hostname.replace(/^www\./, "");
-    const filters = Array.from(url.searchParams)
-      .filter(([key, value]) => /^(?:q|keywords?|query|search|team[s]?|subteam|department|location[s]?|region)$/i.test(key)
-        && value.trim() && !/^[\d,]+$/.test(value))
-      .map(([, value]) => value.replace(/"/g, "").trim());
-    return [...new Set([slug, ...filters])].slice(0, 3).join(" · ");
-  } catch {
-    return "Board link";
-  }
 }
 
 function BoardListingLink({ listing }: { listing: Pick<BoardListing, "title" | "url" | "department" | "location"> & { current?: boolean } }) {
@@ -541,7 +517,7 @@ export default function BoardsView({ onDirtyChange }: { onDirtyChange: (dirty: b
                 aria-expanded={inspecting?.id === board.id} onClick={event => toggleInspection(board, event.currentTarget)}>{board.company}</button>
                 : <strong title={board.company}>{board.company}</strong>}
               {board.instructions?.trim() && <span className="board-instructions-indicator" title={board.instructions}><PencilLine size={14} aria-hidden="true" /><span className="visually-hidden">Custom instructions</span></span>}</div>
-              <a href={board.url} target="_blank" rel="noopener noreferrer" title={board.url}>{boardSlug(board.url)}</a></div>
+              <a href={board.url} target="_blank" rel="noopener noreferrer" title={board.url}>{boardLabel(board.url)}</a></div>
             <div className="board-date"><span className="board-mobile-label">Last checked</span>{board.lastCheckedAt
               ? <time dateTime={board.lastCheckedAt} title={new Date(board.lastCheckedAt).toLocaleString()}>{boardLastCheckedLabel(board.lastCheckedAt, checkedNow)}</time>
               : <span>Never checked</span>}</div>

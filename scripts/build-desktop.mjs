@@ -14,6 +14,7 @@ await buildEsbuild({
   bundle: true, platform: "browser", target: "es2022", format: "iife", minify: true,
 });
 await copyFile("node_modules/lottie-web/LICENSE.md", "desktop-dist/LICENSE-lottie-web.txt");
+await copyFile("node_modules/fuse.js/LICENSE", "desktop-dist/LICENSE-fuse-js.txt");
 await buildEsbuild({
   entryPoints: ["desktop/main.ts"], outfile: "desktop-dist/main.cjs",
   bundle: true, platform: "node", target: "node24", format: "cjs",

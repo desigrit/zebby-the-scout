@@ -6,6 +6,8 @@ import { BOARD_CREDIT_MESSAGE, boardCreditError, boardModelContract, validatedBo
 import { BoardsStore } from "./boards-store";
 import { scanBoard } from "./boards-scan";
 import { usesCanvaFeed } from "./canva-board";
+import { careerSiteFeed } from "./career-site-feed";
+import { isNetflixSearch } from "./netflix-board";
 import type { BoardReader } from "./board-browser";
 import { writeProfileSettings } from "./settings-persistence";
 import { chatGPTUsageError } from "../shared/chatgpt-plan";
@@ -154,20 +156,20 @@ export class BoardsService<Selection extends BoardSelection> {
             } finally { clearTimeout(timer); requestSignal = signal; }
           };
           let scan;
-          // Path-based hash filters need selected-control evidence, which the
-          // fast inventory pass cannot supply. Avoid paying for that pass
-          // only to repeat it with the thorough reader afterwards.
-          const routedFilters = /^#!?\//.test(new URL(board.url).hash) && boardScope(board.url).some(filter => filter.key === "route");
-          // Retrying an older partial Canva check can now verify the full public
-          // inventory, even when the previous reader stopped before its first page.
-          const canvaFeed = usesCanvaFeed(new URL(board.url));
-          if (!canvaFeed && (options.thorough || options.resume || settings.automaticThorough && routedFilters)) scan = await thorough();
+          // Resume from the verifiable feed even after an older screen-based
+          // run. Keep an explicit Thorough recheck available for troubleshooting.
+          const source = new URL(board.url);
+          const preferFeed = (!options.thorough || options.resume) &&
+            (isNetflixSearch(source) && !source.hash || Boolean(careerSiteFeed(source)));
+          const direct = usesCanvaFeed(source) || preferFeed;
+          const routedFilters = !direct && /^#!?\//.test(source.hash) && boardScope(board.url).some(filter => filter.key === "route");
+          if (!direct && (options.thorough || options.resume || settings.automaticThorough && routedFilters)) scan = await thorough();
           else {
             const initialReader = this.dependencies.reader(signal);
             try { scan = await scanBoard({ ...scanOptions, reader: initialReader }); }
             catch (error) {
               signal.throwIfAborted();
-              if (canvaFeed || !initialReader.thorough || !settings.automaticThorough || balanceError || boardCreditError(error) || chatGPTUsageError(error) ||
+              if (direct || !initialReader.thorough || !settings.automaticThorough || balanceError || boardCreditError(error) || chatGPTUsageError(error) ||
                   /API key|authentication|sign.?in|unsupported model|model.*not.*available|credit|allowance|quota|billing/i.test(String(error))) throw error;
               report("Starting a thorough check", "reading"); scan = await thorough();
             }

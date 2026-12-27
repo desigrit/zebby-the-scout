@@ -173,7 +173,8 @@ export async function checkBoardsRenderer(page, nav) {
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; }); await capture("boards-tooltip-compact-light");
   assert.equal(await tip.isVisible(), true);
   await page.keyboard.press("Escape"); await page.setViewportSize({ width: 1550, height: 850 });
-  assert.equal(await first.locator(".board-identity a").innerText(), "product");
+  assert.equal(await first.locator(".board-identity a").innerText(), "Slack · Careers · Dept · Product");
+  assert.equal(await first.locator(".board-identity a").getAttribute("title"), "https://slack.com/careers/dept/product");
   assert.equal(await first.locator(".board-identity a").getAttribute("href"), "https://slack.com/careers/dept/product");
   await first.getByRole("button", { name: "4 new listings", exact: true }).click();
   const listingSection = first.getByRole("region", { name: "Slack listings", exact: true });
