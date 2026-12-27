@@ -42,6 +42,7 @@ import { jobRunning } from "./analysis-jobs";
 import { applicationActivity } from "../../lib/application-activity";
 import ApplicationActivity from "./ApplicationActivity";
 import ApplicationFlow from "./ApplicationFlow";
+import type { ChartRow } from "./DatabaseActivity";
 import ApplicationStatusPicker from "./ApplicationStatusPicker";
 import MatchProgressRing from "./MatchProgressRing";
 import OfferCelebration from "./OfferCelebration";
@@ -72,13 +73,10 @@ function emptyForm(): FormState {
   };
 }
 
+const dateFormatter = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 function formatDate(value: string) {
   if (!value) return "Not set";
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(new Date(value + "T12:00:00"));
+  return dateFormatter.format(new Date(value + "T12:00:00"));
 }
 
 function applicationInput(item: Application): ApplicationInput {
@@ -137,12 +135,7 @@ function LocationSummary({ value, expanded, disclosureId, onToggle }: {
   </span>;
 }
 
-export default function ApplicationDashboard({ initialSelection }: { initialSelection?: { id: string; notice: string } | null }) {
-  const analysisFlow = useAnalysisFlow();
-  const savedFeedback = useSavedFeedback();
-  const retryAction = useRef<() => void>(() => undefined);
-  const descriptionInput = useRef<HTMLTextAreaElement>(null);
-  const [applications, setApplications] = useState<Application[]>([]);
+function ApplicationOverview({ applications, visibleApplications }: { applications: ChartRow[]; visibleApplications: ChartRow[] }) {
   const [showFlow, setShowFlow] = useState(() => {
     try { return localStorage.getItem("zebby.applicationChart") === "flow"; }
     catch { return false; }
@@ -171,12 +164,67 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
       { height: panel.getBoundingClientRect().height + "px", overflow: "clip" },
     ], { duration: 265, easing });
     panel.firstElementChild?.animate([
-      { opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" },
-    ], { duration: 200, easing });
+      { opacity: .78, transform: "translateY(3px)" }, { opacity: 1, transform: "translateY(0)" },
+    ], { duration: 160, easing });
   }, [showFlow]);
+  const stats = useMemo(() => {
+    const weekStart = new Date();
+    weekStart.setHours(0, 0, 0, 0);
+    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+    const total = applications.length;
+    return {
+      total,
+      thisWeek: applications.filter(
+        (item) => Boolean(item.appliedDate) && new Date(item.appliedDate + "T12:00:00") >= weekStart,
+      ).length,
+      inConversation: applications.filter(
+        (item) => item.status === "Heard back" || item.status === "Interview scheduled" || item.status === "Offer received",
+      ).length,
+      interviews: applications.filter((item) => item.status === "Interview scheduled").length,
+      averageMatch: (() => {
+        const scored = applications.filter((item) => item.matchStrength !== null);
+        return scored.length ? Math.round(scored.reduce((sum, item) => sum + item.matchStrength!, 0) / scored.length) : null;
+      })(),
+    };
+  }, [applications]);
+
+  const activity = useMemo(() => applicationActivity(applications, localToday()), [applications]);
+
+  return <div className="application-overview" onKeyDown={(event) => {
+    if (showFlow && event.key === "Escape") {
+      switchChart(false);
+      chartToggle.current?.focus({ preventScroll: true });
+    }
+  }}>
+    <div ref={chartPanel}>
+      {showFlow ? <ApplicationFlow applications={visibleApplications} total={applications.length} /> : <ApplicationActivity days={activity} />}
+    </div>
+    <section className="stats-band" aria-label="Application statistics">
+    <div className="stat-item"><span>Applications</span><strong>{stats.total}</strong></div>
+    <div className="stat-item"><span>This week</span><strong>{stats.thisWeek}</strong></div>
+    <div className="stat-item"><span>In conversation</span><strong>{stats.inConversation}</strong></div>
+    <div className="stat-item"><span>Interviews</span><strong>{stats.interviews}</strong></div>
+    <div className="stat-with-chart">
+      <div className="stat-item"><span>Average match</span><strong>{stats.averageMatch === null ? "No score" : `${stats.averageMatch}%`}</strong></div>
+      <button className="icon-button chart-toggle" type="button" ref={chartToggle}
+        aria-label={switchLabel} title={switchLabel} onClick={() => switchChart(!showFlow)}>
+        {showFlow ? <ChartColumn size={17} aria-hidden="true" /> : <ChartNoAxesCombined size={17} aria-hidden="true" />}
+      </button>
+    </div>
+    </section>
+  </div>;
+}
+
+export default function ApplicationDashboard({ initialSelection, preview }: { preview?: ChartRow[]; initialSelection?: { id: string; notice: string } | null }) {
+  const analysisFlow = useAnalysisFlow();
+  const savedFeedback = useSavedFeedback();
+  const retryAction = useRef<() => void>(() => undefined);
+  const descriptionInput = useRef<HTMLTextAreaElement>(null);
+  const [applications, setApplications] = useState<Application[]>([]);
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [savedPlans, setSavedPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState(true);
+  const chartRows = loading && !applications.length && !initialSelection && preview ? preview : applications;
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState(initialSelection?.notice || "");
@@ -310,20 +358,17 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
   }, [formOpen, applications]);
 
   const loadData = useCallback(async () => {
-    setLoading(true);
-    setLoadError("");
     try {
-      const [applicationData, resumeData, planData] = await Promise.all([
+      const [, resumeData, planData] = await Promise.all([
         fetch("/api/applications", { cache: "no-store" }).then((response) =>
           readJson<{ applications: Application[] }>(response),
-        ),
+        ).then(data => setApplications(data.applications)),
         fetch("/api/resumes", { cache: "no-store" }).then((response) =>
           readJson<{ resumes: Resume[] }>(response),
         ),
         fetch("/api/plans", { cache: "no-store" }).then((response) =>
           readJson<{ plans: Plan[] }>(response)).catch(() => ({ plans: [] })),
       ]);
-      setApplications(applicationData.applications);
       setResumes(resumeData.resumes);
       setSavedPlans(planData.plans);
     } catch (error) {
@@ -343,8 +388,10 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
   }, [loading, formOpen, applications.length]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void loadData(), 0);
-    return () => window.clearTimeout(timer);
+    // Coalesce a transient mount without adding a timer before the first fetch.
+    let current = true;
+    queueMicrotask(() => { if (current) void loadData(); });
+    return () => { current = false; };
   }, [loadData]);
 
   useEffect(() => {
@@ -353,29 +400,6 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
     row?.focus({ preventScroll: true });
     row?.scrollIntoView({ block: "nearest" });
   }, [loading, initialSelection]);
-
-  const stats = useMemo(() => {
-    const weekStart = new Date();
-    weekStart.setHours(0, 0, 0, 0);
-    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
-    const total = applications.length;
-    return {
-      total,
-      thisWeek: applications.filter(
-        (item) => Boolean(item.appliedDate) && new Date(item.appliedDate + "T12:00:00") >= weekStart,
-      ).length,
-      inConversation: applications.filter(
-        (item) => item.status === "Heard back" || item.status === "Interview scheduled" || item.status === "Offer received",
-      ).length,
-      interviews: applications.filter((item) => item.status === "Interview scheduled").length,
-      averageMatch: (() => {
-        const scored = applications.filter((item) => item.matchStrength !== null);
-        return scored.length ? Math.round(scored.reduce((sum, item) => sum + item.matchStrength!, 0) / scored.length) : null;
-      })(),
-    };
-  }, [applications]);
-
-  const activity = useMemo(() => applicationActivity(applications, localToday()), [applications]);
 
   const visibleApplications = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -933,29 +957,8 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
           </button>}
         </div>
 
-        {!formOpen && applications.length > 0 && <div className="application-overview" onKeyDown={(event) => {
-          if (showFlow && event.key === "Escape") {
-            switchChart(false);
-            chartToggle.current?.focus({ preventScroll: true });
-          }
-        }}>
-          <div ref={chartPanel}>
-            {showFlow ? <ApplicationFlow applications={visibleApplications} total={applications.length} /> : <ApplicationActivity days={activity} />}
-          </div>
-          <section className="stats-band" aria-label="Application statistics">
-          <div className="stat-item"><span>Applications</span><strong>{stats.total}</strong></div>
-          <div className="stat-item"><span>This week</span><strong>{stats.thisWeek}</strong></div>
-          <div className="stat-item"><span>In conversation</span><strong>{stats.inConversation}</strong></div>
-          <div className="stat-item"><span>Interviews</span><strong>{stats.interviews}</strong></div>
-          <div className="stat-with-chart">
-            <div className="stat-item"><span>Average match</span><strong>{stats.averageMatch === null ? "No score" : `${stats.averageMatch}%`}</strong></div>
-            <button className="icon-button chart-toggle" type="button" ref={chartToggle}
-              aria-label={switchLabel} title={switchLabel} onClick={() => switchChart(!showFlow)}>
-              {showFlow ? <ChartColumn size={17} aria-hidden="true" /> : <ChartNoAxesCombined size={17} aria-hidden="true" />}
-            </button>
-          </div>
-          </section>
-        </div>}
+        {!formOpen && chartRows.length > 0 && <ApplicationOverview applications={chartRows}
+          visibleApplications={chartRows === applications ? visibleApplications : chartRows} />}
 
         <section className="applications-section" aria-labelledby="applications-title">
           <div className="section-toolbar" hidden={formOpen}>
@@ -988,7 +991,7 @@ export default function ApplicationDashboard({ initialSelection }: { initialSele
 
           {notice && <p className="notice" role="status">{notice}</p>}
           {!formOpen && <AnalysisErrorBanner message={actionError} retry={() => retryAction.current()} busy={saving || Boolean(deletingId)} />}
-          <ErrorBanner message={loadError} retry={() => void loadData()} busy={loading} />
+          <ErrorBanner message={loadError} retry={() => { setLoading(true); setLoadError(""); void loadData(); }} busy={loading} />
           {!loadError && loading && <div className="state-panel"><p>Loading your applications...</p></div>}
           {!loadError && !loading && !formOpen && applications.length === 0 && (
             <div className="empty-state">

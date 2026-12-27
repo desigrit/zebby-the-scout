@@ -231,6 +231,17 @@ html { view-transition-name: none; }
 .sidebar-database span, .sidebar-database small { color: var(--ink-soft); font-size: 11px; }
 .sidebar-database strong { overflow: hidden; margin-top: 5px; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-database small { margin-top: 5px; }
+.database-filename { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+.database-filename strong { min-width: 0; margin-top: 0; }
+.database-activity { display: grid; place-items: center; flex: none; color: var(--accent); opacity: 0;
+  transform: scale(.78); transition: opacity 175ms ease-out, transform 175ms ease-out; }
+.database-activity[data-active="true"] { opacity: 1; transform: none; transition-duration: 110ms; }
+.database-activity svg { animation: desktop-spin 840ms linear infinite paused; }
+.database-activity[data-active="true"] svg { animation-play-state: running; }
+@media (prefers-reduced-motion: reduce) {
+  .database-activity { transition: none; transform: none; }
+  .database-activity svg { animation: none; }
+}
 .update-button { gap: 7px; min-height: 40px; font-size: 12px; }
 .update-button-collapsed { justify-self: center; width: 48px; height: 48px; padding: 0; }
 .desktop-main, .desktop-dashboard .main-content { width: 100%; margin: 0; padding: 20px 24px 24px; }

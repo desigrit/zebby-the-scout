@@ -73,6 +73,10 @@ export default function ApplicationFlow({ applications, total }: { applications:
   const { branches, columns, height } = useMemo(() => layout(applicationFlow(applications)), [applications]);
   useLayoutEffect(() => {
     const figure = chart.current!;
+    // Paint the full graph on the first frame. ResizeObserver handles later
+    // changes to the pane, including sidebar toggles and window resizing.
+    const style = getComputedStyle(figure);
+    setWidth(figure.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
     observer.observe(figure);
     return () => observer.disconnect();
@@ -88,7 +92,7 @@ export default function ApplicationFlow({ applications, total }: { applications:
       <span>Application flow</span>
       <span>{active ? active.node.detail || `${active.node.count.toLocaleString()} of ${count.toLocaleString()} · ${Math.round(active.node.count / count * 100)}%` : scope}</span>
     </figcaption>
-    {count > 0 && width > 0 && <svg className="flow-chart" width="100%" height={height + 50} role="group" aria-label="Applications by stage">
+    {count > 0 && <svg className="flow-chart" width="100%" height={height + 50} role="group" aria-label="Applications by stage">
       <g transform="translate(0 32)">
         {branches.map((branch) => {
           const { node, depth, top, parent } = branch, x = depth * step;

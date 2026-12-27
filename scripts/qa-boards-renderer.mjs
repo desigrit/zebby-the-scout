@@ -73,8 +73,8 @@ export async function checkBoardsRenderer(page, nav) {
   await page.getByText("These instructions apply to each link above.", { exact: false }).waitFor();
   await capture("boards-add");
   const pasted = await links.inputValue();
-  page.once("dialog", dialog => dialog.dismiss()); await page.getByRole("button", { name: "Add boards", exact: true }).click();
-  assert.equal(await links.inputValue(), pasted, "Add boards preserves an existing draft when cancelled");
+  page.once("dialog", dialog => dialog.dismiss()); await page.getByRole("button", { name: "Add board", exact: true }).click();
+  assert.equal(await links.inputValue(), pasted, "Add board preserves an existing draft when cancelled");
   page.once("dialog", dialog => dialog.dismiss()); await page.keyboard.press("Control+n");
   assert.equal(await links.inputValue(), pasted, "Ctrl+N preserves an existing draft when cancelled");
   page.once("dialog", dialog => dialog.dismiss()); await nav.getByRole("button", { name: "Settings", exact: true }).click();

@@ -1,8 +1,12 @@
 # Boards (Beta)
 
-Use **Add boards** to save public careers searches, including their filters. Paste one link per line, optionally enter a company and describe the roles you want. For example, “Look under the Product heading for product manager roles.” **Add and check** shows **Indexing** while saving your starting point. The first complete check has zero new listings.
+Use **Add board** to save public careers searches, including their filters. Paste one link per line, optionally enter a company and describe the roles you want. For example, “Look under the Product heading for product manager roles.” **Add and check** shows **Indexing** while saving your starting point. The first complete check has zero new listings.
 
 The link below a company shows the source and search, such as **Uber · Jobs · Product Management**. Right-click it to open or copy the full URL. A pencil beside the company name indicates saved tracking instructions.
+
+**Check all** reads up to two different hiring sites at once. Zebby tries supported job feeds first, including Applied Intuition and Avride. A page that needs navigation opens in an isolated, hidden window. Requests to your selected model run one at a time.
+
+For a title search, try “Only track roles with Product Manager in the title.” Zebby can match that phrase directly. Use broader instructions when you want the model to interpret a role.
 
 Each completed check shows the number of listings matching your instructions, for example **7 listings checked**. With no instructions, this count includes every listing in the saved search. During a recheck, current progress replaces that count on the same line.
 

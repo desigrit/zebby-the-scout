@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { ArrowRight, ArrowUpRight, Check, FileText, FolderOpen,
   LoaderCircle, Monitor, Moon, Pencil, Plus, RefreshCw, RotateCw, Search, Sparkles, Sun, Trash2, WandSparkles } from "lucide-react";
 import ApplicationDashboard from "./ApplicationDashboard";
+import { DatabaseFilename, useChartPreview } from "./DatabaseActivity";
 import BoardsView, { BoardReaderSettings, BoardsDatabaseSettings, useBoards } from "./BoardsView";
 import BoardDigestSettings from "./BoardDigestSettings";
 import LocationEditor from "./LocationEditor";
@@ -440,7 +441,7 @@ function PlanView({ analysisProvider, ollamaModel, builtInModelId, builtInReady,
       <button className="button button-secondary plan-rail-toggle" type="button" data-command="search-toggle"
         aria-expanded={planListExpanded} aria-controls="saved-plan-list" disabled={navigatingBusy}
         onClick={() => setPlanListExpanded((value) => !value)}><FileText size={16} aria-hidden="true" /> Saved plans ({plans.length})</button>
-      <button className="button button-secondary" type="button" data-command="new" onClick={() => choose(null)} disabled={navigatingBusy}>
+      <button className="button button-primary" type="button" data-command="new" onClick={() => choose(null)} disabled={navigatingBusy}>
         <Plus size={18} aria-hidden="true" /> New plan
       </button>
     </div>
@@ -848,6 +849,7 @@ export default function App() {
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [applicationSelection, setApplicationSelection] = useState<{ id: string; notice: string } | null>(null);
   const [databaseVersion, setDatabaseVersion] = useState(0);
+  const chartPreview = useChartPreview(state?.filePath, databaseVersion);
   const [sidebarSaving, setSidebarSaving] = useState(false);
   const [shellError, setShellError] = useState("");
   const shellRetry = useRef<() => void>(() => undefined);
@@ -979,7 +981,7 @@ export default function App() {
         <SidebarCredits />
         {state.distributionChannel !== "store" && <UpdateButton updates={state.updates} collapsed={state.sidebarCollapsed} working={updateWorking} onClick={() => void applyUpdate()} />}
         {state.filePath && !state.sidebarCollapsed && <div className="sidebar-database" title={state.filePath}>
-        <span>Current database</span><strong>{state.filename}</strong>
+        <span>Current database</span><DatabaseFilename name={state.filename} />
         {state.dirty && <small>Save pending</small>}
         </div>}
       </div>}
@@ -1005,7 +1007,7 @@ export default function App() {
           setApplicationSelection({ id: application.id, notice: created ? "Moved to Applied." : "This job is already in Applications." });
           setTab("applications");
         }} />
-      : tab === "applications" ? <ApplicationDashboard key={databaseVersion} initialSelection={applicationSelection} />
+      : tab === "applications" ? <ApplicationDashboard key={databaseVersion} initialSelection={applicationSelection} preview={chartPreview} />
       : <SettingsView section={settingsSection} onSection={setSettingsSection} state={state} onState={setState} accentColor={accentColor} onAccentChange={saveAccentColor} onUpdate={() => void applyUpdate()} onCheckUpdates={checkUpdates} updateWorking={updateWorking} />}</div>
   </div></BackgroundAnalysisProvider></AnalysisFlowProvider></SavedFeedbackProvider>;
 }

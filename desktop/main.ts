@@ -79,6 +79,18 @@ let digestTimer: ReturnType<typeof setInterval> | undefined;
 let selfUpdater: SelfUpdater | undefined;
 let installingUpdate = false;
 let activeApiRequests = 0;
+// Writes to the two companion files can overlap. Never let a renderer closing
+// during an IPC notification interfere with committing or recovering a write.
+let databaseWrites = 0;
+function databaseActivity(applications: boolean) {
+  return (active: boolean) => {
+    databaseWrites += active ? 1 : -1;
+    const contents = mainWindow?.webContents;
+    if (!contents || contents.isDestroyed()) return;
+    try { contents.send("desktop:database-writing", databaseWrites > 0, applications && !active); }
+    catch (error) { logDiagnostic("Could not signal database activity", error); }
+  };
+}
 let activeSettingsRequests = 0;
 const analysisRequests = new AnalysisRequests((progress) => {
   if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
@@ -551,6 +563,9 @@ async function handleApi(request: Request, pathname: string): Promise<Response> 
   try {
     if (pathname === "/api/locations/recent" && method === "GET") {
       return Response.json({ locations: store.listRecentLocations() });
+    }
+    if (pathname === "/api/application-chart" && method === "GET") {
+      return Response.json({ rows: store.applicationChart() });
     }
     if (pathname === "/api/applications") {
       if (method === "GET") return Response.json({ applications: store.listApplications() });
@@ -1137,7 +1152,7 @@ else {
     if (!profile) throw profileError || new Error("The Zebby data folder could not be created.");
     if (!storeEdition) await migrateApplicationProfile(profile);
     logEvent(`Zebby starting (${app.getVersion()}, ${process.platform}/${process.arch}, profile ${app.getPath("userData")})`);
-    store = new DesktopStore(storePaths?.recovery || app.getPath("userData"), logEvent);
+    store = new DesktopStore(storePaths?.recovery || app.getPath("userData"), logEvent, databaseActivity(true));
     await loadSettings();
     {
       const { ChatGPTService } = await import("./chatgpt/chatgpt-service");
@@ -1147,7 +1162,7 @@ else {
         changed: () => mainWindow?.webContents.send("chatgpt:changed", state()) });
       await chatgpt.initialize();
     }
-    boardsStore = new BoardsStore(storePaths?.recovery || app.getPath("userData"));
+    boardsStore = new BoardsStore(storePaths?.recovery || app.getPath("userData"), databaseActivity(false));
     boards = new BoardsService(boardsStore, {
       profile: app.getPath("userData"), selection: selectedAnalysis, reader: signal => new BoardBrowser(signal),
       createUsageBatch: (selection, count) => chatgpt?.jobs.createBoardBatch(selection.model, selection.thinkingLevel, count),

@@ -100,7 +100,9 @@ export class BoardsStore {
   private queue: Promise<unknown> = Promise.resolve();
   private epoch = 0;
   private recoveryFile: string;
-  constructor(private readonly profile: string) { this.recoveryFile = path.join(profile, "boards-pending.json"); }
+  constructor(private readonly profile: string, private readonly onWrite?: (active: boolean) => void) {
+    this.recoveryFile = path.join(profile, "boards-pending.json");
+  }
   get generation() { return this.epoch; }
   get status() { return { filePath: this.target, filename: this.target ? path.basename(this.target) : "", dirty: this.dirty,
     expectedPath: this.companion, canRecover: this.hasRecoveryCopy || this.fileMissing && Boolean(this.working),
@@ -124,6 +126,7 @@ export class BoardsStore {
     this.dirty = false;
   }
   private write<T>(action: (db: DatabaseSync) => T): Promise<T> {
+    this.onWrite?.(true);
     const run = this.queue.then(async () => {
       if (this.dirty) throw new Error("Use Retry save for the Boards database before making another change.");
       await this.current();
@@ -138,7 +141,7 @@ export class BoardsStore {
       this.dirty = true;
       await this.flush();
       return result;
-    });
+    }).finally(() => this.onWrite?.(false));
     this.queue = run.catch(() => undefined);
     return run;
   }
@@ -290,7 +293,11 @@ export class BoardsStore {
     await this.open(marker.target); return true;
   }
   async retrySave() {
-    const run = this.queue.then(async () => { if (this.dirty) await this.flush(); });
+    const run = this.queue.then(async () => {
+      if (!this.dirty) return;
+      this.onWrite?.(true);
+      try { await this.flush(); } finally { this.onWrite?.(false); }
+    });
     this.queue = run.catch(() => undefined); return run;
   }
   async saveRecoveryCopy(file: string) {

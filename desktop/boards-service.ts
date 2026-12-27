@@ -7,6 +7,7 @@ import { BoardsStore } from "./boards-store";
 import { scanBoard } from "./boards-scan";
 import { usesCanvaFeed } from "./canva-board";
 import { careerSiteFeed } from "./career-site-feed";
+import { boardFeed, employerFeed } from "./board-feeds";
 import { isNetflixSearch } from "./netflix-board";
 import type { BoardReader } from "./board-browser";
 import { writeProfileSettings } from "./settings-persistence";
@@ -66,11 +67,22 @@ export class BoardsService<Selection extends BoardSelection> {
     const started = batch && this.queue.then(() => batch.start());
     let outcome: BatchOutcome = "completed";
     let balanceError: unknown;
+    // Keep one request at a time per hiring service, even for two companies
+    // which both publish through the same provider. Manual checks stay ordered.
+    const sites = new Map<string, Array<() => Promise<void>>>();
+    let modelQueue = Promise.resolve();
     for (const board of boards) {
       if (this.pending.has(board.id)) continue;
+      let host = "";
+      if (!ids) {
+        try { host = new URL(boardFeed(board.url)?.endpoint || board.url).hostname; }
+        catch { /* Let the board reader report invalid links in the relevant row. */ }
+      }
+      const site = sites.get(host) || [];
+      sites.set(host, site);
       const entry = { abort: new AbortController(), progress: { boardId: board.id, requestId: randomUUID(), phase: "queued" as BoardProgress["phase"], message: "Waiting to check" } };
       this.pending.set(board.id, entry);
-      const run = this.queue.then(async () => {
+      const run = async () => {
         const signal = entry.abort.signal;
         let requestSignal = signal, checkpoint: BoardCheckpoint | null = null;
         const report = (message: string, phase: BoardProgress["phase"]) => {
@@ -86,7 +98,8 @@ export class BoardsService<Selection extends BoardSelection> {
           const context = { boardId: board.id, revision: board.revision, batchId: batch?.id };
           const cacheRoot = path.join(this.dependencies.profile, "board-extractions");
           await mkdir(cacheRoot, { recursive: true });
-          const extract = async (input: BoardExtractionInput) => {
+          const readOrExtract = async (input: BoardExtractionInput) => {
+            requestSignal.throwIfAborted();
             const digest = createHash("sha256").update(JSON.stringify({ instructions: boardModelContract(input).instructions,
               input, provider: selected.provider, model: selected.model, thinking: selected.thinkingLevel,
               account: selected.provider === "chatgpt" ? selected.account : undefined,
@@ -115,6 +128,15 @@ export class BoardsService<Selection extends BoardSelection> {
             await writeProfileSettings(cachePath, JSON.stringify(result));
             await response.acknowledge?.();
             return result;
+          };
+          // Share a single model queue, including cache lookup and acknowledgement.
+          // A second board must see a quota failure before it can spend anything.
+          const extract = (input: BoardExtractionInput) => {
+            const request = modelQueue.then(() => readOrExtract(input));
+            modelQueue = request.then(() => undefined, error => {
+              if ((selected.provider === "credits" && boardCreditError(error)) || chatGPTUsageError(error)) balanceError = error;
+            });
+            return request;
           };
           const canUseVision = () => this.dependencies.canUseVision?.(selected, signal) ?? Promise.resolve(selected.provider !== "builtin" && selected.provider !== "ollama");
           const scanOptions = { url: board.url, extract, signal, canUseVision,
@@ -161,15 +183,16 @@ export class BoardsService<Selection extends BoardSelection> {
           const source = new URL(board.url);
           const preferFeed = (!options.thorough || options.resume) &&
             (isNetflixSearch(source) && !source.hash || Boolean(careerSiteFeed(source)));
+          const fastEmployer = !options.thorough || options.resume ? employerFeed(source) : null;
           const direct = usesCanvaFeed(source) || preferFeed;
           const routedFilters = !direct && /^#!?\//.test(source.hash) && boardScope(board.url).some(filter => filter.key === "route");
-          if (!direct && (options.thorough || options.resume || settings.automaticThorough && routedFilters)) scan = await thorough();
+          if (!direct && !fastEmployer && (options.thorough || options.resume || settings.automaticThorough && routedFilters)) scan = await thorough();
           else {
             const initialReader = this.dependencies.reader(signal);
             try { scan = await scanBoard({ ...scanOptions, reader: initialReader }); }
             catch (error) {
               signal.throwIfAborted();
-              if (direct || !initialReader.thorough || !settings.automaticThorough || balanceError || boardCreditError(error) || chatGPTUsageError(error) ||
+              if (direct || !("thorough" in initialReader) || !settings.automaticThorough || balanceError || boardCreditError(error) || chatGPTUsageError(error) ||
                   /API key|authentication|sign.?in|unsupported model|model.*not.*available|credit|allowance|quota|billing/i.test(String(error))) throw error;
               report("Starting a thorough check", "reading"); scan = await thorough();
             }
@@ -209,9 +232,16 @@ export class BoardsService<Selection extends BoardSelection> {
             catch { this.error = message; }
           }
         } finally { this.pending.delete(board.id); this.changed(); }
-      });
-      this.queue = run.catch(error => { this.error = String(error); this.pending.delete(board.id); this.changed(); });
+      };
+      site.push(() => run().catch(error => { this.error = String(error); this.pending.delete(board.id); this.changed(); }));
     }
+    this.queue = this.queue.then(async () => {
+      const remaining = sites.values();
+      async function worker() {
+        for (const site of remaining) for (const read of site) await read();
+      }
+      await Promise.all([worker(), worker()]);
+    });
     if (batch) this.queue = this.queue.then(async () => {
       await started;
       await batch.finish(outcome);

@@ -319,6 +319,7 @@ try {
       window.controlsQA.copied = text;
     } }, configurable: true });
     const listeners = new Set(), updateListeners = new Set(), creditListeners = new Set(), analysisListeners = new Set(), databaseListeners = new Set();
+    const writingListeners = new Set();
     window.analysisQA = { cancelled: [], progress: (event) => { for (const listener of analysisListeners) listener(event); } };
     const snapshot = () => structuredClone(initialState);
     const update = (id, change) => { initialState.localModels = initialState.localModels.map((item) =>
@@ -347,6 +348,7 @@ try {
       logOpens: 0, failLogOpen: false, failKeySave: false, keySaveAttempts: 0, thinkingSelections: [], databaseRequests: [], stopRequests: [], update,
       databaseResult: "cancel",
       setDatabase: (change) => { Object.assign(initialState, change); for (const listener of databaseListeners) listener(snapshot()); },
+      writing: (active, refresh = false) => { for (const listener of writingListeners) listener(active, refresh); },
       setPlatform: (platform) => { initialState.platform = platform; },
       setEngine: (engine) => { initialState.localEngine = engine; for (const listener of listeners) listener(snapshot()); },
       setCompute: (compute) => { initialState.localCompute = compute; for (const listener of listeners) listener(snapshot()); } };
@@ -355,6 +357,7 @@ try {
         dirty: false, error: "", boards: [], progress: [] }),
       onBoardsChanged: () => () => {},
       onDatabaseChanged: (listener) => { databaseListeners.add(listener); return () => databaseListeners.delete(listener); }, onNavigate: () => () => {},
+      onDatabaseWriting: (listener) => { writingListeners.add(listener); return () => writingListeners.delete(listener); },
       onAnalysisProgress: (listener) => { analysisListeners.add(listener); return () => analysisListeners.delete(listener); },
       cancelAnalysis: async (id) => { window.analysisQA.cancelled.push(id); return true; },
       onLocalModelsChanged: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
@@ -510,7 +513,9 @@ try {
     const pathname = new URL(route.request().url()).pathname;
     const method = route.request().method();
     let data;
-    if (pathname === "/api/applications") data = { applications };
+    if (pathname === "/api/application-chart") data = { rows: applications.map(({ appliedDate, status, matchStrength, interviewType, rejectionStage }) =>
+      ({ appliedDate, status, matchStrength, interviewType, rejectionStage })) };
+    else if (pathname === "/api/applications") data = { applications };
     else if (pathname === "/api/locations/recent") data = { locations: parseLocations([...applications, ...plans]
       .map((item) => item.locations).join("; ")) };
     else if (pathname === "/api/job-posting") data = { details: { company: "Example", title: "Product Manager", team: "", locations: "Remote" }, text: description };
@@ -985,6 +990,16 @@ try {
   await page.getByRole("button", { name: "Expand navigation", exact: true }).focus();
   await page.keyboard.press("Space");
   await page.getByRole("button", { name: "Collapse navigation", exact: true }).waitFor();
+  const writing = page.locator('.sidebar-database .database-activity[data-active="true"]');
+  await page.evaluate(() => { window.modelQA.writing(true); window.modelQA.writing(false); });
+  await writing.waitFor();
+  await page.waitForTimeout(300);
+  assert.equal(await writing.count(), 1, "Even a brief write shows a steady saving cue");
+  await page.evaluate(() => window.modelQA.writing(true));
+  await page.waitForTimeout(1050);
+  assert.equal(await writing.count(), 1, "The preceding timer cannot end a longer overlapping write");
+  await page.evaluate(() => window.modelQA.writing(false));
+  await writing.waitFor({ state: "detached" });
   await settleSidebar();
   assert.equal(await nav.locator(".nav-label").first().isVisible(), true);
   await matchTab();

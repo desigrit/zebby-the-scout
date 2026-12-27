@@ -122,6 +122,7 @@ export type DesktopBridge = {
   downloadResume(id: string): Promise<boolean>;
   revealTailoredResume(id: string, format: "docx" | "pdf"): Promise<void>;
   onDatabaseChanged(callback: (state: DesktopState) => void): () => void;
+  onDatabaseWriting(callback: (active: boolean, refreshChart: boolean) => void): () => void;
   onNavigate(callback: (target: string) => void): () => void;
   onLocalModelsChanged(callback: (state: DesktopState) => void): () => void;
 };

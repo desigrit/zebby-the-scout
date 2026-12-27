@@ -316,7 +316,8 @@ export class DesktopStore {
   private writeQueue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly userData: string,
-    private readonly diagnostic: (message: string, error?: unknown) => void = () => {}) {}
+    private readonly diagnostic: (message: string, error?: unknown) => void = () => {},
+    private readonly onWrite?: (active: boolean) => void) {}
 
   get status() {
     return { filePath: this.filePath, filename: this.filePath ? path.basename(this.filePath) : "", dirty: this.dirty };
@@ -479,11 +480,15 @@ export class DesktopStore {
 
   async retrySync() {
     this.diagnostic(`Database retry requested (${this.filePath}, pending ${this.dirty})`);
-    if (this.dirty) await this.flush();
+    if (this.dirty) {
+      this.onWrite?.(true);
+      try { await this.flush(); } finally { this.onWrite?.(false); }
+    }
     return this.status;
   }
 
   private async mutate<T>(work: (db: DatabaseSync) => T): Promise<T> {
+    this.onWrite?.(true);
     const run = this.writeQueue.then(async () => {
       if (this.dirty) throw new Error("A previous change has not reached the cloud file. Use Retry save in Settings.");
       await this.assertCurrentFile();
@@ -495,9 +500,19 @@ export class DesktopStore {
       this.dirty = true;
       await this.flush();
       return result;
-    });
+    }).finally(() => this.onWrite?.(false));
     this.writeQueue = run.catch(() => undefined);
     return run;
+  }
+
+  applicationChart() {
+    const db = this.requireDb();
+    // The two stage columns are created on first use, including on v10.
+    const columns = new Set(db.prepare("PRAGMA table_info(applications)").all().map(row => row.name));
+    const interview = columns.has("interview_type") ? "interview_type" : "NULL";
+    const rejection = columns.has("rejection_stage") ? "rejection_stage" : "NULL";
+    return db.prepare(`SELECT applied_date AS appliedDate, status, match_strength AS matchStrength,
+      ${interview} AS interviewType, ${rejection} AS rejectionStage FROM applications`).all();
   }
 
   listApplications(): Application[] {

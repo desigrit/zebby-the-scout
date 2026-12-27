@@ -425,7 +425,7 @@ export default function BoardsView({ onDirtyChange }: { onDirtyChange: (dirty: b
   }
   const cancellable = state.progress.filter(check => check.phase !== "saving");
   const editor = (adding || editing) && <form className="boards-editor ledger-editor" onSubmit={event => void save(event)}
-    aria-label={editing ? "Edit board" : "Add boards"}>
+    aria-label={editing ? "Edit board" : "Add board"}>
     <div className="ledger-board-head">
       <CompanyLogo company={company || companyFromUrl(links.split(/\r?\n/)[0])} />
       <label className="boards-company-field"><span className="visually-hidden">Company name (optional)</span>
@@ -469,7 +469,7 @@ export default function BoardsView({ onDirtyChange }: { onDirtyChange: (dirty: b
           : <button type="button" className="button button-secondary" disabled={working || state.dirty || !state.boards.length}
               onClick={() => void act(() => window.desktop!.checkBoards())}><RefreshCw size={16} aria-hidden="true" />Check all</button>}
         <button type="button" className="button button-primary" data-command="new" disabled={working || state.dirty}
-          onClick={beginAdd}><Plus size={17} aria-hidden="true" />Add boards</button>
+          onClick={beginAdd}><Plus size={18} aria-hidden="true" />Add board</button>
       </div>}
     </div>
     {!state.fileMissing && ((!editor && error) || state.error) && <p className="boards-error" role="alert">{!editor && error || state.error}</p>}

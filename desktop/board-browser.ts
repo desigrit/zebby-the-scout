@@ -45,8 +45,13 @@ class BoardWebsiteError extends Error {
 }
 
 export class BoardBrowser implements BoardReader {
-  readonly thorough: BoardExplorerBrowser;
-  private window: BrowserWindow;
+  private readonly isolated: Electron.Session;
+  private rendered?: BrowserWindow;
+  private explorer?: BoardExplorerBrowser;
+  // A feed check needs only the isolated network session. Create a renderer
+  // only when navigating a page or explicitly starting the thorough reader.
+  private get window() { return this.rendered ??= this.createWindow(); }
+  get thorough() { return this.explorer ??= new BoardExplorerBrowser(this.window, this.signal); }
   private source = "";
   private frame: Electron.WebFrameMain | null = null;
   private embeddedSource = "";
@@ -85,26 +90,30 @@ export class BoardBrowser implements BoardReader {
         checked.set(url.hostname, publicHost); callback({ cancel: !publicHost || signal.aborted });
       }).catch(() => callback({ cancel: true }));
     });
-    this.window = new BrowserWindow({ show: false, width: 1280, height: 900,
-      webPreferences: { session: isolated, sandbox: true, contextIsolation: true, nodeIntegration: false,
+    this.isolated = isolated;
+    this.abort = () => this.close(); signal.addEventListener("abort", this.abort, { once: true });
+  }
+  private createWindow() {
+    this.signal.throwIfAborted();
+    const window = new BrowserWindow({ show: false, width: 1280, height: 900,
+      webPreferences: { session: this.isolated, sandbox: true, contextIsolation: true, nodeIntegration: false,
         webSecurity: true, backgroundThrottling: false, devTools: false, offscreen: true } });
-    this.window.webContents.setFrameRate(12);
-    this.thorough = new BoardExplorerBrowser(this.window, signal);
-    this.window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    this.window.webContents.on("did-frame-navigate", (_event, url, status) => {
+    window.webContents.setFrameRate(12);
+    window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    window.webContents.on("did-frame-navigate", (_event, url, status) => {
       this.responses.set(url, { status, retryAfter: this.responses.get(url)?.retryAfter || null });
     });
     const guard = (event: Electron.Event, target: string) => {
-      if (this.thorough.active) { if (!this.thorough.permitsNavigation(target)) event.preventDefault(); return; }
+      if (this.explorer?.active) { if (!this.explorer.permitsNavigation(target)) event.preventDefault(); return; }
       try {
         if (!sameSearch(target, this.source)) throw new Error();
       } catch { event.preventDefault(); this.navigationError = "The board redirected or changed its search filters. Save the direct results link and try again."; }
     };
-    this.window.webContents.on("will-navigate", guard);
-    this.window.webContents.on("will-redirect", (event, target, _inPlace, isMainFrame) => {
+    window.webContents.on("will-navigate", guard);
+    window.webContents.on("will-redirect", (event, target, _inPlace, isMainFrame) => {
       if (isMainFrame) guard(event, target);
     });
-    this.abort = () => this.close(); signal.addEventListener("abort", this.abort, { once: true });
+    return window;
   }
   async open(url: string) {
     this.signal.throwIfAborted();
@@ -114,8 +123,7 @@ export class BoardBrowser implements BoardReader {
     this.feed = null; this.prefetched = null; this.chosenDocument = false; this.documentFrames.clear(); this.screenshots = 0;
     this.responses.clear();
     if (isNetflixSearch(target)) {
-      const isolated = this.window.webContents.session;
-      this.netflix = new NetflixBoardPages(target, (input, init) => isolated.fetch(input, init), this.signal);
+      this.netflix = new NetflixBoardPages(target, (input, init) => this.isolated.fetch(input, init), this.signal);
       return;
     }
     const feed = boardFeed(this.source);
@@ -123,7 +131,7 @@ export class BoardBrowser implements BoardReader {
       throw new Error("Zebby could not verify the filters in this Lyft link. Use a careers link with category, location, or search filters.");
     }
     if (feed) {
-      try { this.feed = await readBoardFeed(feed, (input, init) => this.window.webContents.session.fetch(input, init), this.signal); return; }
+      try { this.feed = await readBoardFeed(feed, (input, init) => this.isolated.fetch(input, init), this.signal); return; }
       catch {
         this.signal.throwIfAborted();
         if (feed.kind === "motional" || feed.kind === "doordash") {
@@ -377,8 +385,8 @@ export class BoardBrowser implements BoardReader {
     }
   }
   close() {
-    this.thorough.close();
+    this.explorer?.close();
     this.signal.removeEventListener("abort", this.abort);
-    if (!this.window.isDestroyed()) this.window.destroy();
+    if (this.rendered && !this.rendered.isDestroyed()) this.rendered.destroy();
   }
 }
