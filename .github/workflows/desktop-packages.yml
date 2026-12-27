@@ -247,14 +247,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          name=Zebby-0.4.6-Android-preview.apk
-          gh release download android-v0.4.6 -R "$GITHUB_REPOSITORY" -p "$name" -D release-files
-          echo "e2ab91831e622fd6baf6553c0f0f2b3f7be4d6913b30a3df23698a160ee35a64  release-files/$name" | sha256sum --check
+          name=Zebby-0.4.7-Android-preview.apk
+          gh release download android-v0.4.7 -R "$GITHUB_REPOSITORY" -p "$name" -D release-files
+          echo "4b8852e2db0685df26a6ce5993dd7271278b3971454a8a6c0dcb21f304bd3178  release-files/$name" | sha256sum --check
       - name: Publish direct installer downloads
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          assets=(release-files/*.exe release-files/*.dmg release-files/Zebby-0.4.6-Android-preview.apk)
+          assets=(release-files/*.exe release-files/*.dmg release-files/Zebby-0.4.7-Android-preview.apk)
           notes="docs/releases/$GITHUB_REF_NAME.md"
           if [ -f "$notes" ]; then
             gh release create "$GITHUB_REF_NAME" "${assets[@]}" --title "Zebby $GITHUB_REF_NAME" --notes-file "$notes" --target "$GITHUB_SHA"

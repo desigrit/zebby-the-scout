@@ -578,12 +578,12 @@ try {
   await nav.getByRole("button", { name: "Applications", exact: true }).click();
   await page.keyboard.press("Control+n"); await page.locator(".editor").waitFor();
   await page.evaluate(() => window.__emberReleaseTab());
-  assert.equal(await nav.getByRole("button", { name: "Applications", exact: true }).getAttribute("aria-current"), "page");
+  assert.match(await page.locator('.desktop-sidebar button[aria-current="page"]').innerText(), /Applications/);
   checks.push("Immediate New shortcut during navigation opens the destination form, never the previous page's action");
-  await page.locator(".application-list .ledger-editor").waitFor();
-  assert.equal(await page.locator(".application-overview").count(), 0);
+  await page.locator("dialog.focus-application:modal .editor").waitFor();
+  assert.equal(await page.locator(".application-overview").count(), 1);
   assert.equal(await page.locator(".application-description").isVisible(), true);
-  assert.equal(await page.locator(".ledger-editor input").first().getAttribute("aria-label"), "Job listing link");
+  assert.equal(await page.locator(".focus-application .editor input").first().getAttribute("aria-label"), "Job listing link");
   assert.equal(await page.getByRole("button", { name: /Save & add another/ }).count(), 0);
   await page.locator("#listing-url").focus();
   assert.equal(await page.locator("#listing-url").evaluate(input => getComputedStyle(input).outlineStyle), "none");

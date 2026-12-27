@@ -201,9 +201,8 @@ try {
     assert.equal(styles.focused, true);
     assert.equal(styles.outline, "none");
     assert.equal(styles.fieldOutline, "none");
-    assert.match(styles.shadow, /0px -2px 0px 0px inset/);
-    assert.ok(styles.shadow.includes(styles.caret), "The underline uses the caret accent");
-    if (group) assert.equal(styles.innerShadow, "none", "Compound fields draw a single underline");
+    assert.equal(styles.shadow, "none");
+    assert.equal(styles.innerShadow, "none");
   }
   async function assertSettingsLayout(name) {
     const dimensions = await page.locator(".settings-layout").evaluate(layout => {
@@ -1380,21 +1379,28 @@ try {
   await page.getByRole("button", { name: "Hide extra locations" }).click();
   assert.equal(await expanded.isVisible(), false);
   await table.getByRole("button", { name: "Edit Senior Product Manager at Expedia Group" }).click();
-  await table.locator(".editor.ledger-editor").waitFor();
+  const editWindow = page.getByRole("dialog", { name: "Edit application", exact: true });
+  await editWindow.waitFor();
+  const linkField = editWindow.getByRole("textbox", { name: "Job listing link", exact: true });
+  await assertTextFocus(linkField);
+  assert.ok(await linkField.evaluate(input => {
+    const label = getComputedStyle(input.labels[0]);
+    return input.closest("dialog").matches(":modal") && label.color === getComputedStyle(input).caretColor && Number(label.fontWeight) >= 700;
+  }), "Focus emphasizes the link label inside the modal");
   await captureSettings("applications-ledger-edit.png", false);
   await assertLocationKeyboard(page.locator(".editor .location-editor"), "Windows Applications");
   const editorStatus = page.locator(".editor").getByRole("button", { name: /^Status,/ });
   await editorStatus.getByText("After recruiter screen", { exact: true }).waitFor();
   await chooseStatus(editorStatus, "Rejected", "After pre-loop");
   await page.getByLabel("Team", { exact: true }).fill("Search & Recommendations");
-  await table.getByRole("button", { name: "Show notes" }).click();
-  const notes = table.getByRole("textbox", { name: "Notes", exact: true });
+  await editWindow.getByRole("button", { name: "Show notes" }).click();
+  const notes = editWindow.getByRole("textbox", { name: "Notes", exact: true });
   assert.equal(await notes.evaluate(input => input === document.activeElement), true);
   assert.equal(await notes.inputValue(), description);
   await notes.fill(`${description}\n\nRecruiter: Sam`);
-  await table.getByRole("button", { name: "Hide notes" }).click();
+  await editWindow.getByRole("button", { name: "Hide notes" }).click();
   assert.equal(await notes.isVisible(), false);
-  await table.getByRole("button", { name: "Show notes" }).click();
+  await editWindow.getByRole("button", { name: "Show notes" }).click();
   assert.equal(await notes.inputValue(), `${description}\n\nRecruiter: Sam`);
   await page.getByRole("button", { name: "Save changes" }).click();
   await firstStatus.getByText("After pre-loop", { exact: true }).waitFor();
@@ -2540,8 +2546,10 @@ try {
   await page.getByRole('button', { name: 'Add application', exact: true }).click();
   await page.locator('.desktop-dashboard .editor').waitFor();
   await page.getByRole('textbox', { name: 'Company', exact: true }).fill('Unsaved company fixture');
-  await page.locator('.desktop-sidebar').getByRole('button', { name: 'Restart to update', exact: true }).click();
-  await page.getByRole('alert').filter({ hasText: 'Finish editing the open form or dialog before updating.' }).waitFor();
+  await page.locator('dialog.focus-window:modal').waitFor();
+  // The sidebar is inert. Exercise the restart guard without clicking behind a modal.
+  await page.evaluate(() => [...document.querySelectorAll('.desktop-sidebar button')].find(b => b.textContent.includes('Restart to update'))?.click());
+  await page.locator('[role="alert"]').filter({ hasText: 'Finish editing the open form or dialog before updating.' }).waitFor();
   assert.equal(await page.evaluate(() => window.modelQA.installRequests), 1);
   assert.equal(await page.getByRole('textbox', { name: 'Company', exact: true }).inputValue(), 'Unsaved company fixture');
   await page.getByRole('button', { name: 'Close form', exact: true }).click();

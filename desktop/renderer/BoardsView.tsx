@@ -1,7 +1,8 @@
+import FocusWindow from "./FocusWindow";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import CompanyLogo from "./CompanyLogo";
-import { Link2, PencilLine, ArrowUpRight, Check, ChevronDown, FolderOpen, LoaderCircle, Pencil, Plus, RefreshCw, X } from "lucide-react";
+import { PencilLine, ArrowUpRight, Check, ChevronDown, FolderOpen, LoaderCircle, Pencil, Plus, RefreshCw, X } from "lucide-react";
 import { useAnalysisFlow } from "./AnalysisFlow";
 import { BOARDS_MISSING_FILE, BOARD_CREDIT_MESSAGE, type Board, type BoardsState, type BoardListing, type BoardListings, type BoardRunPreview } from "../../shared/boards";
 import { defaultBoardReaderSettings } from "../../shared/board-exploration";
@@ -424,41 +425,41 @@ export default function BoardsView({ onDirtyChange }: { onDirtyChange: (dirty: b
     setEditing(board); setCompany(board.company); setLinks(board.url); setInstructions(board.instructions || ""); setAdding(false);
   }
   const cancellable = state.progress.filter(check => check.phase !== "saving");
-  const editor = (adding || editing) && <form className="boards-editor ledger-editor" onSubmit={event => void save(event)}
-    aria-label={editing ? "Edit board" : "Add board"}>
-    <div className="ledger-board-head">
-      <CompanyLogo company={company || companyFromUrl(links.split(/\r?\n/)[0])} />
-      <label className="boards-company-field"><span className="visually-hidden">Company name (optional)</span>
-        <input value={company} maxLength={120} placeholder="Company name" onChange={event => setCompany(event.target.value)} disabled={working} />
-      </label>
-      <button type="button" className="board-icon-action" aria-label="Close editor" onClick={reset} disabled={working}><X size={16} /></button>
-    </div>
-    <div className="ledger-entry-body">
-      {error && <p className="boards-error" role="alert">{error}</p>}
-      <label className="ledger-links"><span className="visually-hidden">{editing ? "Board link" : "Board links"}</span>
-        <Link2 size={16} aria-hidden="true" />
-        <textarea autoFocus rows={1} value={links} required maxLength={100000}
-          placeholder="Paste careers links, one per line" onChange={event => setLinks(event.target.value)} disabled={working} />
-      </label>
-      <label><span>Tracking instructions <small>(optional)</small></span>
-        <textarea rows={2} value={instructions} maxLength={2000} disabled={working}
-          placeholder="Only track Senior or Principal Product Manager roles."
-          onChange={event => setInstructions(event.target.value)} /></label>
-      {!editing && links.trim().split(/\r?\n/).filter(Boolean).length > 1 &&
-        <p className="board-field-help">These instructions apply to each link above.</p>}
-      {editing && (links.trim() !== editing.url || instructions.trim() !== (editing.instructions || "")) &&
-        <p className="settings-help">Changing the link or instructions starts a new baseline on the next check.</p>}
-      {!editing && analysis.state.analysisProvider === "credits" && <p className="board-field-help">AI checks use Zebby credits.</p>}
-      {!editing && analysis.state.analysisProvider === "chatgpt" && <p className="board-field-help">AI checks use your ChatGPT plan.</p>}
-      <div className="boards-editor-actions">
+  const editor = (adding || editing) && <FocusWindow title={editing ? "Edit board" : "Add board"} kind="board"
+    busy={working} onClose={reset} onDismiss={() => { if (canReplaceDraft()) reset(); }}>
+    <form className="boards-editor" onSubmit={event => void save(event)}>
+      <div className="focus-fields">
+        {(error || state.error) && <p className="boards-error" role="alert">{error || state.error}</p>}
+        <label className="field">
+          <span>{editing ? "Board link" : "Board links"}</span>
+          <textarea data-first-field rows={editing ? 2 : 3} value={links} required maxLength={100000}
+            placeholder={editing ? "Paste a careers link" : "Paste careers links, one per line"}
+            onChange={event => setLinks(event.target.value)} disabled={working} />
+        </label>
+        <label className="field">
+          <span>Company name <small>(optional)</small></span>
+          <input value={company} maxLength={120} placeholder="Company name" onChange={event => setCompany(event.target.value)} disabled={working} />
+        </label>
+        <label className="field"><span>Tracking instructions <small>(optional)</small></span>
+          <textarea rows={5} value={instructions} maxLength={2000} disabled={working}
+            placeholder="Only track Senior or Principal Product Manager roles."
+            onChange={event => setInstructions(event.target.value)} /></label>
+        {!editing && links.trim().split(/\r?\n/).filter(Boolean).length > 1 &&
+          <p className="board-field-help">These instructions apply to each link above.</p>}
+        {editing && (links.trim() !== editing.url || instructions.trim() !== (editing.instructions || "")) &&
+          <p className="settings-help">Changing the link or instructions starts a new baseline on the next check.</p>}
+        {!editing && analysis.state.analysisProvider === "credits" && <p className="board-field-help">AI checks use Zebby credits.</p>}
+        {!editing && analysis.state.analysisProvider === "chatgpt" && <p className="board-field-help">AI checks use your ChatGPT plan.</p>}
+      </div>
+      <div className="form-actions">
         {editing && <button type="button" className="boards-text-action" disabled={working || dirty || state.dirty || state.progress.some(item => item.boardId === editing.id)}
           onClick={() => void act(async () => { await window.desktop!.checkBoards([editing.id], { thorough: true }); reset(); })}>Thorough recheck</button>}
-        <button type="button" className="text-action ledger-cancel" disabled={working} onClick={reset}>Cancel</button>
-        <button type="submit" className="button button-primary" disabled={working || state.dirty}>
+        <button type="button" className="button button-secondary focus-cancel" disabled={working} onClick={reset}>Cancel</button>
+        <button type="submit" data-command="save" className="button button-primary" disabled={working || state.dirty}>
           {working ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}{editing ? "Save board" : "Add and check"}</button>
       </div>
-    </div>
-  </form>;
+    </form>
+  </FocusWindow>;
   return <main className="desktop-main boards-page" aria-label="Boards">
     <div className="boards-toolbar"><div className="boards-title" ref={recoveryFocus} tabIndex={-1}><h1>Boards</h1><span className="boards-beta">BETA</span></div>
       {state.filePath && !state.fileMissing && <div className="boards-toolbar-actions">
@@ -472,7 +473,8 @@ export default function BoardsView({ onDirtyChange }: { onDirtyChange: (dirty: b
           onClick={beginAdd}><Plus size={18} aria-hidden="true" />Add board</button>
       </div>}
     </div>
-    {!state.fileMissing && ((!editor && error) || state.error) && <p className="boards-error" role="alert">{!editor && error || state.error}</p>}
+    {!state.fileMissing && editor}
+    {!state.fileMissing && !editor && (error || state.error) && <p className="boards-error" role="alert">{!editor && error || state.error}</p>}
     {!state.fileMissing && state.dirty && <div className="boards-save-pending" role="status"><span>Boards changes are waiting to reach your database file.</span>
       <button type="button" className="boards-text-action" disabled={working} onClick={() => void act(() => window.desktop!.retryBoardsSave())}>Retry save</button>
       <button type="button" className="boards-text-action" disabled={working || state.progress.length > 0} onClick={() => void act(() => window.desktop!.saveBoardsRecovery())}>Save recovery copy</button></div>}
@@ -485,15 +487,12 @@ export default function BoardsView({ onDirtyChange }: { onDirtyChange: (dirty: b
         onClick={() => void act(() => window.desktop!.saveBoardsRecovery())}>Save recovery copy</button>}</>}</div>
     : <>
       <BoardsSavedCopy path={state.savedCopyPath} />
-      {!state.boards.length && editor}
-      {!state.boards.length && !adding ? <div className="boards-empty"><h2>Your next opportunity starts here</h2>
+      {!state.boards.length ? <div className="boards-empty"><h2>Your next opportunity starts here</h2>
         <p>Save the company career pages you check regularly.</p>
         <button type="button" className="button button-primary" onClick={() => setAdding(true)} disabled={state.dirty}><Plus size={17} aria-hidden="true" />Add your first boards</button></div>
       : state.boards.length > 0 && <div className="boards-list" aria-label="Saved boards">
         <div className="boards-columns" aria-hidden="true"><span>Company and board link</span><span>Last checked</span><span>Updates</span><span /></div>
-        {adding && editor}
         {state.boards.map(board => {
-          if (editing?.id === board.id) return <div key={board.id}>{editor}</div>;
           const progress = state.progress.find(item => item.boardId === board.id);
           const run = state.runs?.find(item => item.boardId === board.id);
           const showPartial = !progress && partial?.id === board.id && partial.workspace === state.filePath && Boolean(run?.found);

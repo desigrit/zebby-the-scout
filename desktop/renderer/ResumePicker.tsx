@@ -17,7 +17,7 @@ export default function ResumePicker({ resumes, value, file, onSelect, onFile, c
       {resumes.map((resume) => <option key={resume.id} value={resume.id}>{resume.filename}</option>)}
     </select>
     <button className={`upload-control${error ? " has-error" : ""}`} type="button" disabled={disabled} title={compact ? "Upload resume (PDF or Word, up to 10 MB)" : undefined} aria-describedby={error ? `${id}-error` : undefined} onClick={() => input.current?.click()}>
-      <Upload size={17} aria-hidden="true" /><span className={compact ? "visually-hidden" : undefined}>{file && !compact ? file.name : "Upload resume"}</span>
+      <Upload size={17} aria-hidden="true" /><span>{file && !compact ? file.name : "Upload resume"}</span>
       {!compact && file && <small>Replace</small>}
     </button>
     <input ref={input} className="visually-hidden" tabIndex={-1} aria-hidden="true" type="file"

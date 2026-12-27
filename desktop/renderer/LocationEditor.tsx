@@ -1,3 +1,4 @@
+import { usePopupHost } from "./FocusWindow";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus, X } from "lucide-react";
@@ -15,6 +16,7 @@ export default function LocationEditor({ value, onChange }: { value: string; onC
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const locations = parseLocations(value);
+  const host = usePopupHost();
   const listId = useId();
   const selected = new Set(locations.map((location) => location.toLocaleLowerCase()));
   const suggestions = recents.filter((location) => !selected.has(location.toLocaleLowerCase()) &&
@@ -40,7 +42,7 @@ export default function LocationEditor({ value, onChange }: { value: string; onC
     function position() {
       const bounds = inputRef.current?.getBoundingClientRect();
       if (!bounds) return;
-      const scrollPane = inputRef.current?.closest(".plan-document-scroll")?.getBoundingClientRect();
+      const scrollPane = inputRef.current?.closest(".plan-document-scroll, .focus-fields")?.getBoundingClientRect();
       if (bounds.bottom < (scrollPane?.top ?? 0) || bounds.top > (scrollPane?.bottom ?? window.innerHeight)) {
         setPopup(null); return;
       }
@@ -146,6 +148,6 @@ export default function LocationEditor({ value, onChange }: { value: string; onC
           onPointerMove={() => setActiveIndex(index)} onPointerDown={(event) => event.preventDefault()}
           onClick={() => add(location)}>{location}</button>)}
       </div>
-    </div>, document.body)}
+    </div>, host ?? document.body)}
   </div>;
 }

@@ -41,13 +41,8 @@
 .boards-saved-copy { max-width: 660px; margin-top: 16px; color: var(--ink-soft); font-size: 12px; line-height: 1.6; }
 .boards-saved-copy p { margin: 4px 0; }
 .boards-saved-copy code { font: inherit; overflow-wrap: anywhere; }
-.boards-editor { display: block; }
-.ledger-board-head { padding: 13px 16px; }
-.boards-editor .boards-company-field { flex: 1; }
-.boards-editor label { display: grid; min-width: 0; gap: 6px; font-size: 13px; }
 .boards-editor label small { color: var(--ink-soft); font-weight: 400; }
 .boards-editor textarea { min-width: 0; width: 100%; padding: 10px 12px; border: 0; border-radius: 7px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; line-height: 1.55; resize: vertical; }
-.boards-editor .ledger-links textarea { field-sizing: content; min-height: 34px; max-height: 175px; padding: 7px; }
 .boards-editor textarea::placeholder, .boards-editor input::placeholder { color: var(--ink-soft); opacity: 1; }
 .board-field-help { margin: 0; color: var(--ink-soft); font-size: 12px; }
 .board-match-total { color: var(--ink-soft); font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
@@ -161,7 +156,7 @@
   .board-listing-copy { flex-direction: column; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .ledger-editor, .board-listings, .ledger-entry-body #entry-notes:not([hidden]) { animation: ledger-reveal 265ms cubic-bezier(.19,1,.22,1) both; }
+  .board-listings { animation: ledger-reveal 265ms cubic-bezier(.19,1,.22,1) both; }
   @keyframes ledger-reveal { from { opacity: 0; transform: translateY(12px); } 75% { opacity: 1; } to { transform: none; } }
 }
 @media (prefers-reduced-motion: reduce) { .board-match-total svg { transition: none; } }
@@ -395,135 +390,112 @@ html:not([data-theme="dark"]) .company-logo img[data-background="dark"] { paddin
 .application-inline-details { padding: 18px 0 12px; margin-top: 12px; border-top: 1px solid var(--line); }
 .application-inline-details .inspector-facts { display: none; }
 .plan-page .workspace-toolbar h1, .settings-page > h1, .desktop-dashboard .workspace-toolbar h1 { margin: 0 auto 0 0; font-size: 24px; font-weight: 650; letter-spacing: -.025em; }
-.desktop-dashboard.form-open .applications-layout { grid-template-columns: minmax(0, 1fr); }
-.form-open .application-list { border: 0; border-radius: 0; background: transparent; scroll-padding: 8px; }
-.form-open .section-toolbar, .ledger-editor [hidden] { display: none; }
-.ledger-columns, .ledger-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) 16% 15% minmax(150px, 21%) 32px;
-  gap: 12px; align-items: center; padding: 10px 16px;
+/* Keep floating pickers outside the scroll surface and inside the modal layer. */
+.focus-window {
+  --focus-inset: clamp(22px, 2.4vw, 38px);
+  --focus-height: calc(100dvh - 82px);
+  --focus-input: color-mix(in srgb, var(--paper) 12%, var(--surface-hover));
+  position: fixed; inset: 38px 0 0; margin: auto;
+  width: min(820px, calc(100vw - 48px)); max-width: none; max-height: var(--focus-height);
+  color: var(--ink); background: var(--paper); padding: 0; border: 0; border-radius: 17px;
+  box-shadow: 0 22px 70px rgb(30 21 13 / .18), 0 3px 14px rgb(30 21 13 / .07);
+  overflow: visible; font: inherit;
 }
-.ledger-columns { font-size: 12px; color: var(--ink-soft); padding-block: 4px 10px; }
-.ledger-columns > span:not(:first-child) { padding-left: 7px; }
-.desktop-dashboard .editor.ledger-editor, .boards-editor.ledger-editor, .board-row.ledger-expanded {
-  --ledger-fill: color-mix(in srgb, var(--accent-wash) 70%, var(--paper));
-  --ledger-rule: color-mix(in srgb, var(--accent) 15%, transparent);
-  background: var(--ledger-fill); border: 0; border-radius: 12px; box-shadow: none;
+.focus-window::backdrop { background: rgb(42 33 27 / .23); }
+[data-theme="dark"] .focus-window { --focus-input: color-mix(in srgb, var(--paper) 92%, white); }
+[data-theme="dark"] .focus-window::backdrop { background: rgb(10 7 5 / .54); }
+.focus-board { width: min(670px, calc(100vw - 48px)); }
+.focus-surface, .focus-window .editor, .focus-window form {
+  display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 0; margin: 0;
+  border: 0; border-radius: inherit; box-shadow: none; background: none; overflow: hidden;
 }
-.desktop-dashboard .editor.ledger-editor, .boards-editor.ledger-editor { margin: 0 0 6px; padding: 0; }
-.ledger-board-head { border-bottom: 1px solid var(--ledger-rule); }
-.ledger-identity, .ledger-board-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.ledger-identity > div { min-width: 0; }
-.ledger-identity > div { flex: 1; }
-.ledger-editor .company-logo, .ledger-row .company-logo, .board-identity .company-logo { flex: none; width: 23px; }
-:is(.ledger-editor, .ledger-row, .board-identity) .company-logo :is(img, .company-initial) {
-  width: 23px; height: 23px; border-radius: 5px; font-size: 13px;
+.focus-surface { max-height: var(--focus-height); }
+.focus-header {
+  display: flex; flex: none; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 19px var(--focus-inset) 13px;
 }
-.ledger-editor :is(.listing-input-row, .ledger-board-head) input {
-  width: 100%; min-width: 0; padding: 6px 7px; background: transparent; border: 0; border-radius: 5px; color: var(--ink); font: inherit; font-size: 13px;
+.focus-header h2 { margin: 0; color: var(--ink); font-size: 20px; font-weight: 650; letter-spacing: -.022em; }
+.focus-header .icon-button { margin-right: -8px; }
+.focus-window fieldset { display: contents; }
+.focus-fields, .focus-pair, .focus-trio {
+  display: grid; gap: 15px 18px; align-content: start; align-items: start;
+  min-width: 0; grid-template-columns: minmax(0, 1fr);
 }
-.ledger-editor .boards-company-field input { font-size: 14px; font-weight: 650; }
-.ledger-editor .input-suffix input { padding-right: 24px; }
-.ledger-editor .input-suffix > span { right: 7px; font-size: 12px; font-weight: 500; }
-.ledger-editor .status-field { border-color: transparent; }
-.ledger-editor .ledger-board-head input:is(:hover,:focus) { background: var(--paper); }
-.ledger-entry-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; padding: 14px 16px; }
-.ledger-entry-body > .field { grid-column: 1/-1; }
-.ledger-editor .listing-input-row, .boards-editor .ledger-links {
-  display: flex; align-items: center; flex-direction: row; gap: 6px; min-width: 0; color: var(--ink-soft);
-  background: var(--paper); padding: 4px 11px; border-radius: 8px;
+.focus-fields {
+  overflow-y: auto; overscroll-behavior: contain; min-height: 0;
+  padding: 5px var(--focus-inset) 20px; scroll-padding-block: 16px;
 }
-.ledger-editor :is(.listing-input-row,.ledger-links) > svg { flex: none; }
-.ledger-editor .listing-input-row .text-action { flex: none; }
-.desktop-shell .ledger-editor :is(.listing-input-row input, .ledger-links textarea):focus {
-  outline: none; box-shadow: none; border: 0;
+.focus-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.focus-trio { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.focus-window .field { display: flex; flex-direction: column; min-width: 0; gap: 6px; grid-column: auto; }
+.focus-window .field > :is(label, span:first-child, .field-label) {
+  font-size: 12px; line-height: 18px; font-weight: 570; color: var(--ink-soft);
 }
-.ledger-editor :is(.listing-input-row, .ledger-links):focus-within {
-  color: var(--accent); box-shadow: inset 0 -2px var(--accent);
+.focus-window .field > :is(input:not(.visually-hidden), select, textarea, .location-editor, .status-field),
+.focus-window .field .input-suffix input {
+  width: 100%; min-width: 0; min-height: 38px; margin: 0; padding: 8px 12px;
+  border: none; background-color: var(--focus-input); color: var(--ink); font-size: 13px;
+  line-height: 1.4; border-radius: 7px; box-shadow: none;
 }
-@media (forced-colors: active) {
-  .ledger-editor :is(.listing-input-row, .ledger-links):focus-within { outline: 2px solid Highlight; }
+.focus-window .field > select { padding-right: 28px; }
+.focus-window .field .input-suffix input { padding-right: 28px; }
+.focus-window .input-suffix > span { font-weight: 500; color: var(--ink-soft); }
+.focus-window .field > textarea { min-height: 70px; line-height: 1.5; resize: vertical; overflow: auto; padding-block: 10px; }
+.focus-window .focus-text textarea { height: 88px; }
+.focus-window .field > .location-editor { padding: 4px; gap: 4px; }
+.focus-window .location-chip { border: 0; padding-block: 3px; background: var(--paper); }
+.focus-window .location-add { font-weight: 550; }
+.focus-window .location-add-input input { background-color: transparent; }
+.focus-window .focus-link, .focus-window .resume-field {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px 10px;
 }
-.ledger-editor .text-action, .desktop-dashboard .workspace-toolbar .text-action {
-  display: inline-flex; align-items: center; gap: 6px; font-size: 13px; min-height: 34px; color: var(--accent);
-  border: 0; background: none; font-weight: 580; padding: 3px 5px;
+.focus-window .resume-field > label, .focus-window .resume-field > .form-error { grid-column: 1 / -1; }
+.focus-window .resume-field .upload-control, .focus-window .focus-link .button {
+  min-height: 38px; align-self: end; font-size: 13px; font-weight: 580; white-space: nowrap;
 }
-.ledger-editor .text-action:hover:not(:disabled), .desktop-dashboard .workspace-toolbar .text-action:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
-.ledger-fields { display: grid; min-width: 0; align-items: start; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.ledger-basics { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.15fr) 146px 126px minmax(158px, 1fr); }
-.ledger-fields .field { grid-column: auto; gap: 6px; }
-.ledger-text > label:first-child, .ledger-fields .field > :is(label, .field-label, span:first-child), .boards-editor label > span:first-child {
-  color: var(--ink-soft); font-size: 12px; font-weight: 500;
+.focus-window .resume-field .upload-control {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 0 13px; width: auto; border: 1px solid var(--line); border-radius: 7px;
+  color: var(--ink); background: var(--paper); cursor: pointer;
 }
-.ledger-fields .field > :is(input:not(.visually-hidden), select, .location-editor), .ledger-fields .input-suffix input, .ledger-editor .field textarea {
-  background: var(--paper); border-color: transparent; min-height: 38px; padding: 7px 10px; border-radius: 7px;
+.focus-window .resume-field .upload-control:hover { background: var(--surface-hover); }
+.focus-window .form-actions {
+  display: flex; align-items: center; gap: 9px; flex: none;
+  padding: 14px var(--focus-inset); border-top: 1px solid var(--line); margin: 0;
 }
-.ledger-fields .field .location-editor { padding: 3px; gap: 4px; }
-.ledger-fields .location-chip { border: 0; padding-block: 3px; }
-.ledger-fields .location-editor .location-add { font-weight: 550; }
-.ledger-fields .resume-field { position: relative; }
-.ledger-fields .resume-field .upload-control {
-  position: absolute; top: -7px; right: 0; width: 30px; height: 26px; min-height: 0; padding: 0;
-  border: 0; background: none; justify-content: center; color: var(--accent);
+.focus-window .focus-cancel { margin-left: auto; }
+.focus-window .text-action {
+  display: inline-flex; align-items: center; gap: 6px; justify-self: start;
+  font-size: 13px; min-height: 34px; color: var(--accent);
+  border: 0; background: none; font-weight: 580; padding: 3px 0; cursor: pointer;
 }
-.ledger-fields .resume-field .upload-control:hover { background: var(--paper); }
-.ledger-fields .resume-field .upload-control svg { width: 15px; }
-.desktop-shell .ledger-editor .field.ledger-text textarea {
-  min-height: 72px; height: 88px; line-height: 1.55; resize: vertical; overflow-y: auto;
+.focus-window .text-action:hover:not(:disabled) { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+.focus-window .form-error { margin: 0; }
+.focus-window [hidden] { display: none; }
+.focus-window .board-field-help, .focus-window .settings-help { margin: 0; }
+@media (max-height: 740px) {
+  .focus-window { --focus-height: calc(100dvh - 60px); }
+  .focus-header { padding-block: 10px 6px; }
+  .focus-fields, .focus-pair, .focus-trio { row-gap: 10px; }
+  .focus-fields { padding-bottom: 12px; }
+  .focus-window .form-actions { padding-block: 10px; }
 }
-.desktop-shell .ledger-editor .field.ledger-text .application-description { height: clamp(94px, 14vh, 156px); }
-.ledger-editor .ledger-fields .field :is(input, textarea, select)::placeholder { color: var(--ink-soft); }
-.ledger-editor .ledger-text { gap: 6px; }
-.ledger-editor .form-actions, .boards-editor-actions {
-  display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0;
+@media (max-width: 660px) {
+  .focus-window { --focus-inset: 18px; width: calc(100vw - 26px); }
+  .focus-trio { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .focus-window .focus-trio > .field:last-child { grid-column: 1/-1; }
 }
-.ledger-editor .form-actions { padding: 0 16px 14px; }
-.ledger-editor .ledger-cancel { margin-left: auto; color: var(--ink); }
-.ledger-editor .ledger-notes { margin-left: -5px; font-weight: 500; }
-.ledger-editor .form-error { margin: 0; }
-.ledger-row {
-  width: 100%; min-height: 66px; text-align: left; font-size: 12px; color: var(--ink-soft);
-  background: none; border: 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums;
+@media (max-width: 500px) {
+  .focus-pair, .focus-trio, .focus-window .resume-field, .focus-window .focus-link { grid-template-columns: minmax(0, 1fr); }
+  .focus-window .form-actions { flex-wrap: wrap; }
+  .focus-window .focus-notes { width: 100%; min-height: 22px; }
 }
-.ledger-row:last-child { border-bottom-color: transparent; }
-.ledger-row:hover:not(:disabled) { background: var(--surface-hover); }
-.ledger-row:focus-visible { outline-offset: -2px; }
-.ledger-row > :not(:first-child) { padding-left: 7px; }
-.ledger-row .ledger-identity { gap: 15px; }
-.ledger-row .ledger-identity > span:last-child { min-width: 0; }
-.ledger-row strong { color: var(--ink); font-size: 13px; font-weight: 650; }
-.ledger-row strong, .ledger-row small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ledger-row small { font-size: 12px; margin-top: 2px; }
-.ledger-status { display: flex; gap: 7px; align-items: center; min-width: 0; color: var(--ink); }
-.ledger-status::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-soft); }
-.ledger-status[data-status="Heard back"]::before { background: #c28c38; }
-.ledger-status[data-status="Interview scheduled"]::before { background: #32906c; }
-.ledger-status[data-status="Offer received"]::before { background: #508bcb; }
-.ledger-status[data-status="Rejected"]::before { background: #c96855; }
-.ledger-status small { color: var(--ink-soft); font-size: 11px; }
-@container ledger (max-width: 900px) {
-  .ledger-basics { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .ledger-basics .field { grid-column: span 2; }
-  .ledger-basics .field:nth-child(-n+2) { grid-column: span 3; }
-}
-@container ledger (max-width: 820px) {
-  .ledger-columns, .ledger-row { grid-template-columns: minmax(0, 1fr) 134px 110px 143px 31px; gap: 6px; padding-inline: 12px; }
-  .ledger-fields { gap: 9px; }
-}
-@container ledger (max-width: 660px) {
-  .ledger-columns { display: none; }
-  .ledger-row { grid-template-columns: 1fr .83fr 1.25fr; gap: 9px; }
-  .ledger-identity { grid-column: 1/-1; margin-right: 36px; }
-  .ledger-basics .field:nth-child(n) { grid-column: auto; }
-  .ledger-entry-body { padding: 12px; }
-  .ledger-fields { grid-template-columns: 1fr 1fr; }
-  .ledger-fields .resume-field, .ledger-basics .field:last-child { grid-column: 1/-1; }
-  .ledger-editor .form-actions { padding: 0 12px 12px; gap: 5px; }
-}
-@container ledger (max-width: 480px) {
-  .ledger-row, .ledger-fields { grid-template-columns: 1fr 1fr; }
-  .ledger-status { grid-column: 1/-1; }
-  .ledger-fields .field:nth-child(n) { grid-column: 1/-1; }
-  .ledger-editor .listing-input-row .text-action svg { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .focus-window[open] .focus-surface, .focus-window #entry-notes:not([hidden]) {
+    animation: ledger-reveal 265ms cubic-bezier(.19,1,.22,1) both;
+  }
+  .focus-window[open]::backdrop { animation: focus-dim 200ms ease-out both; }
+  @keyframes focus-dim { from { opacity: 0; } }
 }
 .desktop-dashboard :is(.notice, .form-error) { flex: none; }
 
@@ -1036,15 +1008,15 @@ html:not([data-theme="dark"]) .company-logo img[data-background="dark"] { paddin
 }
 /* Short windows use page scrolling so the ledger cannot shrink out of view. */
 @media (max-height: 620px) {
-  .desktop-workspace:has(.desktop-dashboard:not(.form-open)) { overflow-y: auto; }
-  .desktop-dashboard:not(.form-open), .desktop-dashboard:not(.form-open) .main-content { height: auto; min-height: 100%; }
-  .desktop-dashboard:not(.form-open) .workspace-toolbar { margin-bottom: 10px; }
-  .desktop-dashboard:not(.form-open) .application-overview { margin-bottom: 12px; }
-  .desktop-dashboard:not(.form-open) .application-activity { padding-block: 8px; }
-  .desktop-dashboard:not(.form-open) .activity-caption { margin-bottom: 6px; }
-  .desktop-dashboard:not(.form-open) .activity-bars { height: 24px; }
-  .desktop-dashboard:not(.form-open) .stats-band { padding-block: 7px; }
-  .desktop-dashboard:not(.form-open) .applications-layout { flex: none; height: min(480px, 70vh); min-height: 280px; }
+  .desktop-workspace:has(.desktop-dashboard) { overflow-y: auto; }
+  .desktop-dashboard, .desktop-dashboard .main-content { height: auto; min-height: 100%; }
+  .desktop-dashboard .workspace-toolbar { margin-bottom: 10px; }
+  .desktop-dashboard .application-overview { margin-bottom: 12px; }
+  .desktop-dashboard .application-activity { padding-block: 8px; }
+  .desktop-dashboard .activity-caption { margin-bottom: 6px; }
+  .desktop-dashboard .activity-bars { height: 24px; }
+  .desktop-dashboard .stats-band { padding-block: 7px; }
+  .desktop-dashboard .applications-layout { flex: none; height: min(480px, 70vh); min-height: 280px; }
 }
 @media (max-width: 850px) { .desktop-shell { --sidebar-width: 176px; } .desktop-main, .desktop-dashboard .main-content { padding-inline: 18px; } .settings-page { padding-inline: 24px; } }
 @media (max-width: 650px) {
