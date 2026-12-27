@@ -147,8 +147,10 @@ try {
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const geometry = await page.evaluate(() => {
       const rect = (element) => { const b = element.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
-      const selectors = [".desktop-workspace", ".plan-document-scroll", ".application-list", ".application-inspector"];
+      const selectors = [".desktop-workspace", ".plan-document-scroll", ".application-list", ".application-inspector", ".focus-fields"];
+      const modal = document.querySelector("dialog.focus-window:modal");
       return { viewport: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio },
+        backdrop: modal ? getComputedStyle(modal, "::backdrop").backgroundColor : null,
         navigation: [...document.querySelectorAll(".sidebar-nav button")].map((e) => ({ label: e.getAttribute("aria-label"), selected: e.getAttribute("aria-current"), background: getComputedStyle(e).backgroundColor, color: getComputedStyle(e).color, opacity: Number(getComputedStyle(e).opacity), canvas: getComputedStyle(document.querySelector(".desktop-sidebar")).backgroundColor, ...rect(e) })),
         regions: selectors.flatMap((selector) => [...document.querySelectorAll(selector)].map((e) => ({ selector, ...rect(e), scrollWidth: e.scrollWidth, clientWidth: e.clientWidth, scrollHeight: e.scrollHeight, clientHeight: e.clientHeight }))),
         controls: [...document.querySelectorAll("button,input,select,textarea,summary")].map((e) => ({ name: e.getAttribute("aria-label") || e.labels?.[0]?.innerText || e.innerText, ...rect(e) })) };
@@ -163,7 +165,12 @@ try {
     const px = Math.floor((selected.x + 3) * geometry.viewport.dpr), py = Math.floor((selected.y + selected.h / 2) * geometry.viewport.dpr);
     const offset = (py * info.width + px) * info.channels;
     const color = selected.background.match(/\d+/g).map(Number), canvas = selected.canvas.match(/\d+/g).map(Number);
-    const expected = color.slice(0, 3).map((value, index) => Math.round(value * selected.opacity + canvas[index] * (1 - selected.opacity)));
+    const backdrop = geometry.backdrop?.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 0];
+    const alpha = backdrop[3] ?? 1;
+    const expected = color.slice(0, 3).map((value, index) => {
+      const pixel = Math.round(value * selected.opacity + canvas[index] * (1 - selected.opacity));
+      return Math.round(backdrop[index] * alpha + pixel * (1 - alpha));
+    });
     assert.ok([...data.subarray(offset, offset + 3)].every((value, index) => Math.abs(value - expected[index]) <= 1), `${name}: navigation pixels agree with selected DOM state`);
     await writeFile(file, png);
     captures.push({ name, file, ...geometry });
