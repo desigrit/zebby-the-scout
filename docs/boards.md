@@ -4,6 +4,10 @@ Use **Add board** to save public careers searches, including their filters. Past
 
 The link below a company shows the source and search, such as **Uber · Jobs · Product Management**. Right-click it to open or copy the full URL. A pencil beside the company name indicates saved tracking instructions.
 
+**Check all** reads up to two different hiring sites at once. Zebby tries supported job feeds first, including Applied Intuition and Avride. A page that needs navigation opens in an isolated, hidden window. Requests to your selected model run one at a time.
+
+For a title search, try “Only track roles with Product Manager in the title.” Zebby can match that phrase directly. Use broader instructions when you want the model to interpret a role.
+
 Each completed check shows the number of listings matching your instructions, for example **7 listings checked**. With no instructions, this count includes every listing in the saved search. During a recheck, current progress replaces that count on the same line.
 
 When matching roles are new, choose **4 new listings** to expand their titles, departments and locations directly below the board. Separate posting IDs remain separate listings even when their titles are identical. Opening a listing does not mark it reviewed. The check icon beside the new-listing count has a **Mark as reviewed** tooltip. It clears the discoveries you have seen, including an unread posting that has since disappeared. A small spinner shows while the review saves, followed by a gentle fade. Reduced-motion settings skip that transition. If saving fails, the discoveries remain available to retry.

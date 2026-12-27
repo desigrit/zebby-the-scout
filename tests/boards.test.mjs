@@ -499,6 +499,40 @@ test("coordinator deduplicates concurrent checks and reuses validated extraction
   await service.stop();
 }));
 
+test("Check all overlaps two hiring sites, keeps shared feeds serial and never overlaps model calls", () => fixture(async ({ store, profile }) => {
+  const inputs = [saved,
+    { company: "First", url: "https://jobs.ashbyhq.com/first" },
+    { company: "Second", url: "https://jobs.ashbyhq.com/second" },
+    { company: "Other", url: "https://other.example.org/careers" }];
+  await store.add(inputs);
+  let reads = 0, maxReads = 0, requests = 0, maxRequests = 0, shared = 0, maxShared = 0;
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const service = new BoardsService(store, {
+    profile, selection: () => ({ provider: "chatgpt", model: "test", thinkingLevel: "high" }), changed() {},
+    reader: () => {
+      let index;
+      return { async open(url) { index = inputs.findIndex(row => row.url === url); },
+        async read() {
+          const hosted = index === 1 || index === 2;
+          if (hosted) maxShared = Math.max(maxShared, ++shared);
+          maxReads = Math.max(maxReads, ++reads);
+          await wait(30);
+          reads--; if (hosted) shared--;
+          return page([index + 1], { expectedTotal: 1 });
+        }, close() {}, next: assert.fail };
+    },
+    extract: async (_selection, input) => {
+      maxRequests = Math.max(maxRequests, ++requests);
+      await wait(25); requests--;
+      return { value: await allLinks(input) };
+    },
+  });
+  const digest = await service.scheduledCheck();
+  assert.equal(digest.checked, 4);
+  assert.equal(maxReads, 2); assert.equal(maxShared, 1); assert.equal(maxRequests, 1);
+  assert.equal(service.busy, false);
+}));
+
 test("scheduled Check all waits for the batch and leaves previous discoveries unread", () => fixture(async ({ store, profile }) => {
   const [id] = await store.add([saved]);
   let jobs = [1];
