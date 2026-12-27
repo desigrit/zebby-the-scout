@@ -11,6 +11,25 @@ export type BoardExtractor = (input: BoardExtractionInput, signal: AbortSignal) 
 // Only narrow an unambiguous instruction to a heading the reader actually saw.
 // Compound or open-ended instructions go to the model with the full inventory.
 function normalizeHeading(text: string) { return text.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase(); }
+// Only resolve explicit title-contains instructions. Broader role, seniority,
+// geography and exclusion criteria still need the user's chosen model.
+function literalTitleFilter(criteria: string) {
+  const words = normalizeHeading(criteria).replace(/[“”]/g, '"').replace(/[.!]$/, "");
+  const prefix = /^(?:(?:please )?only track (?:roles|jobs|openings) (?:with|that have)|look for roles that only have) /;
+  if (!prefix.test(words)) return;
+  const terms: string[] = [];
+  for (const part of words.replace(prefix, "").split(" or ")) {
+    const match = /^(?:"([^"]{1,80})"|([a-z0-9+#-]+(?: [a-z0-9+#-]+){0,6})) in the (?:role |job )?title(?: \(any level\))?$/.exec(part);
+    if (!match) return;
+    const term = (match[1] || match[2]).trim();
+    if (!term || (!match[1] && /\b(?:and|except|not|without|only|no|in|for|excluding|either|any|but|remote|from|with|based)\b/.test(term))) return;
+    terms.push(term);
+  }
+  return (title: string) => {
+    const normalized = normalizeHeading(title);
+    return terms.some(term => normalized.includes(term));
+  };
+}
 function requestedHeading(criteria: string, candidates: Iterable<BoardCandidate>) {
   const words = normalizeHeading(criteria);
   if (/\b(?:also|or|elsewhere|outside|otherwise|except|regardless|instead)\b/.test(words)) return "";
@@ -162,6 +181,10 @@ export async function scanBoard(options: { url: string; reader: BoardReader; ext
     for (const [key, candidate] of jobs) jobs.set(key, { ...candidate, id: "l" + jobIndex++ });
     const criteria = options.instructions?.trim(), decisions = new Map(options.knownMatches);
     if (criteria) {
+      const byTitle = literalTitleFilter(criteria);
+      if (byTitle) for (const [key, job] of jobs) {
+        if (job.title && !isBoardActionLabel(job.title)) decisions.set(key, byTitle(job.title));
+      }
       const heading = requestedHeading(criteria, jobs.values());
       if (heading) for (const [key, job] of jobs) {
         if (!decisions.has(key) && normalizeHeading(job.department || "") !== heading) decisions.set(key, false);

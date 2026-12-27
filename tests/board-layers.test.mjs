@@ -226,6 +226,36 @@ test("Lever collects short batches through an explicit empty end and rejects dro
   await assert.rejects(readBoardFeed(feed, async () => Response.json([job(1)]), signal()), /repeated/);
   await assert.rejects(readBoardFeed(feed, async () => Response.json([{ ...job(1), categories: { team: "Engineering" } }]), signal()), /filters/);
 });
+test("Unfiltered employer links use the published board without dropping filters", () => {
+  const applied = "https://www.appliedintuition.com/careers";
+  const avride = "https://www.avride.ai/careers";
+  assert.equal(boardFeed(applied + "#jobs-list").endpoint, boardFeed("https://jobs.ashbyhq.com/applied").endpoint);
+  assert.equal(boardFeed(avride + "/?utm_source=blog").endpoint, boardFeed("https://job-boards.greenhouse.io/avride").endpoint);
+  for (const url of [applied + "?team=Software#jobs-list", applied + "#jobs-list?region=US", avride + "#engineering",
+    avride + "?department=Hardware", applied + "/role", "https://avride.ai.example.net/careers"]) assert.equal(boardFeed(url), null);
+});
+
+test("A title filter finds every published match without model calls, and compound preferences still use AI", async () => {
+  const url = "https://www.appliedintuition.com/careers#jobs-list", feed = boardFeed(url);
+  const titles = ["Senior Product Manager", "Hardware Product Manager", "Product Management Lead", "Engineer"];
+  const jobs = titles.map((title, id) => ({ title, jobUrl: "https://jobs.ashbyhq.com/applied/11111111-1111-4111-8111-11111111111" + id, isListed: true }));
+  const page = await readBoardFeed(feed, async () => Response.json({ apiVersion: "1", jobs }), signal());
+  const calls = [];
+  const check = async instructions => (await scanBoard({ url, instructions, provider: "chatgpt", model: "fixture", signal: signal(), progress() {},
+    reader: { async open() {}, read: async () => page, close() {}, next: assert.fail },
+    extract: async input => {
+      assert.equal(input.task, "roles"); calls.push(input.criteria);
+      return { decisions: Object.fromEntries(input.candidates.map(c => [c.id, true])) };
+    } })).jobs.filter(job => job.matches).map(job => job.title);
+  assert.deepEqual(await check("Only track roles with Product Manager in the title"), titles.slice(0, 2));
+  assert.deepEqual(await check('Only track roles with "product manager" in the role title (any level).'), titles.slice(0, 2));
+  assert.deepEqual(await check("Only track roles with Product Manager in the title or Product Management in the job title."), titles.slice(0, 3));
+  assert.equal(calls.length, 0);
+  const complex = ["Only track roles with Product Manager in the title, except Senior", "Only track Product Management roles", "Only track roles with Product Manager and Seattle in the title"];
+  for (const text of complex) await check(text);
+  assert.deepEqual(calls, complex);
+});
+
 test("Ashby excludes unlisted jobs and rejects foreign posting URLs", async () => {
   const feed = boardFeed("https://jobs.ashbyhq.com/example");
   const job = { title: "Product Manager", jobUrl: "https://jobs.ashbyhq.com/example/11111111-1111-4111-8111-111111111111", isListed: true };

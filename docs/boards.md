@@ -1,6 +1,6 @@
 # Boards (Beta)
 
-Use **Add boards** to save public careers searches, including their filters. Paste one link per line, optionally enter a company and describe the roles you want. For example, “Look under the Product heading for product manager roles.” **Add and check** shows **Indexing** while saving your starting point. The first complete check has zero new listings.
+Use **Add board** to save public careers searches, including their filters. Paste one link per line, optionally enter a company and describe the roles you want. For example, “Look under the Product heading for product manager roles.” **Add and check** shows **Indexing** while saving your starting point. The first complete check has zero new listings.
 
 The link below a company shows the source and search, such as **Uber · Jobs · Product Management**. Right-click it to open or copy the full URL. A pencil beside the company name indicates saved tracking instructions.
 

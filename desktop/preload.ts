@@ -100,6 +100,11 @@ contextBridge.exposeInMainWorld("desktop", {
   openLogs: () => ipcRenderer.invoke("desktop:open-logs"),
   downloadResume: (id: string) => ipcRenderer.invoke("desktop:download-resume", id),
   revealTailoredResume: (id: string, format: "docx" | "pdf") => ipcRenderer.invoke("desktop:reveal-tailored-resume", id, format),
+  onDatabaseWriting: (callback: (active: boolean, refreshChart: boolean) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, active: boolean, refresh: boolean) => callback(active, refresh);
+    ipcRenderer.on("desktop:database-writing", listener);
+    return () => ipcRenderer.removeListener("desktop:database-writing", listener);
+  },
   onDatabaseChanged: (callback: (state: unknown) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: unknown) => callback(state);
     ipcRenderer.on("desktop:database-changed", listener);

@@ -17,10 +17,16 @@ test("interview types and rejection stages survive older clients and clear on a 
     await build({ entryPoints: [path.resolve("desktop/store.ts")], outfile: bundle,
       bundle: true, platform: "node", format: "esm", target: "node22" });
     const { DesktopStore } = await import(pathToFileURL(bundle).href);
-    store = new DesktopStore(path.join(root, "profile"));
+    const activity = [];
+    store = new DesktopStore(path.join(root, "profile"), undefined, active => activity.push(active));
     await store.create(file);
     const rejected = { company: "Example", status: "Rejected", matchStrength: 82 };
     const legacy = await store.saveApplication(rejected);
+    const [preview] = store.applicationChart();
+    assert.deepEqual(Object.keys(preview).sort(), ["appliedDate", "interviewType", "matchStrength", "rejectionStage", "status"]);
+    assert.equal(preview.status, "Rejected");
+    assert.equal(preview.matchStrength, 82);
+    assert.deepEqual(activity, [true, false], "reads do not start a write indicator");
     assert.equal(legacy.rejectionStage, null);
     const scheduled = { company: "Example", status: "Interview scheduled" };
     const interview = await store.saveApplication(scheduled);
@@ -32,6 +38,7 @@ test("interview types and rejection stages survive older clients and clear on a 
     }
     assert.equal((await store.saveApplication(scheduled, interview.id)).interviewType, "Full loop");
     await assert.rejects(store.saveApplication({ ...scheduled, interviewType: "Unknown" }, interview.id), /interview type/);
+    assert.equal(activity.at(-1), false, "rollback releases the write indicator");
     const stages = ["After application", "After recruiter screen", "After pre-loop", "After full loop"];
     const saved = await store.saveApplication({ ...rejected, rejectionStage: stages[0] });
     for (const stage of stages) {

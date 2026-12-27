@@ -2,9 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ApplicationDay } from "../../lib/application-activity";
 import { APPLICATION_STATUSES } from "../../lib/application-types";
 
+const shortDay = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+const longDay = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
 function dayLabel(date: string, long = false) {
-  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", ...(long ? { year: "numeric" } : {}) })
-    .format(new Date(`${date}T12:00:00`));
+  return (long ? longDay : shortDay).format(new Date(`${date}T12:00:00`));
 }
 
 function positionTooltips(bars: HTMLDivElement | null, active?: HTMLButtonElement) {

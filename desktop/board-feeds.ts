@@ -14,10 +14,23 @@ const token = /^[\w-]+$/;
 const leverFilters = ["location", "commitment", "team", "department"];
 const tracking = (key: string) => /^utm_/i.test(key) || ["gh_src", "lever-source"].includes(key);
 
+// These pages publish the whole hosted board. Never silently widen a filtered
+// search to a company's entire inventory, including fragment-based searches.
+export function employerFeed(url: URL): BoardFeed | null {
+  if (![...url.searchParams.keys()].every(tracking) || !/^\/careers\/?$/.test(url.pathname)) return null;
+  if (/^(?:www\.)?appliedintuition\.com$/.test(url.hostname) && (!url.hash || url.hash === "#jobs-list")) {
+    return { kind: "ashby", board: "applied", url: url.href, endpoint: "https://api.ashbyhq.com/posting-api/job-board/applied" };
+  }
+  if (/^(?:www\.)?avride\.ai$/.test(url.hostname) && !url.hash) {
+    return { kind: "greenhouse", board: "avride", url: url.href, endpoint: "https://boards-api.greenhouse.io/v1/boards/avride/jobs?content=true" };
+  }
+  return null;
+}
+
 // An unknown query or fragment can be a saved filter. Never drop it to use a feed.
 export function boardFeed(value: string): BoardFeed | null {
   const url = boardUrl(value), parts = url.pathname.split("/").filter(Boolean);
-  const site = careerSiteFeed(url);
+  const site = careerSiteFeed(url) || employerFeed(url);
   if (site) return site;
   if (usesCanvaFeed(url)) return { kind: "canva", board: "Canva", url: url.href, endpoint: canvaPostings };
   if (lyftFilters(url)) return { kind: "lyft", board: "lyft", url: url.href,
