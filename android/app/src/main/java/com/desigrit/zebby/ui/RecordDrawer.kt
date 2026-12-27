@@ -74,9 +74,9 @@ import kotlinx.coroutines.launch
 }
 
 @Composable internal fun JobDrawer(
-    job: Job, state: UiState, vm: ZebbyViewModel, onApplied: (Job) -> Unit, onClose: () -> Unit
+    job: Job, state: UiState, vm: ZebbyViewModel, onApplied: (Job) -> Unit, onClose: () -> Unit, onEdit: () -> Unit
 ) = key(job.id) {
-    var editing by rememberSaveable { mutableStateOf(job.plan) }
+    val editing = job.plan
     var dirty by rememberSaveable { mutableStateOf(false) }
     var discard by rememberSaveable { mutableStateOf(false) }
     val sheet = rememberModalBottomSheetState(confirmValueChange = { destination ->
@@ -85,15 +85,11 @@ import kotlinx.coroutines.launch
             false
         } else true
     })
-    val scope = rememberCoroutineScope()
     val kind = if (job.plan) "Plan" else "Application"
     RecordDrawer("record-drawer", { if (dirty) discard = true else onClose() }, sheet) { close ->
         DrawerTitle(kind, "Close " + kind.lowercase(), close) {
             if (!editing) ActionIcon(Icons.Outlined.Edit, "Edit application", vm.active(job) == null) {
-                scope.launch {
-                    sheet.expand()
-                    editing = true
-                }
+                onEdit()
             }
         }
         if (state.error.isNotBlank()) ErrorBanner(state.error, vm::clearError)

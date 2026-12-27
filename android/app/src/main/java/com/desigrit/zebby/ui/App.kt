@@ -67,6 +67,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
                 // Keep an active editor in its sheet if the window is resized.
                 if (selected.isNotBlank() && !expanded && !drawer) LaunchedEffect(selected) { drawer = true }
                 val overlay = drawer && selected.isNotBlank() && editor == null
+                val editing = editor?.let(Job::fromJson)
+                val application = editing?.takeUnless { it.plan }
                 val tabs = destinations
                 val icons = DockIcons.entries
                 val measurer=rememberTextMeasurer()
@@ -89,10 +91,10 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
                     }
                     Scaffold(modifier=Modifier.weight(1f),containerColor=MaterialTheme.colorScheme.background,
                         topBar = {
-                            val back = editor != null || (selected.isNotBlank() && !overlay)
+                            val back = editing?.plan == true || (selected.isNotBlank() && !overlay)
                             val title = when {
                                 !state.hasDatabase && tab < 3 -> "Zebby"
-                                editor != null -> if (Job.fromJson(editor!!).plan) "Plan" else "Application"
+                                editing?.plan == true -> "Plan"
                                 else -> tabs[tab]
                             }
                             MobileHeader(tab, title, back, expanded, state.hasDatabase && tab < 3 && !back, state.busy,
@@ -114,14 +116,13 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
                                     Text(if(sync.conflict!=null) "Resolve sync conflict in Settings" else "Review sync in Settings")
                                 }
                             }
-                            val editing=editor?.let(Job::fromJson)
                             Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) {
                             val contentWidth=if(tab>=2 && editing==null) 840.dp else if(tab==0 && editing==null) 840.dp else 1240.dp
                             Box(Modifier.widthIn(max=contentWidth).fillMaxSize()) {
                             when {
                                 state.loading -> Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { CircularProgressIndicator() }
                                 !state.hasDatabase && tab<3 -> WelcomeScreen(vm,state)
-                                editing!=null -> JobEditor(vm,editing,state,wide=expanded,onDirty={dirty=it},onSaved={editor=it.toJson();dirty=false},onApplied=::applied,onClose={close()})
+                                editing?.plan == true -> JobEditor(vm,editing,state,wide=expanded,onDirty={dirty=it},onSaved={editor=it.toJson();dirty=false},onApplied=::applied,onClose={close()})
                                 tab==0 -> pages.SaveableStateProvider("plans") {
                                     PlansScreen(state, vm, query, ::clearSearch, onSelect={ if (expanded) editor=it.toJson() else openRecord(it.id) }, onNew=::create)
                                 }
@@ -142,10 +143,19 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
                         }
                     }
                 }
+                if (application != null) {
+                    fun closeEditor() { editor = null; dirty = false }
+                    FocusWindow(if (state.applications.any { it.id == application.id }) "Edit application" else "Add application",
+                        dirty, ::closeEditor) {
+                        if (state.error.isNotBlank()) Box(Modifier.padding(horizontal = 22.dp)) { ErrorBanner(state.error, vm::clearError) }
+                        JobEditor(vm, application, state, wide = expanded, onDirty = { dirty = it },
+                            onSaved = { editor = it.toJson(); dirty = false }, onApplied = ::applied, onClose = ::closeEditor, inDrawer = true)
+                    }
+                }
                 if (overlay) {
                     val records = if (tab == 0) state.plans else state.applications
                     records.firstOrNull { it.id == selected }?.let { job ->
-                        JobDrawer(job, state, vm, ::applied, ::close)
+                        JobDrawer(job, state, vm, ::applied, ::close) { editor = job.toJson() }
                     }
                 }
             }

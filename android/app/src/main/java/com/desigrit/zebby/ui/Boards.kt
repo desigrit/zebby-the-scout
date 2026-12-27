@@ -47,8 +47,9 @@ internal fun checkedLabel(at:String,now:Instant):String=runCatching {
 @Composable fun BoardsScreen(vm:ZebbyViewModel,state:UiState,query:String,clear:()->Unit,adding:Boolean,added:()->Unit,plan:(Board,Posting)->Unit) {
     val boards by vm.boardList.collectAsStateWithLifecycle()
     val checks by vm.checks.collectAsStateWithLifecycle()
-    var show by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Board?>(null) }
+    var show by rememberSaveable { mutableStateOf(false) }
+    var editID by rememberSaveable { mutableStateOf<String?>(null) }
+    val editing = boards.firstOrNull { it.id == editID }
     var expanded by rememberSaveable { mutableStateOf("") }
     var newOnly by rememberSaveable { mutableStateOf(false) }
     fun open(board: Board, fresh: Boolean) { newOnly = fresh; expanded = board.id }
@@ -68,7 +69,7 @@ internal fun checkedLabel(at:String,now:Instant):String=runCatching {
             withContext(Dispatchers.IO) { vm.app.log("boards.listings.failed",e) }
         }
     }
-    fun edit(board:Board?) { editing=board;show=true;vm.clearError() }
+    fun edit(board:Board?) { editID=board?.id;show=true;vm.clearError() }
     LaunchedEffect(adding) { if (adding) { edit(null); added() } }
     val visible = boards.filter { "${it.company} ${it.newestTitle} ${it.url}".contains(query.trim(), true) }
     val scroll = rememberLazyListState()
@@ -221,23 +222,32 @@ internal fun checkedLabel(at:String,now:Instant):String=runCatching {
             }
         }
     }
-    if(show) {
-        var company by remember { mutableStateOf(editing?.company.orEmpty()) }
-        var link by remember { mutableStateOf(editing?.url.orEmpty()) }
-        var rule by remember { mutableStateOf(editing?.instructions.orEmpty()) }
-        ModalBottomSheet(onDismissRequest={show=false},containerColor=MaterialTheme.colorScheme.surface,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
-            Column(Modifier.verticalScroll(rememberScrollState()).imePadding().padding(horizontal=24.dp).padding(bottom=28.dp),
-                verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                Text(if(editing==null) "Add board" else "Edit board",style=MaterialTheme.typography.headlineSmall)
-                Field("Company",company) {company=it}
-                Field("Careers page",link) {link=it}
-                Field("Tracking instructions (optional)",rule,multiline=true) {rule=it}
-                if(state.error.isNotBlank()) ErrorBanner(state.error,vm::clearError)
-                SmallLabel("Page navigation and custom filters may use your selected model or credits.")
-                Button(onClick={vm.saveBoard(editing,company,link,rule) { show=false }},enabled=!state.busy && company.isNotBlank() && link.isNotBlank(),
-                    shape=MaterialTheme.shapes.small,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {
-                    Text(if(editing==null) "Add board" else "Save")
-                }
+    if (show && (editID == null || editing != null)) {
+        var company by rememberSaveable(editID) { mutableStateOf(editing?.company.orEmpty()) }
+        var link by rememberSaveable(editID) { mutableStateOf(editing?.url.orEmpty()) }
+        var rule by rememberSaveable(editID) { mutableStateOf(editing?.instructions.orEmpty()) }
+        val changed = company != editing?.company.orEmpty() || link != editing?.url.orEmpty() || rule != editing?.instructions.orEmpty()
+        val url = remember(link) { runCatching { publicLink(link) }.getOrNull() }
+        val suggestion = url?.let {
+            val domain = it.topPrivateDomain()?.substringBefore('.') ?: it.host.substringBefore('.')
+            val name = if (domain in setOf("ashbyhq", "lever", "greenhouse", "smartrecruiters"))
+                it.pathSegments.firstOrNull().orEmpty() else domain
+            name.replace('-', ' ').replaceFirstChar { c -> c.uppercase() }
+        }.orEmpty()
+        FocusWindow(if (editing == null) "Add board" else "Edit board", changed, { show = false }, board = true) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                LinkField("Careers page", link, !state.busy,
+                    if (company.isBlank() && suggestion.isNotBlank()) ({ company = suggestion }) else null) { link = it }
+                InkField("Company", company, "Company name", !state.busy, company = true) { company = it }
+                InkField("Tracking instructions", rule, "Which roles should Zebby track?", !state.busy,
+                    lines = 5, optional = true) { rule = it }
+                if (link.isNotBlank() && url == null) Text("Use a public HTTPS careers link.", color = MaterialTheme.colorScheme.error)
+                if (state.error.isNotBlank()) ErrorBanner(state.error, vm::clearError)
+                SmallLabel("Page navigation and custom filters may use your model or credits.")
+            }
+            FocusAction(if (editing == null) "Add board" else "Save changes", !state.busy && company.isNotBlank() && url != null) {
+                vm.saveBoard(editing, company, link, rule) { show = false }
             }
         }
     }
