@@ -19,6 +19,108 @@ await build({ stdin: { contents: "export * from './desktop/board-feeds'; export 
 const { boardFeed, readBoardFeed, scanBoard, BoardsStore, BoardsService, ollamaSupportsVision } = await import(pathToFileURL(path.join(folder, "layers.mjs")).href);
 after(() => rm(folder, { recursive: true, force: true }));
 const signal = () => new AbortController().signal;
+const motionalUrl = "https://motional.com/open-positions#/?search=Product+Management";
+const dashUrl = "https://careersatdoordash.com/job-search/?function=Product%20Management%7C";
+const careerJobs = jobs => ({ jobs, meta: { total: jobs.length } });
+const motionalJob = (id, title, office = 1) => ({
+  id, title, internal_job_id: id, absolute_url: `https://motional.com/open-positions/?gh_jid=${id}#/${id}`,
+  offices: [{ id: office }], location: { name: "Boston" }, content: "Build autonomous vehicles",
+  metadata: [{ name: "Department (For Website)", value: "Commercialization" }],
+});
+const dashJob = (id, title, value) => ({
+  id, title, internal_job_id: id, absolute_url: `https://job-boards.greenhouse.io/doordashusa/jobs/${id}`,
+  location: { name: "New York" }, metadata: [{ name: "Job Family", value }],
+});
+
+test("Motional and DoorDash only use their direct feeds for reproducible searches", () => {
+  assert.equal(boardFeed(motionalUrl).endpoint, "https://boards-api.greenhouse.io/v1/boards/motional/jobs?content=true");
+  assert.equal(boardFeed(dashUrl).endpoint, "https://boards-api.greenhouse.io/v1/boards/doordashusa/jobs");
+  for (const url of [motionalUrl + "&unknown=1", motionalUrl + "&location=Bogus", motionalUrl + "&search=Other",
+    motionalUrl.replace("#/", "#/123"), motionalUrl.replace("motional.com", "motional.com.example.org"),
+    dashUrl + "&department=Other", dashUrl + "&function=Other", dashUrl + "#other",
+    dashUrl.replace("Product%20Management", ""), dashUrl.replace(".com/", ".com.example.org/")]) {
+    assert.equal(boardFeed(url), null, url);
+  }
+});
+
+test("Motional filters before grouping offices and searches both job titles and descriptions", async () => {
+  const pm = motionalJob(101, "Director of Product Management");
+  const jobs = [pm, { ...motionalJob(102, pm.title, 2), internal_job_id: 101 },
+    { ...motionalJob(103, "Engineer"), content: "Partner with Product Management." }, motionalJob(104, "Counsel")];
+  const read = url => readBoardFeed(boardFeed(url), async () => Response.json(careerJobs(jobs)), signal());
+  const result = await read(motionalUrl);
+  assert.equal(result.expectedTotal, 2);
+  assert.deepEqual(result.candidates.map(c => c.url), ["https://motional.com/open-positions#/101", "https://motional.com/open-positions#/103"]);
+  assert.equal(result.candidates[0].department, "Commercialization");
+  assert.equal((await read(motionalUrl + "&location=2&department=Commercialization")).candidates[0].url, "https://motional.com/open-positions#/102");
+  assert.equal((await read(motionalUrl + "&department=Marketing")).empty, true);
+  assert.equal((await read(motionalUrl.replace("Product+Management", "Accounting"))).empty, true);
+});
+
+test("DoorDash uses Function metadata, including multiple values and a trailing separator", async () => {
+  const jobs = [dashJob(1, "Product lead", "Product Management"), dashJob(2, "Product Manager", "Solutions Architect")];
+  const read = url => readBoardFeed(boardFeed(url), async () => Response.json(careerJobs(jobs)), signal());
+  const result = await read(dashUrl);
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.candidates.map(c => c.url), ["https://job-boards.greenhouse.io/doordashusa/jobs/1"]);
+  assert.equal((await read(dashUrl + "Solutions%20Architect%7C")).expectedTotal, 2);
+  assert.equal((await read(dashUrl.replace("Product%20Management", "Legal"))).empty, true);
+});
+
+test("a truncated inventory, invalid metadata or foreign posting can never become a successful zero", async () => {
+  for (const [url, row] of [[motionalUrl, motionalJob(1, "Counsel")], [dashUrl, dashJob(1, "Sales", "Sales")]]) {
+    for (const response of [{ jobs: [], meta: { total: 1 } }, careerJobs([row, row]), careerJobs([{ ...row, metadata: [] }]),
+      careerJobs([{ ...row, metadata: [...row.metadata, ...row.metadata] }]),
+      careerJobs([{ ...row, absolute_url: "https://unrelated.example/jobs/1" }])]) {
+      await assert.rejects(readBoardFeed(boardFeed(url), async () => Response.json(response), signal()));
+    }
+  }
+});
+
+test("Resume check uses fresh inventories, honors instructions and preserves the last complete check on errors", async () => {
+  const profile = path.join(folder, "career-recovery"), store = new BoardsStore(profile);
+  await store.create(path.join(folder, "Career-recovery.sqlite"));
+  const instructions = "Only track Product Manager / Product Management roles";
+  const netflixUrl = "https://explore.jobs.netflix.net/careers?Teams=Product%20Management";
+  const ids = await store.add([{ company: "Motional", url: motionalUrl, instructions },
+    { company: "DoorDash", url: dashUrl, instructions: "" }, { company: "Netflix", url: netflixUrl, instructions: "" }]);
+  const roles = [motionalJob(1, "Director of Product Management"), { ...motionalJob(2, "Engineer"), content: "Work with Product Management" }];
+  let fail = false, calls = 0, explorations = 0;
+  const service = new BoardsService(store, { profile, selection: () => ({ provider: "chatgpt", model: "fixture", thinkingLevel: "low" }),
+    changed() {}, reader: () => {
+      let feed, netflix;
+      return { async open(url) { netflix = url === netflixUrl; feed = boardFeed(url); }, close() {}, next: async () => assert.fail("Unexpected page turn"),
+        get thorough() { explorations++; throw new Error("Unexpected visual exploration"); },
+        read: async () => {
+          if (netflix) {
+            if (fail) throw new Error("Incomplete batch");
+            return { ...rendered, visualNeeded: false, url: netflixUrl,
+              candidates: [{ ...candidate, url: "https://explore.jobs.netflix.net/careers/job/321", title: "Product Manager" }] };
+          }
+          return readBoardFeed(feed, async () => Response.json(fail ? { jobs: [], meta: { total: 2 } } :
+            careerJobs(feed.kind === "motional" ? roles : [dashJob(11, "Manager", "Product Management")])), signal());
+        } };
+    },
+    extract: async (_selection, input) => {
+      calls++;
+      assert.equal(input.task, "roles"); assert.equal(input.criteria, instructions);
+      return { value: { decisions: Object.fromEntries(input.candidates.map(c => [c.id, c.title.includes("Product")])) } };
+    } });
+  async function check(options) { service.check(ids, options); while (service.busy) await new Promise(resolve => setTimeout(resolve, 10)); return ids.map(id => store.get(id)); }
+  try {
+    const baseline = await check({ resume: true });
+    assert.deepEqual(baseline.map(b => [b.error, b.checkedCount, b.totalCount]), [["", 2, 1], ["", 1, 1], ["", 1, 1]]);
+    assert.equal(calls, 1);
+    fail = true;
+    const failed = await check();
+    assert.deepEqual(failed.map(b => b.lastCheckId), baseline.map(b => b.lastCheckId));
+    assert.ok(failed.every(b => b.error && b.totalCount === 1));
+    fail = false; roles.push(motionalJob(3, "Product Management Lead"));
+    const recovered = await check({ resume: true });
+    assert.deepEqual(recovered.map(b => [b.error, b.totalCount, b.newCount]), [["", 2, 1], ["", 1, 0], ["", 1, 0]]);
+    assert.equal(explorations, 0);
+  } finally { await service.stop(); await store.close(); }
+});
 const jpeg = await sharp({ create: { width: 320, height: 240, channels: 3, background: "white" } }).jpeg().toBuffer();
 const candidate = { id: "l0", url: "https://example.org/jobs/1", text: "", title: "" };
 const visual = { task: "visual", pageUrl: "https://example.org/jobs", pageTitle: "Careers", summary: "1 open job",

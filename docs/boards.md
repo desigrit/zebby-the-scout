@@ -2,7 +2,7 @@
 
 Use **Add boards** to save public careers searches, including their filters. Paste one link per line, optionally enter a company and describe the roles you want. For example, “Look under the Product heading for product manager roles.” **Add and check** shows **Indexing** while saving your starting point. The first complete check has zero new listings.
 
-A light **Custom instructions** label beside the company name shows when a board has saved tracking instructions. Select its pencil-shaped **Edit board** button to read or change the full instructions. Their length does not change the height of the board's summary.
+The link below a company shows the source and search, such as **Uber · Jobs · Product Management**. Right-click it to open or copy the full URL. A pencil beside the company name indicates saved tracking instructions.
 
 Each completed check shows the number of listings matching your instructions, for example **7 listings checked**. With no instructions, this count includes every listing in the saved search. During a recheck, current progress replaces that count on the same line.
 
@@ -10,7 +10,7 @@ When matching roles are new, choose **4 new listings** to expand their titles, d
 
 If a check fails, hover over **Check incomplete**, focus it with the keyboard, or select it to read the error. Escape closes the explanation. **Retry** checks the same saved search again. The last successful count and new discoveries remain available.
 
-Zebby collects every results page before comparing job IDs. On Netflix, each batch must confirm the saved filters and the final count. On Figma, the reader captures the department heading and vacancy title. Changing a link or tracking instructions starts a new baseline. An interrupted or incomplete scan keeps its previous successful check.
+Zebby collects every results page before comparing job IDs. On Netflix, each batch must confirm the saved filters and the final count. Motional searches titles and descriptions and groups postings for the same opening across offices. DoorDash checks the selected job functions. Changing a link or tracking instructions starts a new baseline. An interrupted or incomplete scan keeps its previous successful check.
 
 ## How pages are read
 
