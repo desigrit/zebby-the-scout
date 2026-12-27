@@ -9,7 +9,7 @@
 :root .filter-field select:focus { border-color: var(--line); }
 :root .desktop-shell .field:focus-within > :is(label, span:first-child, .field-label),
 :root .desktop-shell label:has(> :is(input, select, textarea):focus) > span:first-child,
-:root .desktop-shell .analysis-row:focus-within > label:first-child {
+:root .desktop-shell .analysis-setting-row:focus-within > .analysis-setting-label {
   color: var(--accent);
   font-weight: 720;
 }
@@ -17,7 +17,7 @@
 :root .desktop-shell .filter-field select:focus { color: var(--accent); }
 :root .desktop-shell .focus-window .location-editor:focus-within { border: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .field > :is(span:first-child, label), .search-field > svg { transition: color 160ms ease-out; }
+  .field > :is(span:first-child, label), .analysis-setting-label, .search-field > svg { transition: color 160ms ease-out; }
 }
 @media (forced-colors: active) {
   :root .desktop-shell :is(input, textarea, select):focus { outline: 2px solid Highlight; outline-offset: 2px; }
