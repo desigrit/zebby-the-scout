@@ -12,7 +12,7 @@ run_device() {
     local name="$1" tests="$2"
     adb shell pm clear "$pkg"
     adb shell am instrument -w -r -e class "$tests" "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "app/build/reports/$name-test.txt"
-    for frame in welcome plans plan-drawer applications record expanded activity status boards new-listings listings settings account connected updates drive failure; do
+    for frame in welcome plans plan-drawer applications application-editor board-editor record expanded activity status boards new-listings listings settings account connected updates drive failure; do
         if adb shell run-as "$pkg" test -f "files/$frame.png"; then
             adb exec-out run-as "$pkg" cat "files/$frame.png" > "app/build/reports/welcome/$name-$frame.png"
         fi
