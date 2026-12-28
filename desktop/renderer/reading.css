@@ -1,17 +1,26 @@
-/* Shared text focus. A compound field gets a single rule beneath its controls. */
+/* Ink label: change the label, never the field geometry. */
 :root :is(input:not([type="radio"], [type="checkbox"], [type="file"], [type="range"], [type="button"], [type="submit"]), textarea, select):focus,
 :root :is(.location-editor, .search-field):focus-within {
   outline: none;
   caret-color: var(--accent);
-  box-shadow: inset 0 -2px var(--accent);
+  box-shadow: none;
 }
 :root :is(.location-editor, .search-field):focus-within,
 :root .filter-field select:focus { border-color: var(--line); }
-:root :is(.search-field, .location-editor, .ledger-editor .listing-input-row, .ledger-editor .ledger-links) :is(input, textarea):focus {
-  box-shadow: none;
+:root .desktop-shell .field:focus-within > :is(label, span:first-child, .field-label),
+:root .desktop-shell label:has(> :is(input, select, textarea):focus) > span:first-child,
+:root .desktop-shell .analysis-setting-row:focus-within > .analysis-setting-label {
+  color: var(--accent);
+  font-weight: 720;
+}
+:root .desktop-shell .search-field:focus-within > svg,
+:root .desktop-shell .filter-field select:focus { color: var(--accent); }
+:root .desktop-shell .focus-window .location-editor:focus-within { border: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .field > :is(span:first-child, label), .analysis-setting-label, .search-field > svg { transition: color 160ms ease-out; }
 }
 @media (forced-colors: active) {
-  :root :is(input, textarea, select):focus { border-bottom: 2px solid Highlight; }
+  :root .desktop-shell :is(input, textarea, select):focus { outline: 2px solid Highlight; outline-offset: 2px; }
 }
 
 .desktop-main.settings-page {

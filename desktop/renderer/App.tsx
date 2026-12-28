@@ -886,7 +886,7 @@ export default function App() {
     if (!state || updateWorking) return;
     shellRetry.current = () => void applyUpdate();
     const restart = state.updates.download.phase === "ready";
-    if (restart && document.querySelector('[role="dialog"], .desktop-dashboard .editor')) {
+    if (restart && document.querySelector('[role="dialog"], dialog[open]')) {
       setShellError("Finish editing the open form or dialog before updating."); return;
     }
     if (restart && dirtyBoard && !window.confirm("Restart to update and discard unsaved changes to this board?")) return;

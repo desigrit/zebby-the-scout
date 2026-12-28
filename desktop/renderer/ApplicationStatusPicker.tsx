@@ -1,3 +1,4 @@
+import { usePopupHost } from "./FocusWindow";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import {
@@ -20,6 +21,7 @@ function Choice({ value, label = value }: { value: string; label?: string }) {
 }
 
 export default function ApplicationStatusPicker({ value, onChange, label, disabled, compact }: Props) {
+  const host = usePopupHost();
   const { status, rejectionStage, interviewType } = value;
   const stage = status === "Rejected" ? rejectionStage : status === "Interview scheduled" ? interviewType : null;
   const caption = stage ? `${status} · ${stage}` : status;
@@ -29,11 +31,11 @@ export default function ApplicationStatusPicker({ value, onChange, label, disabl
       <span className="status-selection">{status}{stage && <small>{stage}</small>}</span>
       <ChevronDown size={14} aria-hidden="true" />
     </Menu.Trigger>
-    <Menu.Portal><Menu.Content className="status-menu" align="start" sideOffset={4} collisionPadding={8}>
+    <Menu.Portal container={host}><Menu.Content className="status-menu" align="start" sideOffset={4} collisionPadding={8}>
       <Menu.RadioGroup value={status} onValueChange={(next) => onChange({ status: next as ApplicationStatus, rejectionStage: null, interviewType: null })}>
         {APPLICATION_STATUSES.map((option) => option === "Rejected" || option === "Interview scheduled" ? <Menu.Sub key={option}>
           <Menu.SubTrigger className="status-menu-item">{option}<ChevronRight size={14} aria-hidden="true" /></Menu.SubTrigger>
-          <Menu.Portal><Menu.SubContent className="status-menu" sideOffset={3} collisionPadding={8}>
+          <Menu.Portal container={host}><Menu.SubContent className="status-menu" sideOffset={3} collisionPadding={8}>
             <Menu.RadioGroup value={status === option ? stage ?? "" : undefined}
               onValueChange={(next) => onChange(option === "Rejected"
                 ? { status: option, rejectionStage: next ? next as RejectionStage : null, interviewType: null }

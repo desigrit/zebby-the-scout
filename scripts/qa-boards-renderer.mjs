@@ -73,12 +73,15 @@ export async function checkBoardsRenderer(page, nav) {
   await page.getByText("These instructions apply to each link above.", { exact: false }).waitFor();
   await capture("boards-add");
   const pasted = await links.inputValue();
-  page.once("dialog", dialog => dialog.dismiss()); await page.getByRole("button", { name: "Add board", exact: true }).click();
-  assert.equal(await links.inputValue(), pasted, "Add board preserves an existing draft when cancelled");
-  page.once("dialog", dialog => dialog.dismiss()); await page.keyboard.press("Control+n");
-  assert.equal(await links.inputValue(), pasted, "Ctrl+N preserves an existing draft when cancelled");
-  page.once("dialog", dialog => dialog.dismiss()); await nav.getByRole("button", { name: "Settings", exact: true }).click();
-  assert.equal(await links.isVisible(), true, "Cancelling navigation preserves the board draft");
+  page.once("dialog", dialog => dialog.dismiss());
+  await page.keyboard.press("Escape");
+  assert.equal(await links.inputValue(), pasted, "Dismissing the discard prompt keeps the draft");
+  await page.keyboard.press("Control+n");
+  assert.equal(await links.inputValue(), pasted, "Ctrl+N preserves an existing draft");
+  assert.ok(await page.locator('.boards-toolbar [data-command="new"]').evaluate(button => {
+    button.focus();
+    return !!document.activeElement.closest("dialog:modal");
+  }), "The board editor keeps focus inside the window");
   await page.evaluate(() => { window.boardsQA.failedAdd = true; }); await page.getByRole("button", { name: "Add and check" }).click();
   await page.getByRole("alert").filter({ hasText: "already saved" }).waitFor(); assert.ok((await links.inputValue()).includes("slack.com"));
   assert.equal(await instructions.inputValue(), seniorRoles);
@@ -137,8 +140,8 @@ export async function checkBoardsRenderer(page, nav) {
   await page.getByText("Changing the link or instructions starts a new baseline on the next check.").waitFor();
   const company = page.getByRole("textbox", { name: "Company name (optional)" });
   await company.fill("Slack Product"); page.once("dialog", dialog => dialog.dismiss());
-  await page.getByRole("button", { name: "Edit Uber board" }).click();
-  assert.equal(await company.inputValue(), "Slack Product", "Editing another row cannot silently replace a draft");
+  await page.keyboard.press("Escape");
+  assert.equal(await company.inputValue(), "Slack Product", "Escape cannot silently replace a draft");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await first.getByText("Custom instructions", { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => window.boardsQA.get().boards[0].instructions), seniorRoles, "Cancel preserves the full saved instructions");
@@ -391,8 +394,8 @@ export async function checkBoardsRenderer(page, nav) {
   await page.setViewportSize({ width: 1550, height: 850 });
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
   await first.getByRole("button", { name: "Edit Slack board" }).click();
-  await page.locator(".boards-list .boards-editor").waitFor();
-  assert.equal(await first.count(), 0, "The editor replaces its board row");
+  await page.locator("dialog.focus-board:modal .boards-editor").waitFor();
+  assert.ok(await page.locator(".boards-list .board-row").count() > 0, "Keep board rows mounted behind the editor");
   await capture("boards-instructions-edit");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.evaluate(boards => window.boardsQA.set({ boards }), savedBoards);

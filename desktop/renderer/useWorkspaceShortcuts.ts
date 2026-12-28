@@ -6,12 +6,13 @@ export function useWorkspaceShortcuts(beforeCommand?: () => void) {
     const onKey = (event: KeyboardEvent) => {
       const mac = window.desktop && document.querySelector(".platform-mac");
       if (!(mac ? event.metaKey : event.ctrlKey) || event.altKey || event.shiftKey) return;
-      if (document.querySelector("dialog[open]")) return;
+      const modal = document.querySelector("dialog[open]");
+      if (modal && (!modal.matches(".focus-window") || event.key.toLowerCase() !== "s")) return;
       const command = ({ n: "new", s: "save", f: "search" } as Record<string, string>)[event.key.toLowerCase()];
       if (!command) return;
       event.preventDefault();
-      beforeCommand?.();
-      const control = document.querySelector<HTMLElement>(`[data-command="${command}"]:not(:disabled)`);
+      if (!modal) beforeCommand?.();
+      const control = (modal ?? document).querySelector<HTMLElement>(`[data-command="${command}"]:not(:disabled)`);
       if (!control) return;
       if (control instanceof HTMLInputElement) {
         if (control.offsetParent === null) {

@@ -149,9 +149,9 @@ async function prepare(page, scene) {
       await page.getByLabel("Job listing link", { exact: true }).fill(entry.listingUrl);
       await button("Fill from link").click();
       await page.getByText("Details added", { exact: true }).waitFor({ state: "attached" });
-      await page.locator(".ledger-editor .resume-field select").selectOption(resume.id);
+      await page.locator(".focus-application .resume-field select").selectOption(resume.id);
       await page.getByLabel("Match strength", { exact: true }).fill("87");
-      await button("Show notes").click();
+      await button("Add notes").click();
       await page.locator("#entry-notes-input").fill("Ask about the team’s research on how families choose what to watch together.");
       assert.equal(await page.locator("#entry-description").inputValue(), entry.description);
     }
