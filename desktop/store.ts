@@ -7,7 +7,7 @@ import path from "node:path";
 import { DatabaseSync, backup } from "node:sqlite";
 import { z } from "zod";
 import { applicationInputSchema } from "../lib/application-validation";
-import { INTERVIEW_TYPES, MAX_APPLICATION_NOTES_CHARS, REJECTION_STAGES } from "../lib/application-types";
+import { DECLINE_ORIGINS, declineOrigin, STORED_INTERVIEW_TYPES, MAX_APPLICATION_NOTES_CHARS, REJECTION_STAGES } from "../lib/application-types";
 import type { Application, ApplicationInput, Resume } from "../lib/application-types";
 import { normalizeJobText } from "../lib/job-text";
 import { normalizedListingUrl } from "../lib/listing-url";
@@ -106,7 +106,9 @@ function mapApplication(row: Row): Application {
     matchNotes: String(row.match_notes || ""), matchAnalyzedAt: String(row.match_analyzed_at || ""),
     resumeId: String(row.resume_id || ""), resumeName: String(row.resume_name || ""),
     status: row.status as Application["status"],
-    interviewType: row.status === "Interview scheduled" ? INTERVIEW_TYPES.find((type) => type === row.interview_type) ?? null : null,
+    interviewType: row.status === "Interview scheduled" ? STORED_INTERVIEW_TYPES.find((type) => type === row.interview_type) ?? null : null,
+    customInterviewType: String(row.custom_interview_type || "") || null,
+    declinedFrom: row.status === "Declined" ? DECLINE_ORIGINS.find(stage => stage === row.declined_from) ?? "Applied" : null,
     rejectionStage: row.status === "Rejected" ? REJECTION_STAGES.find((stage) => stage === row.rejection_stage) ?? null : null,
     createdAt: String(row.created_at), updatedAt: String(row.updated_at),
   };
@@ -507,12 +509,13 @@ export class DesktopStore {
 
   applicationChart() {
     const db = this.requireDb();
-    // The two stage columns are created on first use, including on v10.
+    // Stage columns are optional on v10. Chart previews never need the custom label.
     const columns = new Set(db.prepare("PRAGMA table_info(applications)").all().map(row => row.name));
     const interview = columns.has("interview_type") ? "interview_type" : "NULL";
     const rejection = columns.has("rejection_stage") ? "rejection_stage" : "NULL";
+    const declined = columns.has("declined_from") ? "declined_from" : "NULL";
     return db.prepare(`SELECT applied_date AS appliedDate, status, match_strength AS matchStrength,
-      ${interview} AS interviewType, ${rejection} AS rejectionStage FROM applications`).all();
+      ${interview} AS interviewType, ${rejection} AS rejectionStage, ${declined} AS declinedFrom FROM applications`).all();
   }
 
   listApplications(): Application[] {
@@ -547,7 +550,8 @@ export class DesktopStore {
       const issue = parsed.error.issues[0], field = String(issue.path[0] || "application");
       const names: Record<string, string> = { listingUrl: "job listing link", appliedDate: "date applied", resumeId: "resume",
         matchStrength: "match strength", jobDescription: "job description", snapshotText: "job description",
-        rejectionStage: "rejection stage", interviewType: "interview type" };
+        rejectionStage: "rejection stage", interviewType: "interview type", customInterviewType: "custom interview type",
+        declinedFrom: "decline stage" };
       throw new Error(`Check the ${names[field] || field} and try again.`);
     }
     const item: ApplicationInput = { ...parsed.data, team: parsed.data.team || "", locations: parsed.data.locations || "",
@@ -557,9 +561,13 @@ export class DesktopStore {
     await this.mutate((db) => {
       if (item.resumeId && !db.prepare("SELECT id FROM resumes WHERE id = ?").get(item.resumeId)) throw new Error("The selected resume could not be found.");
       const now = new Date().toISOString();
+      let declinedFrom = item.declinedFrom;
       if (id) {
         const previous = db.prepare("SELECT * FROM applications WHERE id = ?").get(id) as Row | undefined;
         if (!previous) throw new Error("Application not found.");
+        if (item.status === "Declined") declinedFrom ??= declineOrigin(mapApplication(previous));
+        if (item.customInterviewType === undefined && previous.custom_interview_type)
+          item.customInterviewType = String(previous.custom_interview_type);
         const snapshot = snapshotValues(item, item.jobDescription, previous, now);
         // The separate Notes dialog can save while a draft still carries an older copy.
         const currentNotes = String(previous.notes || "");
@@ -595,20 +603,26 @@ export class DesktopStore {
           parsed.data.originalNotes !== undefined ? item.notes : notesWithListing(item.notes, snapshot[0]), ...snapshot, item.appliedDate,
           item.matchStrength, item.resumeId || null, item.status, now, now);
       }
-      const detail = item.status === "Rejected" ? item.rejectionStage : item.status === "Interview scheduled" ? item.interviewType : undefined;
-      if (detail === undefined) return;
-      // Optional v10 fields are added on first use. A status change from an older
-      // client must clear the previous detail, even if that client never read it.
-      const column = item.status === "Rejected" ? "rejection_stage" : "interview_type";
-      const hasColumn = db.prepare("SELECT 1 FROM pragma_table_info('applications') WHERE name = ?").get(column);
-      if (!hasColumn && !detail) return;
-      if (!hasColumn) {
-        db.exec(`ALTER TABLE applications ADD COLUMN ${column} TEXT NOT NULL DEFAULT '';
-          CREATE TRIGGER clear_${column} AFTER UPDATE OF status ON applications
-          WHEN NEW.status <> OLD.status AND NEW.${column} <> ''
-          BEGIN UPDATE applications SET ${column} = '' WHERE id = NEW.id; END;`);
+      // The custom option belongs to this row even when another stage is selected.
+      // The active detail, in contrast, is cleared on stage changes by older clients.
+      function saveDetail(column: "custom_interview_type" | "declined_from" | "interview_type" | "rejection_stage",
+        detail?: string | null) {
+        if (detail === undefined) return;
+        const hasColumn = db.prepare("SELECT 1 FROM pragma_table_info('applications') WHERE name = ?").get(column);
+        if (!hasColumn && !detail) return;
+        if (!hasColumn) {
+          db.exec(`ALTER TABLE applications ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
+          if (column !== "custom_interview_type") db.exec(`CREATE TRIGGER clear_${column} AFTER UPDATE OF status ON applications
+            WHEN NEW.status <> OLD.status AND NEW.${column} <> ''
+            BEGIN UPDATE applications SET ${column} = '' WHERE id = NEW.id; END;`);
+        }
+        db.prepare(`UPDATE applications SET ${column} = ? WHERE id = ?`).run(detail ?? "", resultId);
       }
-      db.prepare(`UPDATE applications SET ${column} = ? WHERE id = ?`).run(detail ?? "", resultId);
+      if (item.interviewType === "Custom" && !item.customInterviewType) throw new Error("Enter a custom interview type.");
+      saveDetail("custom_interview_type", parsed.data.customInterviewType);
+      if (item.status === "Rejected") saveDetail("rejection_stage", item.rejectionStage);
+      if (item.status === "Interview scheduled") saveDetail("interview_type", item.interviewType);
+      if (item.status === "Declined") saveDetail("declined_from", declinedFrom || "Applied");
     });
     return this.findApplication(resultId)!;
   }

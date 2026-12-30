@@ -158,6 +158,7 @@ struct RoleEditor: View {
         return AnalysisEngine.autoMatch && draft.hasInput ? "On save" : "Score later"
     }
 
+    @State private var editingType = false
     @ViewBuilder private var application: some View {
         Button { panel = .date } label: {
             PropertyRow(label: "Date applied", icon: "calendar",
@@ -173,6 +174,7 @@ struct RoleEditor: View {
         }
         if draft.status == .interview {
             stage("Interview", options: Job.interviewTypes, selection: $draft.interviewType)
+                .modifier(InterviewEditor(showing: $editingType, job: draft) { draft = $0 })
         } else if draft.status == .rejected {
             stage("Stage", options: Job.rejectionStages, selection: $draft.rejectionStage)
         }
@@ -183,9 +185,17 @@ struct RoleEditor: View {
             Picker(name, selection: selection) {
                 Text("Unspecified").tag("")
                 ForEach(options, id: \.self) { Text($0).tag($0) }
+                if draft.status == .interview && !draft.customInterviewType.isEmpty {
+                    Text(draft.customInterviewType).tag("Custom")
+                }
+            }
+            if draft.status == .interview {
+                Divider()
+                Button(draft.customInterviewType.isEmpty ? "Add custom type" : "Edit custom type") { editingType = true }
             }
         } label: {
-            PropertyRow(label: name, icon: "list.bullet", value: selection.wrappedValue.isEmpty ? "Unspecified" : selection.wrappedValue,
+            PropertyRow(label: name, icon: "list.bullet", value: selection.wrappedValue.isEmpty ? "Unspecified" :
+                        (selection.wrappedValue == "Custom" ? draft.customInterviewType : selection.wrappedValue),
                         symbol: "chevron.up.chevron.down")
         }
     }

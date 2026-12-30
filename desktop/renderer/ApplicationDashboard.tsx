@@ -95,6 +95,8 @@ function applicationInput(item: Application): ApplicationInput {
     resumeId: item.resumeId,
     status: item.status,
     interviewType: item.interviewType,
+    customInterviewType: item.customInterviewType,
+    declinedFrom: item.declinedFrom,
     rejectionStage: item.rejectionStage,
   };
 }
@@ -617,6 +619,8 @@ export default function ApplicationDashboard({ initialSelection, preview }: { pr
         resumeId,
         status: form.status,
         interviewType: form.interviewType,
+        customInterviewType: form.customInterviewType,
+        declinedFrom: form.declinedFrom,
         rejectionStage: form.rejectionStage,
       };
       const response = await fetch(
@@ -658,7 +662,9 @@ export default function ApplicationDashboard({ initialSelection, preview }: { pr
   async function updateStatus(item: Application, outcome: ApplicationOutcome) {
     if (jobRunning(jobs.get({ kind: "match", id: item.id })) ||
       (item.status === outcome.status && (item.rejectionStage ?? null) === (outcome.rejectionStage ?? null) &&
-        (item.interviewType ?? null) === (outcome.interviewType ?? null))) return;
+        (item.interviewType ?? null) === (outcome.interviewType ?? null) &&
+        (item.customInterviewType ?? null) === (outcome.customInterviewType ?? null) &&
+        (item.declinedFrom ?? null) === (outcome.declinedFrom ?? null))) return;
     jobs.dismiss({ kind: "match", id: item.id });
     retryAction.current = () => void updateStatus(item, outcome);
     setSavingStatusId(item.id);
@@ -763,7 +769,7 @@ export default function ApplicationDashboard({ initialSelection, preview }: { pr
   }
 
   function statusControl(item: Application) {
-    return <ApplicationStatusPicker compact value={item} disabled={savingStatusId === item.id || analyzingIds.has(item.id)}
+    return <ApplicationStatusPicker key={item.id} compact value={item} disabled={savingStatusId === item.id || analyzingIds.has(item.id)}
       label={`Status for ${item.title || "untitled role"} at ${item.company || "unknown company"}`}
       onChange={(outcome) => void updateStatus(item, outcome)} />;
   }

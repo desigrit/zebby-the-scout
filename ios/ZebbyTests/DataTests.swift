@@ -76,6 +76,33 @@ final class DataTests: XCTestCase {
         XCTAssertNil(try workspace.jobs().first?.score)
     }
 
+    func testCustomInterviewsAndDeclineOrigins() throws {
+        let workspace = Workspace(directory: folder())
+        try workspace.create()
+        var item = Job(plan: false)
+        item.setCustomInterview("  Portfolio review  ")
+        item = try workspace.save(item)
+        XCTAssertEqual(item.stage, "Portfolio review")
+        XCTAssertEqual(try workspace.save(Job(plan: false)).customInterviewType, "")
+        item.setCustomInterview("Case study")
+        item.setStage(.declined)
+        item = try workspace.save(item)
+        XCTAssertEqual(item.declinedFrom, "Custom")
+        XCTAssertEqual(item.customInterviewType, "Case study")
+        item.setStage(.interview, detail: "Custom")
+        item.setCustomInterview("")
+        item = try workspace.save(item)
+        XCTAssertEqual(item.interviewType, "")
+        XCTAssertEqual(item.customInterviewType, "")
+        XCTAssertEqual(item.declinedFrom, "")
+        item.setStage(.interview, detail: "Assignment")
+        item.setStage(.declined)
+        XCTAssertEqual(try workspace.save(item).declinedFrom, "Assignment")
+        item.setStage(.offer)
+        item.setStage(.declined)
+        XCTAssertEqual(try workspace.save(item).declinedFrom, "Offer received")
+    }
+
     func testStageBothFilesAndNeverOverwriteExistingWorkspace() throws {
         let original = Workspace(directory: folder())
         try original.create()

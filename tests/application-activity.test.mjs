@@ -4,7 +4,28 @@ import { applicationActivity } from "../lib/application-activity.ts";
 import { applicationFlow } from "../lib/application-flow.ts";
 import { APPLICATION_STATUSES } from "../lib/application-types.ts";
 
-const emptyStatuses = () => ({ Applied: 0, "Heard back": 0, "Interview scheduled": 0, Rejected: 0, "Offer received": 0 });
+const emptyStatuses = () => ({ Applied: 0, "Heard back": 0, "Interview scheduled": 0, Rejected: 0, Declined: 0, "Offer received": 0 });
+
+test("declines leave the flow at the last stage and never count twice", () => {
+  const paths = [
+    ["Applied"], ["Applied", "Heard back"],
+    ["Applied", "Heard back", "Interview scheduled"],
+    ...["Recruiter screen", "Pre-loop", "Assignment", "Full loop", "Other interviews", "Offer received"]
+      .map(type => ["Applied", "Heard back", "Interview scheduled", type]),
+  ];
+  const items = paths.map(path => ({ status: "Declined", declinedFrom: path.at(-1) === "Other interviews" ? "Custom" : path.at(-1) }));
+  const flow = applicationFlow([...items, { status: "Offer received" }, { status: "Interview scheduled", interviewType: "Assignment" }]);
+  assert.equal(flow.count, paths.length + 2);
+  for (const path of paths) {
+    const node = path.slice(1).reduce((parent, stage) => parent.children.find(child => child.label === stage), flow);
+    assert.equal(node.children.find(child => child.label === "Declined").count, 1);
+  }
+  function checkTotals(node) {
+    if (node.children.length) assert.equal(node.count, node.children.reduce((sum, child) => sum + checkTotals(child), 0));
+    return node.count;
+  }
+  checkTotals(flow);
+});
 
 test("application flow counts every outcome once across all dates, including legacy statuses", () => {
   const root = applicationFlow([
@@ -64,11 +85,11 @@ test("each day's stack contains the current statuses of roles applied on that da
     { appliedDate: "2026-10-11", status: "Heard back" },
     { appliedDate: "", status: "Applied" },
   ], "2026-10-10");
-  assert.deepEqual(days.at(-2), { date: "2026-10-09", count: 6,
-    statuses: { Applied: 1, "Heard back": 1, "Interview scheduled": 1, Rejected: 2, "Offer received": 1 } });
+  assert.deepEqual(days.at(-2), { date: "2026-10-09", count: 7,
+    statuses: { Applied: 1, "Heard back": 1, "Interview scheduled": 1, Rejected: 2, Declined: 1, "Offer received": 1 } });
   assert.deepEqual(days.at(-1), { date: "2026-10-10", count: 1,
     statuses: { ...emptyStatuses(), "Interview scheduled": 1 } });
-  assert.equal(days.reduce((sum, day) => sum + day.count, 0), 7);
+  assert.equal(days.reduce((sum, day) => sum + day.count, 0), 8);
   assert.ok(days.every((day) => Object.values(day.statuses).reduce((sum, count) => sum + count, 0) === day.count));
 });
 

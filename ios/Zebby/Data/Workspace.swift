@@ -106,7 +106,10 @@ final class Workspace: Sendable {
             try db.run("SELECT id,filename,size,content_type,file_data,created_at FROM resumes LIMIT 0")
             try db.run("SELECT key,value FROM workspace_preferences LIMIT 0")
             let columns = try db.rows("PRAGMA table_info(applications)").compactMap { $0["name"] }
-            for field in ["rejection_stage", "interview_type"] where !columns.contains(field) {
+            if !columns.contains("custom_interview_type") {
+                try db.execute("ALTER TABLE applications ADD COLUMN custom_interview_type TEXT NOT NULL DEFAULT ''")
+            }
+            for field in ["rejection_stage", "interview_type", "declined_from"] where !columns.contains(field) {
                 try db.execute("""
                     ALTER TABLE applications ADD COLUMN \(field) TEXT NOT NULL DEFAULT '';
                     CREATE TRIGGER clear_\(field) AFTER UPDATE OF status ON applications

@@ -57,6 +57,7 @@ extension JobStatus {
         case .interview: Color(0x17664A, 0x87D8B3)
         case .offer: Color(0x215EAA, 0x9BC9FF)
         case .rejected: Color(0xA13729, 0xFFAC95)
+        case .declined: Color(0x765295, 0xCEB8F1)
         }
     }
     var symbol: String {
@@ -66,6 +67,7 @@ extension JobStatus {
         case .interview: "calendar.badge.clock"
         case .offer: "party.popper"
         case .rejected: "minus.circle"
+        case .declined: "nosign"
         }
     }
 }
