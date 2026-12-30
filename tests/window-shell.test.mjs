@@ -21,8 +21,10 @@ test("sign-in is opt-in, uses the same Win32 launch arguments and respects disab
     getLoginItemSettings(options) {
       assert.deepEqual(options, { path: process.execPath, args: [loginFlag] });
       const enabled = Boolean(writes.at(-1)?.openAtLogin);
-      return { openAtLogin: enabled, executableWillLaunchAtLogin: enabled && !disabled,
-        launchItems: enabled ? [{ name: "Zebby", enabled: !disabled }] : [] };
+      return { openAtLogin: false, executableWillLaunchAtLogin: true, launchItems: [
+        { name: "Zebby", scope: "machine", enabled: true },
+        { name: "Other", scope: "user", enabled: true },
+        ...(enabled ? [{ name: "Zebby", scope: "user", enabled: !disabled }] : [])] };
     },
     setLoginItemSettings(item) { writes.push(item); }
   };
@@ -30,7 +32,7 @@ test("sign-in is opt-in, uses the same Win32 launch arguments and respects disab
   assert.equal(await login(), false);
   assert.equal(writes.length, 0);
   assert.equal(await login(true), true);
-  assert.deepEqual(writes[0], { name: "Zebby", path: process.execPath, args: ["--zebby-login"], openAtLogin: true });
+  assert.deepEqual(writes[0], { name: "Zebby", path: process.execPath, args: ["--zebby-login"], openAtLogin: true, enabled: true });
   disabled = true;
   assert.equal(await login(), false);
   await assert.rejects(login(true), /Windows Settings/);

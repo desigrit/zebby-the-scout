@@ -40,13 +40,15 @@ export async function loginStartup(application: LoginApp, platform: NodeJS.Platf
   }
   if (platform !== "win32") throw new Error("Starting at sign-in is unavailable on this system.");
   const options = { path: process.execPath, args: [loginFlag] };
+  // Electron's openAtLogin only checks the default app ID. Named entries are
+  // in launchItems, already filtered by executable and OS Startup approval.
+  const namedEntry = () => application.getLoginItemSettings(options).launchItems
+    .find(item => item.name === "Zebby" && item.scope === "user");
   if (requested !== undefined) {
-    const disabled = application.getLoginItemSettings(options).launchItems.some(item => item.name === "Zebby" && !item.enabled);
-    if (requested && disabled) throw new Error("Turn on Zebby in Windows Settings > Apps > Startup.");
-    application.setLoginItemSettings({ ...options, name: "Zebby", openAtLogin: requested });
+    if (requested && namedEntry()?.enabled === false) throw new Error("Turn on Zebby in Windows Settings > Apps > Startup.");
+    application.setLoginItemSettings({ ...options, name: "Zebby", openAtLogin: requested, enabled: true });
   }
-  const item = application.getLoginItemSettings(options);
-  const actual = item.openAtLogin && item.executableWillLaunchAtLogin;
+  const actual = namedEntry()?.enabled === true;
   if (requested !== undefined && requested !== actual) throw new Error("Check Zebby in Windows Settings > Apps > Startup.");
   return actual;
 }

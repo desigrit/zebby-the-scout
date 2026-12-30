@@ -9,7 +9,6 @@ import { fetchJobPosting } from "../lib/job-fetch";
 import type { ApplicationInput } from "../lib/application-types";
 import { analyzeWithOllama, DEFAULT_OLLAMA_URL, listOllamaModels, normalizeOllamaUrl, ollamaThinkingCapability, ollamaSupportsVision } from "./ollama";
 import { boardVisualParts } from "../shared/analysis-images";
-import { extractResumeText } from "./resume-text";
 import { DesktopStore, type PlanInput } from "./store";
 import { getLocalModel, LOCAL_MODELS } from "./local-model-catalog";
 import { LocalModelDownloads } from "./local-model-downloads";
@@ -44,8 +43,6 @@ import { requestCode, verifyCode, sendDigest, revokeDelivery, checkSubscription 
 import { BoardBrowser } from "./board-browser";
 import { BOARD_VISION_MESSAGE, boardModelContract, type BoardInput, type BoardListingFilter } from "../shared/boards";
 import { restoreStartupDatabase } from "./startup-database";
-import { tailoredBaseName } from "./tailored-resume";
-import { readResumeReference, exportTailoredReference } from "./resume-reference";
 import { applyResumeEdits, tailoringInstructions, tailoringSchema } from "../shared/tailored-resume";
 import { printWordResumePdf } from "./resume-pdf";
 import { materializeTailoredResume } from "./resume-files";
@@ -344,10 +341,16 @@ function selectedAnalysis() {
 }
 
 function analysisHash(input: unknown) { return createHash("sha256").update(JSON.stringify(input)).digest("hex"); }
+// A session that only checks boards never needs Word, PDF or font processing.
+async function extractResumeText(filename: string, data: Uint8Array) {
+  const reader = await import("./resume-text");
+  return reader.extractResumeText(filename, data);
+}
 async function tailoringInput(id: string) {
   const plan = store.getPlan(id), resume = plan?.resumeId && store.getResume(plan.resumeId);
   if (!plan || !resume) throw new Error("Choose a reference resume in Job & resume.");
   if (!plan.matchAnalyzedAt && !plan.keywords.length) throw new Error("Analyze this plan before creating a tailored resume.");
+  const { readResumeReference } = await import("./resume-reference");
   const reference = await readResumeReference(resume.resume.filename, resume.data);
   const resumeBlocks = reference.blocks;
   return { plan, resume, reference, input: { url: plan.listingUrl, company: plan.company, title: plan.title, team: plan.team, locations: plan.locations,
@@ -454,6 +457,8 @@ async function createTailoredResume(id: string, signal: AbortSignal, commit: <T>
   signal.throwIfAborted();
   progress?.("generating");
   const blocks = applyResumeEdits(input.resumeBlocks, result);
+  const { exportTailoredReference } = await import("./resume-reference");
+  const { tailoredBaseName } = await import("./tailored-resume");
   const { docx, pdf, kept } = await exportTailoredReference(reference, blocks, signal, printWordResumePdf);
   const layoutNote = kept ? "Some wording was kept to preserve the reference layout." : undefined;
   const saved = await commit(() => store.saveTailoredResume(id, plan.updatedAt,

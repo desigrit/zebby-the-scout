@@ -39,6 +39,7 @@
     ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Zebby"
     ${if} $0 == '"$INSTDIR\Zebby.exe" --zebby-login'
     ${orIf} $0 == '"$INSTDIR\Zebby.exe" "--zebby-login"'
+    ${orIf} $0 == '$INSTDIR\Zebby.exe --zebby-login'
       DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Zebby"
     ${endif}
     !insertmacro deleteTrackerModels "$LOCALAPPDATA\Zebby\Models"
