@@ -439,7 +439,7 @@ try {
   await nav.getByRole("button", { name: "Settings", exact: true }).click();
   await openSettingsSection(page, "Analysis");
   await capture("settings-ollama-light");
-  await openSettingsSection(page, "Appearance");
+  await openSettingsSection(page, "Preferences");
   await page.getByRole("radiogroup", { name: "Appearance" }).waitFor(); await capture("settings-appearance-light");
   const accents = page.getByRole("radiogroup", { name: "Theme", exact: true });
   assert.equal(await accents.getByRole("radio", { name: "Ember" }).isChecked(), true);
@@ -454,7 +454,7 @@ try {
   checks.push("Existing profiles start in Ember, selecting an accent persists it, and an invalid selection preserves it");
   await theme("dark");
   await openSettingsSection(page, "Analysis"); await capture("settings-ollama-dark");
-  await openSettingsSection(page, "Appearance"); await theme("light");
+  await openSettingsSection(page, "Preferences"); await theme("light");
   await openSettingsSection(page, "Analysis");
   await page.getByRole("combobox", { name: "Analyze with", exact: true }).selectOption("openai");
   await capture("settings-openai-setup");

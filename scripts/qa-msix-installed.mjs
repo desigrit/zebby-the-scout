@@ -180,6 +180,20 @@ try {
     const updates = await page.evaluate(async () => { await window.desktop.confirmUpdateLoaded(); return window.desktop.checkForUpdates(); });
     assert.equal(updates.available, null); assert.equal(updates.checkedAt, ""); assert.equal(updates.download.phase, "idle");
     await nav.getByRole("button", { name: "Settings", exact: true }).click();
+    await openSettingsSection(page, "Preferences");
+    const startupTask = await app.evaluate(async () => {
+      const run = process.getBuiltinModule("node:util").promisify(process.getBuiltinModule("node:child_process").execFile);
+      const helper = process.getBuiltinModule("node:path").join(process.resourcesPath, "ZebbyStartup.exe");
+      return (await run(helper, ["get"], { windowsHide: true, timeout: 10000 })).stdout.trim();
+    });
+    assert.equal(startupTask, "Disabled");
+    const login = page.getByRole("switch", { name: "Start Zebby when I sign in" });
+    await page.locator('.startup-options [role="switch"]:last-of-type:enabled').waitFor();
+    assert.equal(await login.isChecked(), false);
+    assert.equal(await page.evaluate(() => window.desktop.loginStartup(true)), true);
+    assert.equal(await page.evaluate(() => window.desktop.loginStartup()), true);
+    assert.equal(await page.evaluate(() => window.desktop.loginStartup(false)), false);
+    checks.push("Windows startup is opt-in and round-trips through the installed Store identity.");
     await openSettingsSection(page, "Updates");
     await page.getByRole("button", { name: "Open Microsoft Store", exact: true }).click();
     assert.deepEqual(await app.evaluate(() => globalThis.__msixQA.links), ["ms-windows-store://downloadsandupdates"]);

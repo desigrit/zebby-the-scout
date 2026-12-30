@@ -77,6 +77,8 @@ try {
       onChatGPTChanged: listener => { listeners.add(listener); return () => listeners.delete(listener); },
       setAnalysisProvider: async provider => { initial.analysisProvider = provider; return snapshot(); },
       setAppearance: async appearance => { initial.appearance = appearance; return snapshot(); },
+      loginStartup: async () => false,
+      setWindowContext() {},
       setSidebarCollapsed: async value => { initial.sidebarCollapsed = value; return snapshot(); },
       connectChatGPT: async () => update({ connected: true, account: "owner@example.com", activeAccount: "account-1", welcome: true,
         accounts: [{ id: "account-1", label: "owner@example.com (1)" }],
@@ -104,7 +106,7 @@ try {
   }, { initial: state, schedule: defaultSchedule });
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   async function changeTheme(theme, returnTo = "Analysis") {
-    await openSettingsSection(page, "Appearance");
+    await openSettingsSection(page, "Preferences");
     await page.getByRole("radio", { name: theme === "light" ? "Light" : "Dark", exact: true }).check();
     await page.waitForFunction(value => document.documentElement.dataset.theme === value, theme);
     await openSettingsSection(page, returnTo);

@@ -4,7 +4,7 @@ import { ArrowRight, ArrowUpRight, Check, FileText, FolderOpen,
 import ApplicationDashboard from "./ApplicationDashboard";
 import { DatabaseFilename, useChartPreview } from "./DatabaseActivity";
 import BoardsView, { BoardReaderSettings, BoardsDatabaseSettings, useBoards } from "./BoardsView";
-import BoardDigestSettings from "./BoardDigestSettings";
+import BoardDigestSettings, { SettingsSwitch } from "./BoardDigestSettings";
 import LocationEditor from "./LocationEditor";
 import ResumePicker from "./ResumePicker";
 import AnalysisErrorBanner from "./AnalysisErrorBanner";
@@ -30,7 +30,7 @@ import { jobRunning } from "./analysis-jobs";
 import NavigationButton from "./NavigationButton";
 import UpdateButton from "./UpdateButton";
 import SettingsAction from "./SettingsAction";
-import { Coins, Database, Download, Palette, PanelsTopLeft, ScrollText } from "lucide-react";
+import { Coins, Database, Download, SlidersHorizontal, PanelsTopLeft, ScrollText } from "lucide-react";
 import { LOCAL_MODELS } from "../local-model-catalog";
 import { importanceForTerms } from "../plan-importance";
 import { useInteractiveScrollbars, useWorkspaceShortcuts } from "./useWorkspaceShortcuts";
@@ -634,11 +634,54 @@ const settingsSections = [
   ["analysis", "Analysis", Sparkles],
   ["credits", "Credits", Coins],
   ["boards", "Boards", PanelsTopLeft],
-  ["appearance", "Appearance", Palette],
+  ["appearance", "Preferences", SlidersHorizontal],
   ["updates", "Updates", Download],
   ["logs", "Logs", ScrollText],
 ] as const;
 type SettingsSection = typeof settingsSections[number][0];
+
+function StartupSettings({ keepInTray, onState }: { keepInTray: boolean; onState: (state: DesktopState) => void }) {
+  const [atLogin, setAtLogin] = useState<boolean | null>(null);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState("");
+  const revision = useRef(0);
+  const readLogin = useCallback(() => {
+    const id = ++revision.current;
+    void window.desktop!.loginStartup().then(enabled => {
+      if (id === revision.current) { setAtLogin(enabled); setError(""); }
+    }, cause => {
+      if (id === revision.current) { setAtLogin(null); setError(preferenceError(cause)); }
+    });
+  }, []);
+  useEffect(() => {
+    readLogin();
+    window.addEventListener("focus", readLogin);
+    return () => window.removeEventListener("focus", readLogin);
+  }, [readLogin]);
+
+  async function change(item: "tray" | "login") {
+    revision.current++;
+    setWorking(true); setError("");
+    try {
+      if (item === "login") setAtLogin(await window.desktop!.loginStartup(!atLogin));
+      else onState(await window.desktop!.setKeepInTray(!keepInTray));
+    } catch (cause) { setError(preferenceError(cause)); }
+    finally { setWorking(false); }
+  }
+
+  return <section className="settings-section" aria-labelledby="startup-settings">
+    <div className="settings-section-heading"><h2 id="startup-settings">Startup and closing</h2></div>
+    <div className="settings-content startup-options">
+      <SettingsSwitch checked={keepInTray} disabled={working} onChange={() => void change("tray")}>Keep Zebby running in the system tray when I close it</SettingsSwitch>
+      <SettingsSwitch checked={atLogin === true} disabled={working || atLogin === null} onChange={() => void change("login")}>Start Zebby when I sign in</SettingsSwitch>
+      <ErrorBanner message={error} retry={readLogin} busy={working} />
+    </div>
+  </section>;
+}
+
+function preferenceError(cause: unknown) {
+  return errorText(cause).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "");
+}
 
 function SettingsView({ state, onState, accentColor, onAccentChange, onUpdate, onCheckUpdates, updateWorking, section, onSection }: {
   state: DesktopState; onState: (value: DesktopState) => void; accentColor: AccentColor; onAccentChange: (value: AccentColor) => Promise<void>;
@@ -771,6 +814,7 @@ function SettingsView({ state, onState, accentColor, onAccentChange, onUpdate, o
             </fieldset>
           </div>
         </section>
+        {section === "appearance" && <StartupSettings keepInTray={state.keepInTray !== false} onState={onState} />}
       </div>
       <div className="settings-pane" id="settings-updates" hidden={section !== "updates"}>
         <section className="settings-section" aria-labelledby="updates-settings">
@@ -841,11 +885,17 @@ export default function App() {
   const [pendingAccent, setPendingAccent] = useState<AccentColor | null>(null);
   const accentRequest = useRef(0);
   const accentColor = pendingAccent ?? state?.accentColor ?? DEFAULT_ACCENT;
-  const [tab, setTab, settleTab] = useTabTransition<Tab>("plan");
+  const [lastTab, lastSection] = window.location.hash.slice(1).split("/");
+  const [tab, setTab, settleTab] = useTabTransition<Tab>(
+    lastTab === "applications" || lastTab === "boards" || lastTab === "settings" ? lastTab : "plan");
   useWorkspaceShortcuts(settleTab);
-  const [settingsSection, setSettingsSection] = useState<SettingsSection>("data");
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>(() =>
+    settingsSections.find(([id]) => id === lastSection)?.[0] ?? "data");
   const [dirtyPlan, setDirtyPlan] = useState(false);
   const [dirtyBoard, setDirtyBoard] = useState(false);
+  useLayoutEffect(() => {
+    window.desktop?.setWindowContext?.(tab, settingsSection, dirtyPlan || dirtyBoard);
+  }, [tab, settingsSection, dirtyPlan, dirtyBoard]);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [applicationSelection, setApplicationSelection] = useState<{ id: string; notice: string } | null>(null);
   const [databaseVersion, setDatabaseVersion] = useState(0);

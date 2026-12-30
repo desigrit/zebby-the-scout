@@ -20,7 +20,10 @@ test("Store manifest preserves exact identity, bounds permissions and uses the c
     assert.match(manifest, /Zebby &amp; &quot;Friends&quot;/);
     assert.match(manifest, /Windows.FullTrustApplication/);
     assert.match(manifest, /runFullTrust/);
-    assert.doesNotMatch(manifest, /unvirtualizedResources|broadFileSystemAccess|allowElevation|runFullTrust.*runFullTrust|startupTask/);
+    assert.doesNotMatch(manifest, /unvirtualizedResources|broadFileSystemAccess|allowElevation|runFullTrust.*runFullTrust/);
+    assert.equal(manifest.match(/Category="windows\.startupTask"/g)?.length, 1);
+    assert.match(manifest, /uap10:Parameters="--zebby-login"/);
+    assert.match(manifest, /<desktop:StartupTask TaskId="ZebbyLogin" Enabled="false" DisplayName="Zebby"/);
     assert.match(manifest, /Content Enforcement="on"/);
   }
   assert.throws(() => storeManifest(identity, "x86", "2.5.2"));

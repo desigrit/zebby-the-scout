@@ -6,6 +6,11 @@ on:
     branches: [main]
     paths:
       - 'desktop/boards-store.ts'
+      - 'desktop/launch-preferences.ts'
+      - 'build/ZebbyStartup.cs'
+      - 'scripts/msix-package.mjs'
+      - 'scripts/build-msix.mjs'
+      - 'scripts/qa-msix-installed.mjs'
       - 'scripts/published-store-identity.mjs'
       - '.github/workflows/msix-validation.yml'
   push:

@@ -6,6 +6,65 @@ import path from "node:path";
 import { configureApplicationProfile, migrateApplicationProfile, migrateModelFolder } from "../desktop/app-identity.ts";
 import { nativeWindowShell, windowColors } from "../desktop/window-appearance.ts";
 import { THEME_CANVAS } from "../desktop/accent-colors.ts";
+import { keepsRunning, loginFlag, loginStartup } from "../desktop/launch-preferences.ts";
+
+test("fresh and existing profiles default to the tray, with an explicit opt-out", () => {
+  assert.equal(keepsRunning(), true);
+  assert.equal(keepsRunning(true), true);
+  assert.equal(keepsRunning(false), false);
+});
+
+test("sign-in is opt-in, uses the same Win32 launch arguments and respects disabled startup items", async () => {
+  const writes = [];
+  let disabled = false;
+  const application = {
+    getLoginItemSettings(options) {
+      assert.deepEqual(options, { path: process.execPath, args: [loginFlag] });
+      const enabled = Boolean(writes.at(-1)?.openAtLogin);
+      return { openAtLogin: false, executableWillLaunchAtLogin: true, launchItems: [
+        { name: "Zebby", scope: "machine", enabled: true },
+        { name: "Other", scope: "user", enabled: true },
+        ...(enabled ? [{ name: "Zebby", scope: "user", enabled: !disabled }] : [])] };
+    },
+    setLoginItemSettings(item) { writes.push(item); }
+  };
+  const login = value => loginStartup(application, "win32", false, value);
+  assert.equal(await login(), false);
+  assert.equal(writes.length, 0);
+  assert.equal(await login(true), true);
+  assert.deepEqual(writes[0], { name: "Zebby", path: process.execPath, args: ["--zebby-login"], openAtLogin: true, enabled: true });
+  disabled = true;
+  assert.equal(await login(), false);
+  await assert.rejects(login(true), /Windows Settings/);
+  await assert.rejects(login("true"), /valid startup/);
+  assert.equal(writes.length, 1);
+  assert.equal(await login(false), false);
+});
+
+test("Mac reads actual login item approval and does not pass Windows flags", async () => {
+  const application = {
+    getLoginItemSettings: () => ({ openAtLogin: true, status: "requires-approval" }),
+    setLoginItemSettings: item => assert.deepEqual(item, { openAtLogin: true })
+  };
+  assert.equal(await loginStartup(application, "darwin", false), false);
+  await assert.rejects(loginStartup(application, "darwin", false, true), /Login Items/);
+  application.getLoginItemSettings = () => ({ openAtLogin: true, status: "enabled" });
+  assert.equal(await loginStartup(application, "darwin", false, true), true);
+});
+
+test("Store uses only its package startup task and reports Windows policy overrides", async () => {
+  const calls = [];
+  const login = (requested, state) => loginStartup({}, "win32", true, requested, async command => {
+    calls.push(command); return state;
+  });
+  assert.equal(await login(undefined, "Disabled"), false);
+  assert.equal(await login(true, "Enabled"), true);
+  assert.equal(await login(false, "Disabled"), false);
+  assert.deepEqual(calls, ["get", "enable", "disable"]);
+  await assert.rejects(login(true, "DisabledByUser"), /Windows Settings/);
+  await assert.rejects(login(false, "EnabledByPolicy"), /organization/);
+  await assert.rejects(login(undefined, ""), /could not read/);
+});
 
 test("Zebby migrates the profile, internal database path, logs, models, and encrypted settings without changing originals", async () => {
   const fixture = await mkdtemp(path.join(tmpdir(), "zebby-identity-"));

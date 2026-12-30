@@ -254,7 +254,7 @@ try {
   assert.match(ollamaCalls[0].messages[1].content, /Product strategy and customer research/);
   assert.match(ollamaCalls[1].messages[1].content, /Product strategy and customer discovery/);
   await nav.getByRole("button", { name: "Settings" }).click();
-  await openSettingsSection(page, "Appearance");
+  await openSettingsSection(page, "Preferences");
   await page.getByRole("radio", { name: "Dark" }).check();
   await page.locator('html[data-theme="dark"]').waitFor();
   await openSettingsSection(page, "Your data");
@@ -278,7 +278,7 @@ try {
   await page.waitForTimeout(220);
   await page.screenshot({ path: path.join(output, "applications-dark.png") });
   await nav.getByRole("button", { name: "Settings" }).click();
-  await openSettingsSection(page, "Appearance");
+  await openSettingsSection(page, "Preferences");
   await page.getByRole("radio", { name: "Light" }).check();
   await page.locator('html[data-theme="light"]').waitFor();
   await openSettingsSection(page, "Logs");

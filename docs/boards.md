@@ -38,7 +38,9 @@ Visual reading is available with the supported online models or an Ollama model 
 
 ## Email digest
 
-In **Settings > Boards**, turn on **Check all boards automatically**. Choose weekdays, every day, weekly or specific days. Checks start at 11 AM local time by default. Keep this computer awake with Zebby open and the right database selected. Minimized works.
+In **Settings > Boards**, turn on **Automatically check all boards**. Choose weekdays, every day, weekly or specific days. Checks start at 11 AM local time by default. Keep your computer awake with the right database selected.
+
+Closing the window keeps Zebby running in the system tray by default. Use the tray menu to open Zebby, check all boards or quit. On Mac, look in the menu bar. **Quit Zebby** stops scheduled checks. In **Settings > Preferences**, you can change the close behavior and turn on **Start Zebby when I sign in**.
 
 Enter your email address, choose **Send code**, then enter the six digits and choose **Verify and save**. The code expires in 10 minutes. You can change the time and days without another code.
 
