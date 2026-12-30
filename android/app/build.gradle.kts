@@ -10,8 +10,8 @@ android {
         applicationId = "com.desigrit.zebby"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "0.4.7"
+        versionCode = 15
+        versionName = "0.4.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "CREDITS_URL", "\"https://zebby-credits-9d5bde.westus2.cloudapp.azure.com\"")
     }

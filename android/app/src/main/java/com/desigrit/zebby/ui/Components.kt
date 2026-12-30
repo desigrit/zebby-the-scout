@@ -97,6 +97,7 @@ import java.time.format.DateTimeFormatter
         JobStatus.HeardBack -> Icons.Outlined.ChatBubbleOutline
         JobStatus.Interview -> Icons.Outlined.EventAvailable
         JobStatus.Rejected -> Icons.Outlined.RemoveCircleOutline
+        JobStatus.Declined -> Icons.Outlined.Block
         JobStatus.Offer -> Icons.Outlined.StarOutline
     }
     Icon(icon, null, Modifier.size(16.dp), tint = statusColor(status))
@@ -108,11 +109,33 @@ import java.time.format.DateTimeFormatter
     fun choose(status: JobStatus, stage: RejectionStage? = null) = onSelect(job.withStatus(status, stage))
     if(interviews) {
         DropdownMenuItem(text={Text("Interview scheduled")},leadingIcon={Icon(Icons.Outlined.ArrowBack,"Back to statuses")},onClick={interviews=false})
-        InterviewType.entries.forEach { type ->
-            DropdownMenuItem(text={Text(type.label)},onClick={onSelect(job.withStatus(JobStatus.Interview,interview=type))},
+        val custom = job.customInterviewType
+        var editing by remember(job.id) { mutableStateOf(false) }
+        InterviewType.entries.filter { it != InterviewType.Custom || custom.isNotBlank() }.forEach { type ->
+            DropdownMenuItem(text={Text(if (type == InterviewType.Custom) custom else type.label, maxLines=2, overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)},onClick={onSelect(job.withStatus(JobStatus.Interview,interview=type))},
                 trailingIcon={if(job.interviewType==type) Icon(Icons.Outlined.Check,"Selected")})
         }
         DropdownMenuItem(text={Text("Type unspecified")},onClick={choose(JobStatus.Interview)})
+        DropdownMenuItem(text = { Text(if (custom.isEmpty()) "Add custom type" else "Edit custom type",
+            color = MaterialTheme.colorScheme.primary) }, onClick = { editing = true })
+        if (editing) {
+            var name by remember(job.id) { mutableStateOf(custom) }
+            fun save(label: String) {
+                editing = false
+                onSelect(job.withCustomInterviewType(label))
+            }
+            AlertDialog(onDismissRequest = { editing = false }, title = { Text("Interview type") },
+                text = {
+                    Column {
+                        OutlinedTextField(name, { if (it.length <= 60 && '\n' !in it && '\r' !in it) name = it },
+                            singleLine = true, label = { Text("Name") })
+                        if (custom.isNotEmpty()) TextButton(onClick = { save("") }) {
+                            Text("Delete custom type", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }, confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { save(name) }) { Text("Save") } },
+                dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } })
+        }
     } else if (stages) {
         DropdownMenuItem(text = { Text("Rejected") }, leadingIcon = { Icon(Icons.Outlined.ArrowBack, "Back to statuses") },
             onClick = { stages = false })
@@ -168,6 +191,7 @@ fun shortDate(date:String):String=runCatching { LocalDate.parse(date).format(Dat
     JobStatus.HeardBack -> if(MaterialTheme.colorScheme.surface.luminance()<0.5f) Color(0xFFF0D7A7) else Color(0xFF855D1E)
     JobStatus.Interview -> MaterialTheme.colorScheme.tertiary
     JobStatus.Rejected -> MaterialTheme.colorScheme.error
+    JobStatus.Declined -> if(MaterialTheme.colorScheme.surface.luminance()<0.5f) Color(0xFFCEB8F1) else Color(0xFF765295)
     JobStatus.Offer -> if(MaterialTheme.colorScheme.surface.luminance()<0.5f) Color(0xFFA7CEFF) else Color(0xFF2868AA)
 }
 @Composable fun RunStatus(run:WorkInfo,onCancel:()->Unit) {

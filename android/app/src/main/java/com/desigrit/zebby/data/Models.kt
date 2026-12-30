@@ -18,12 +18,12 @@ fun canonicalUrl(value: String): String = runCatching {
 }.getOrDefault(value.trim().trimEnd('/'))
 
 enum class JobStatus(val label: String) {
-    Applied("Applied"), HeardBack("Heard back"), Interview("Interview scheduled"), Rejected("Rejected"), Offer("Offer received");
+    Applied("Applied"), HeardBack("Heard back"), Interview("Interview scheduled"), Rejected("Rejected"), Declined("Declined"), Offer("Offer received");
     companion object { fun of(value: String) = entries.firstOrNull { it.label == value } ?: Applied }
 }
 
 enum class InterviewType(val label:String) {
-    Recruiter("Recruiter screen"), PreLoop("Pre-loop"), FullLoop("Full loop")
+    Recruiter("Recruiter screen"), PreLoop("Pre-loop"), Assignment("Assignment"), FullLoop("Full loop"), Custom("Custom")
 }
 
 enum class RejectionStage(val label: String) {
@@ -44,10 +44,34 @@ data class Job(val plan: Boolean, val fields: Map<String, String>) {
     val rejectionStage get() = if (status == JobStatus.Rejected)
         RejectionStage.entries.find { it.label == this["rejection_stage"] } else null
     val interviewType get()=InterviewType.entries.find { status==JobStatus.Interview && it.label==this["interview_type"] }
-    val statusLabel get() = (rejectionStage?.label ?: interviewType?.label)?.let { status.label+" · "+it } ?: status.label
+    val customInterviewType get() = this["custom_interview_type"]
+    val interviewLabel get() = if (interviewType == InterviewType.Custom) customInterviewType else interviewType?.label
+    val statusLabel get() = (rejectionStage?.label ?: interviewLabel)?.let { status.label+" · "+it } ?: status.label
+    private fun priorStage() = when (status) {
+        JobStatus.Declined -> this["declined_from"].ifBlank { JobStatus.Applied.label }
+        JobStatus.Interview -> interviewType?.label ?: status.label
+        JobStatus.Rejected -> when (rejectionStage) {
+            RejectionStage.Recruiter -> InterviewType.Recruiter.label
+            RejectionStage.PreLoop -> InterviewType.PreLoop.label
+            RejectionStage.FullLoop -> InterviewType.FullLoop.label
+            else -> JobStatus.Applied.label
+        }
+        else -> status.label
+    }
+    fun withCustomInterviewType(text: String): Job {
+        val label = text.trim()
+        require(label.length <= 60 && label.none { it == '\r' || it == '\n' })
+        val next = with("custom_interview_type", label)
+        return when {
+            label.isEmpty() -> if (interviewType == InterviewType.Custom) next.with("interview_type", "") else next
+            customInterviewType.isNotEmpty() -> next
+            else -> next.withStatus(JobStatus.Interview, interview = InterviewType.Custom)
+        }
+    }
     fun withStatus(value: JobStatus, stage: RejectionStage? = null, interview:InterviewType?=null) =
         with("status", value.label).with("rejection_stage", if (value == JobStatus.Rejected) stage?.label.orEmpty() else "")
             .with("interview_type", if(value==JobStatus.Interview) interview?.label.orEmpty() else "")
+            .with("declined_from", if (value == JobStatus.Declined) priorStage() else "")
     fun with(key: String, value: String) = copy(fields = fields + (key to value))
     fun source() = listOf("listing_url", "company", "title", "team", "locations", descriptionKey, "current_overview", "resume_id").joinToString("\u0000") { this[it] }
     fun toJson(): String = JSONObject().put("plan", plan).put("fields", JSONObject(fields)).toString()

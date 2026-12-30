@@ -159,7 +159,8 @@ class MobileSyncTest {
     }
     @Test fun interviewStageRoundTripAndClear() {
         for(type in InterviewType.entries) {
-            store.save(job.withStatus(JobStatus.Interview,interview=type))
+            store.save(if (type == InterviewType.Custom) job.withCustomInterviewType("Pairing")
+                else job.withStatus(JobStatus.Interview, interview = type))
             assertEquals(type,store.all(false).single().interviewType)
         }
         store.save(job.withStatus(JobStatus.Offer))

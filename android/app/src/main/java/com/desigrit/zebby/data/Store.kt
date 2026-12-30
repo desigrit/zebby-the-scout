@@ -55,6 +55,21 @@ class Store(private val context: Context) {
                 if (jobChanged && job.plan) next = next.with("keyword_importance_json", "[]").with("theme_importance_json", "[]")
             }
             var known = columns(db, table(job.plan))
+            if (!job.plan) {
+                if (next.interviewType == InterviewType.Custom) require(next.customInterviewType.isNotBlank())
+                if (next.customInterviewType.isNotEmpty() && "custom_interview_type" !in known) {
+                    db.execSQL("ALTER TABLE applications ADD COLUMN custom_interview_type TEXT NOT NULL DEFAULT ''")
+                    known = known + "custom_interview_type"
+                }
+                if (next.status != JobStatus.Declined) next = next.with("declined_from", "")
+                else if ("declined_from" !in known) {
+                    db.execSQL("ALTER TABLE applications ADD COLUMN declined_from TEXT NOT NULL DEFAULT ''")
+                    db.execSQL("""CREATE TRIGGER IF NOT EXISTS clear_declined_from AFTER UPDATE OF status ON applications
+                        WHEN NEW.status <> 'Declined' AND NEW.declined_from <> ''
+                        BEGIN UPDATE applications SET declined_from = '' WHERE id = NEW.id; END;""")
+                    known = known + "declined_from"
+                }
+            }
             if (!job.plan && next["rejection_stage"].isNotEmpty()) {
                 if (next.status != JobStatus.Rejected) next = next.with("rejection_stage", "")
                 else {
@@ -84,7 +99,18 @@ class Store(private val context: Context) {
             val values = ContentValues().apply { next.fields.filterKeys { it in known }.forEach { (k, v) ->
                 if ((k == "match_strength" || k == "resume_id") && v.isBlank()) putNull(k) else put(k, v)
             } }
-            if (previous != null) db.update(table(job.plan), values, "id=?", arrayOf(job.id))
+            if (previous != null) {
+                // Older desktop databases clear stage details on a status transition.
+                val details = ContentValues()
+                if (!job.plan) for (name in listOf("interview_type", "rejection_stage", "declined_from")) {
+                    if (values.containsKey(name)) {
+                        details.put(name, next[name])
+                        values.remove(name)
+                    }
+                }
+                db.update(table(job.plan), values, "id=?", arrayOf(job.id))
+                if (details.size() > 0) db.update("applications", details, "id=?", arrayOf(job.id))
+            }
             else {
                 for (column in listOf("company", "title", "listing_url")) if (!values.containsKey(column)) values.put(column, "")
                 if (!values.containsKey("created_at")) values.put("created_at", now())
