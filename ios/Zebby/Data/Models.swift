@@ -5,6 +5,7 @@ enum JobStatus: String, CaseIterable, Hashable, Sendable {
     case heardBack = "Heard back"
     case interview = "Interview scheduled"
     case rejected = "Rejected"
+    case declined = "Declined"
     case offer = "Offer received"
 }
 
@@ -14,7 +15,7 @@ struct Recommendation: Hashable, Sendable {
 }
 
 struct Job: Identifiable, Hashable, Sendable {
-    static let interviewTypes = ["Recruiter screen", "Pre-loop", "Full loop"]
+    static let interviewTypes = ["Recruiter screen", "Pre-loop", "Assignment", "Full loop"]
     static let rejectionStages = [
         "After application", "After recruiter screen", "After pre-loop", "After full loop"
     ]
@@ -32,6 +33,8 @@ struct Job: Identifiable, Hashable, Sendable {
     var status: JobStatus = .applied
     var rejectionStage = ""
     var interviewType = ""
+    var customInterviewType = ""
+    var declinedFrom = ""
     var resumeID: String?
     var score: Int?
     var explanation = ""

@@ -3,13 +3,34 @@ import UniformTypeIdentifiers
 
 extension Job {
     var role: String { title.isEmpty ? (plan ? "Untitled plan" : "Untitled application") : title }
-    var stage: String { status == .interview && !interviewType.isEmpty ? interviewType : status.rawValue }
+    var stage: String {
+        guard status == .interview && !interviewType.isEmpty else { return status.rawValue }
+        return interviewType == "Custom" ? customInterviewType : interviewType
+    }
     var hasInput: Bool { !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && resumeID != nil }
 
     mutating func setStage(_ next: JobStatus, detail: String = "") {
+        if next != .declined { declinedFrom = "" }
+        else if status != .declined {
+            switch status {
+            case .interview: declinedFrom = interviewType.isEmpty ? status.rawValue : interviewType
+            case .rejected:
+                declinedFrom = ["After recruiter screen": "Recruiter screen", "After pre-loop": "Pre-loop",
+                                "After full loop": "Full loop"][rejectionStage] ?? JobStatus.applied.rawValue
+            default: declinedFrom = status.rawValue
+            }
+        }
         status = next
         interviewType = next == .interview ? detail : ""
         rejectionStage = next == .rejected ? detail : ""
+    }
+
+    mutating func setCustomInterview(_ text: String) {
+        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard name.utf16.count <= 60, name.rangeOfCharacter(from: .newlines) == nil else { return }
+        if name.isEmpty && interviewType == "Custom" { interviewType = "" }
+        if !name.isEmpty && customInterviewType.isEmpty { setStage(.interview, detail: "Custom") }
+        customInterviewType = name
     }
 
     mutating func fillGaps(from listing: Job) {

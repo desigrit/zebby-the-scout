@@ -9,6 +9,7 @@ const colors = {
   "Interview scheduled": "var(--activity-interview)",
   "Offer received": "var(--activity-offer, #397dbe)",
   Rejected: "var(--activity-rejected)",
+  Declined: "var(--activity-declined)",
 };
 
 type Branch = {
@@ -101,7 +102,7 @@ export default function ApplicationFlow({ applications, total }: { applications:
           const labelY = endpoint ? top + branch.height / 2 + 4 : top - 10;
           const muted = active && !isAncestor(active, branch) && !isAncestor(branch, active);
           const description = `${node.label}, ${node.count}${node.detail ? ", " + node.detail : ""}`;
-          return <g key={depth + node.label} className="flow-branch" role="img" aria-label={description} tabIndex={0}
+          return <g key={depth + ":" + parent?.node.label + ":" + node.label} className="flow-branch" role="img" aria-label={description} tabIndex={0}
             data-muted={muted || undefined} data-active={branch === active || undefined} color={colors[node.status]}
             onMouseEnter={() => setSelected(branch)} onMouseLeave={() => setSelected(undefined)}
             onFocus={() => setSelected(branch)} onBlur={() => setSelected(undefined)}>

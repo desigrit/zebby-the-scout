@@ -518,8 +518,8 @@ try {
     const pathname = new URL(route.request().url()).pathname;
     const method = route.request().method();
     let data;
-    if (pathname === "/api/application-chart") data = { rows: applications.map(({ appliedDate, status, matchStrength, interviewType, rejectionStage }) =>
-      ({ appliedDate, status, matchStrength, interviewType, rejectionStage })) };
+    if (pathname === "/api/application-chart") data = { rows: applications.map(({ appliedDate, status, matchStrength, interviewType, rejectionStage, declinedFrom }) =>
+      ({ appliedDate, status, matchStrength, interviewType, rejectionStage, declinedFrom })) };
     else if (pathname === "/api/applications") data = { applications };
     else if (pathname === "/api/locations/recent") data = { locations: parseLocations([...applications, ...plans]
       .map((item) => item.locations).join("; ")) };
@@ -1366,6 +1366,46 @@ try {
   const interviewStatus = table.getByRole('button', { name: /^Status for Product Manager at Meta,/ });
   await chooseStatus(interviewStatus, 'Interview scheduled', 'Recruiter screen');
   await interviewStatus.getByText('Recruiter screen', { exact: true }).waitFor();
+  await chooseStatus(interviewStatus, 'Interview scheduled', 'Assignment');
+  await interviewStatus.getByText('Assignment', { exact: true }).waitFor();
+  async function openInterviewMenu(trigger) {
+    await trigger.press('ArrowDown');
+    const branch = page.getByRole('menuitem', { name: 'Interview scheduled', exact: true });
+    await branch.focus();
+    await branch.press('ArrowRight');
+    const submenu = page.getByRole('menu', { name: 'Interview scheduled', exact: true });
+    await submenu.getByRole('menuitemradio').first().waitFor();
+    return submenu;
+  }
+  const interviewEditor = page.getByRole('dialog', { name: 'Interview type' });
+  const typeField = interviewEditor.getByRole('textbox');
+  let interviewMenu = await openInterviewMenu(interviewStatus);
+  assert.deepEqual(await interviewMenu.getByRole('menuitemradio').allTextContents(),
+    ['Recruiter screen', 'Pre-loop', 'Assignment', 'Full loop', 'Type unspecified']);
+  await interviewMenu.getByRole('menuitem', { name: 'Add custom type' }).press('Enter');
+  await typeField.fill('Portfolio review');
+  await typeField.press('Enter');
+  await interviewStatus.getByText('Portfolio review', { exact: true }).waitFor();
+  interviewMenu = await openInterviewMenu(firstStatus);
+  assert.equal(await interviewMenu.getByText('Portfolio review').count(), 0);
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Escape');
+  interviewMenu = await openInterviewMenu(interviewStatus);
+  await captureSettings('custom-interview.png', false);
+  await interviewMenu.getByRole('menuitem', { name: 'Edit custom type' }).press('Enter');
+  await typeField.fill('Team chat');
+  await interviewEditor.getByRole('button', { name: 'Save', exact: true }).click();
+  await interviewStatus.getByText('Team chat', { exact: true }).waitFor();
+  await chooseStatus(interviewStatus, 'Declined');
+  await interviewStatus.getByText('Declined', { exact: true }).waitFor();
+  assert.equal(applications.find(item => item.company === 'Meta' && item.status === 'Declined')?.declinedFrom, 'Custom');
+  await chooseStatus(interviewStatus, 'Interview scheduled', 'Team chat');
+  await interviewStatus.getByText('Team chat', { exact: true }).waitFor();
+  interviewMenu = await openInterviewMenu(interviewStatus);
+  await interviewMenu.getByRole('menuitem', { name: 'Edit custom type' }).press('Enter');
+  await interviewEditor.getByRole('button', { name: 'Delete custom type' }).click();
+  await interviewStatus.getByText('Team chat', { exact: true }).waitFor({ state: 'detached' });
+  assert.equal(await interviewStatus.getAttribute('data-status'), 'Interview scheduled');
   await chooseStatus(interviewStatus, 'Interview scheduled', 'Full loop');
   await interviewStatus.getByText('Full loop', { exact: true }).waitFor();
   await page.waitForFunction(() => !document.querySelector('.activity-day[data-date="2026-09-29"] .activity-segment[data-status="Applied"]'));

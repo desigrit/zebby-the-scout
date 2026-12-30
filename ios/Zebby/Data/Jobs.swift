@@ -35,6 +35,8 @@ private extension Dictionary where Key == String, Value == String {
                       appliedDate: day.date(from: value("applied_date")), status: status,
                       rejectionStage: status == .rejected ? value("rejection_stage") : "",
                       interviewType: status == .interview ? value("interview_type") : "",
+                      customInterviewType: value("custom_interview_type"),
+                      declinedFrom: status == .declined ? value("declined_from") : "",
                       resumeID: self["resume_id"], score: Int(value("match_strength")),
                       explanation: value("match_notes"), currentOverview: value("current_overview"),
                       overview: value("overview"), rationale: value("overview_rationale"),
@@ -130,9 +132,10 @@ extension Workspace {
             try db.run("INSERT OR REPLACE INTO workspace_preferences(key,value) VALUES('last_current_overview',?)", [job.currentOverview])
         } else {
             // Desktop's status-change triggers clear the previous detail first.
-            try db.run("UPDATE applications SET rejection_stage=?, interview_type=? WHERE id=?", [
+            try db.run("UPDATE applications SET rejection_stage=?, interview_type=?, custom_interview_type=?, declined_from=? WHERE id=?", [
                 job.status == .rejected ? job.rejectionStage : "",
-                job.status == .interview ? job.interviewType : "", job.id
+                job.status == .interview ? job.interviewType : "", job.customInterviewType,
+                job.status == .declined ? job.declinedFrom : "", job.id
             ])
         }
         guard let row = try db.rows(query, [job.id]).first else { throw WorkspaceError("Reopen this role to continue.") }

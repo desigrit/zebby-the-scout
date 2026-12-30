@@ -349,7 +349,7 @@ html:not([data-theme="dark"]) .company-logo img[data-background="dark"] { paddin
 .desktop-shell .status-select { padding-inline: 10px 7px; }
 .desktop-shell .status-select[data-staged] { height: 38px; }
 .status-selection { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-.status-selection small { font-size: 10px; font-weight: 450; }
+.status-selection small { font-size: 10px; font-weight: 450; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .status-select svg, .status-field svg, .status-menu-item svg { flex: none; }
 .status-field { width: 100%; min-height: 37px; padding: 5px 10px 5px 12px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; }
 .status-field .status-selection { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
@@ -359,6 +359,20 @@ html:not([data-theme="dark"]) .company-logo img[data-background="dark"] { paddin
 .status-menu-item[data-highlighted], .status-menu-item[data-state="open"] { color: var(--ink); background: var(--surface-hover); }
 .status-menu-item > span { display: inline-flex; color: var(--accent); }
 .status-menu-separator { margin: 3px 6px; height: 1px; background: var(--line); }
+.status-menu-item { max-width: 260px; overflow-wrap: anywhere; }
+.custom-interview-action { justify-content: flex-start; gap: 6px; color: var(--accent); }
+.interview-editor {
+  margin: auto; width: min(390px, calc(100vw - 32px)); padding: 22px; border: none; border-radius: 14px;
+  background: var(--paper); color: var(--ink); box-shadow: 0 16px 48px #0003;
+}
+.interview-editor::backdrop { background: rgb(24 20 18 / 25%); }
+.interview-editor label { display: grid; gap: 8px; font-size: 14px; font-weight: 600; }
+.interview-editor label:focus-within { color: var(--accent); }
+.interview-editor input { width: 100%; padding: 10px; color: var(--ink); font-weight: 400; font-size: 14px;
+  border: none; outline: none; border-radius: 6px; background: var(--surface-hover); caret-color: var(--accent); }
+.interview-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.interview-delete { margin-right: auto; border: none; background: none; padding: 0; color: var(--danger-ink); font-size: 12px; }
+.interview-delete:hover { text-decoration: underline; }
 @media (forced-colors: active) { .status-menu { border: 1px solid CanvasText; } .status-menu-item[data-highlighted] { outline: 1px solid Highlight; } }
 .desktop-shell .status-select:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; box-shadow: none; }
 .application-row-metrics .match-control { flex: none; width: 104px; justify-content: flex-start; }
@@ -1040,6 +1054,8 @@ html[data-theme="dark"] .button-secondary { background: var(--field); }
 html[data-theme="dark"] .status-select[data-status="Heard back"] { color: #f0d7a7; background: #55472b; }
 html[data-theme="dark"] .status-select[data-status="Interview scheduled"] { color: #b9e3c4; background: #2d4a38; }
 html[data-theme="dark"] .status-select[data-status="Rejected"] { color: #f1beb3; background: #513832; }
+html[data-theme="dark"] .status-select[data-status="Declined"] { color: #e2c3f6; background: #47354e; }
+html[data-theme="dark"] .application-activity { --activity-declined: #bea3d6; }
 html[data-theme="dark"] .status-select[data-status="Offer received"] { color: #b2d7ff; background: #283e57; }
 html[data-theme="dark"] .form-error { background: #4c302a; color: #f5b3a6; }
 html[data-theme="dark"] .notice { background: transparent; color: var(--ink-soft); }

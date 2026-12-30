@@ -261,9 +261,36 @@ private struct RoleRow: View {
     }
 }
 
+struct InterviewEditor: ViewModifier {
+    @Binding var showing: Bool
+    let job: Job
+    let save: (Job) -> Void
+    @State private var name = ""
+
+    func body(content: Content) -> some View {
+        content.onChange(of: showing) { _, open in if open { name = job.customInterviewType } }
+            .alert("Interview type", isPresented: $showing) {
+                TextField("Name", text: $name)
+                Button("Save") { apply(name) }
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.utf16.count > 60)
+                if !job.customInterviewType.isEmpty {
+                    Button("Delete custom type", role: .destructive) { apply("") }
+                }
+                Button("Cancel", role: .cancel) {}
+            }
+    }
+
+    private func apply(_ text: String) {
+        var updated = job
+        updated.setCustomInterview(text)
+        save(updated)
+    }
+}
+
 struct StatusMenu: View {
     let job: Job
     @Environment(Ledger.self) private var ledger
+    @State private var editingType = false
 
     var body: some View {
         Menu {
@@ -273,6 +300,13 @@ struct StatusMenu: View {
                         Button(status.rawValue) { change(status) }
                         ForEach(status == .interview ? Job.interviewTypes : Job.rejectionStages, id: \.self) { detail in
                             Button(detail) { change(status, detail) }
+                        }
+                        if status == .interview {
+                            if !job.customInterviewType.isEmpty {
+                                Button(job.customInterviewType) { change(.interview, "Custom") }
+                            }
+                            Divider()
+                            Button(job.customInterviewType.isEmpty ? "Add custom type" : "Edit custom type") { editingType = true }
                         }
                     } label: { Label(status.rawValue, systemImage: status.symbol) }
                 } else {
@@ -289,6 +323,9 @@ struct StatusMenu: View {
         }
         .buttonStyle(.borderless).disabled(ledger.matching[job.id] != nil)
         .accessibilityLabel("Status, \(job.stage)").accessibilityHint("Change application status")
+        .modifier(InterviewEditor(showing: $editingType, job: job) { updated in
+            do { try ledger.save(updated) } catch { ledger.error = error.localizedDescription }
+        })
     }
 
     private func change(_ status: JobStatus, _ detail: String = "") {

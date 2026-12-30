@@ -148,6 +148,7 @@ try {
     assert.equal(await exists(firstDatabase), false);
     const welcome = page.getByRole("main", { name: "Welcome", exact: true });
     await welcome.getByRole("heading", { name: "Your search, in one place.", exact: true }).waitFor();
+    await page.screenshot({ path: path.join(output, "welcome-windows.png"), animations: "disabled" });
     await app.evaluate(({ dialog }) => { dialog.showSaveDialog = async () => ({ canceled: true }); });
     await welcome.getByRole("button", { name: "Create database", exact: true }).click();
     assert.equal((await page.evaluate(() => window.desktop.state())).filePath, "");
@@ -155,6 +156,7 @@ try {
     await app.evaluate(({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }); }, firstDatabase);
     await welcome.getByRole("button", { name: "Create database", exact: true }).click();
     await page.getByRole("main", { name: "Plan", exact: true }).waitFor();
+    await page.screenshot({ path: path.join(output, "plan-empty.png"), animations: "disabled" });
     initial = await page.evaluate(() => window.desktop.state());
     checks.push("First launch shows Welcome; cancelling preserves it and Create database explicitly starts the workspace.");
     assert.equal(initial.filePath.toLowerCase(), path.join(native.documents, "Zebby", "Zebby Applications.sqlite").toLowerCase());
@@ -166,6 +168,14 @@ try {
     assert.equal(firstBoards.filePath, path.join(path.dirname(firstDatabase), "Zebby Applications-boards.sqlite"));
     assert.equal(firstBoards.error, "");
     assert.equal(await exists(firstBoards.filePath), true);
+    await nav.getByRole("button", { name: "Applications", exact: true }).click();
+    await page.getByRole("heading", { name: "No applications yet" }).waitFor();
+    await page.screenshot({ path: path.join(output, "applications-empty.png"), animations: "disabled" });
+    await nav.getByRole("button", { name: /^Boards\b/ }).click();
+    await page.getByRole("main", { name: "Boards", exact: true }).getByRole("button", { name: /Add your first board/ }).waitFor();
+    await page.screenshot({ path: path.join(output, "boards-empty.png"), animations: "disabled" });
+    await nav.getByRole("button", { name: "Plan", exact: true }).click();
+    await page.getByRole("main", { name: "Plan", exact: true }).waitFor();
     const recovery = path.join(native.home, "Zebby", "Recovery");
     assert.equal(inside(packageRoot, recovery), false);
     assert.equal(await exists(path.join(recovery, "working")), true);

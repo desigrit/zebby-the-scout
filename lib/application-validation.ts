@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { APPLICATION_STATUSES, INTERVIEW_TYPES, MAX_APPLICATION_NOTES_CHARS, REJECTION_STAGES } from "./application-types";
+import { APPLICATION_STATUSES, STORED_INTERVIEW_TYPES, CUSTOM_INTERVIEW_LIMIT, DECLINE_ORIGINS, MAX_APPLICATION_NOTES_CHARS, REJECTION_STAGES } from "./application-types";
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   const date = new Date(`${value}T12:00:00Z`);
@@ -27,6 +27,8 @@ export const applicationInputSchema = z.object({
   matchStrength: z.number().int().min(0).max(100).nullable().default(null),
   resumeId: z.union([z.literal(""), z.string().uuid()]).default(""),
   status: z.enum(APPLICATION_STATUSES).default("Applied"),
-  interviewType: z.enum(INTERVIEW_TYPES).nullable().optional(),
+  interviewType: z.enum(STORED_INTERVIEW_TYPES).nullable().optional(),
+  customInterviewType: z.string().trim().min(1).max(CUSTOM_INTERVIEW_LIMIT).regex(/^[^\r\n\t]+$/).nullable().optional(),
+  declinedFrom: z.enum(DECLINE_ORIGINS).nullable().optional(),
   rejectionStage: z.enum(REJECTION_STAGES).nullable().optional(),
 });

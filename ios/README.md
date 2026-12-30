@@ -4,7 +4,7 @@ Keep a shortlist, work on your resume and follow applications from first contact
 
 ## Run the preview
 
-Download [Zebby-Simulator.zip](https://github.com/desigrit/zebby-the-scout/releases/download/ios-v0.1.2/Zebby-Simulator.zip) to try Zebby without an iPhone.
+Download [Zebby-Simulator.zip](https://github.com/desigrit/zebby-the-scout/releases/download/ios-v0.1.3/Zebby-Simulator.zip) to try Zebby without an iPhone.
 
 - **Mac with Apple silicon**. Open Xcode 26, install the iOS simulator runtime in Settings > Components and choose Xcode > Open Developer Tool > Simulator. Start an iPhone or iPad, unzip the download and drag `Zebby.app` onto the simulated device.
 - **Windows**. In a browser, upload the intact ZIP to [Appetize](https://appetize.io/upload), choose an iPhone running iOS 17 or later and press Play. [Supported build format](https://docs.appetize.io/platform/app-management/uploading-apps/ios).

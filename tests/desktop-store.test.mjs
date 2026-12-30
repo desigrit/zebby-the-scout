@@ -23,7 +23,7 @@ test("interview types and rejection stages survive older clients and clear on a 
     const rejected = { company: "Example", status: "Rejected", matchStrength: 82 };
     const legacy = await store.saveApplication(rejected);
     const [preview] = store.applicationChart();
-    assert.deepEqual(Object.keys(preview).sort(), ["appliedDate", "interviewType", "matchStrength", "rejectionStage", "status"]);
+    assert.deepEqual(Object.keys(preview).sort(), ["appliedDate", "declinedFrom", "interviewType", "matchStrength", "rejectionStage", "status"]);
     assert.equal(preview.status, "Rejected");
     assert.equal(preview.matchStrength, 82);
     assert.deepEqual(activity, [true, false], "reads do not start a write indicator");
@@ -31,12 +31,37 @@ test("interview types and rejection stages survive older clients and clear on a 
     const scheduled = { company: "Example", status: "Interview scheduled" };
     const interview = await store.saveApplication(scheduled);
     assert.equal(interview.interviewType, null);
-    for (const interviewType of ["Recruiter screen", "Pre-loop", "Full loop"]) {
+    for (const interviewType of ["Recruiter screen", "Pre-loop", "Assignment", "Full loop"]) {
       const updated = await store.saveApplication({ ...scheduled, interviewType }, interview.id);
       assert.equal(updated.interviewType, interviewType);
       assert.equal(updated.status, "Interview scheduled");
     }
     assert.equal((await store.saveApplication(scheduled, interview.id)).interviewType, "Full loop");
+    const custom = { ...scheduled, interviewType: "Custom", customInterviewType: "  Portfolio review  " };
+    const row = await store.saveApplication(custom);
+    assert.equal(row.customInterviewType, "Portfolio review");
+    assert.equal(store.listApplications().find(item => item.id === interview.id).customInterviewType, null);
+    for (const label of [" ", "x".repeat(61), "A\nB"]) {
+      await assert.rejects(store.saveApplication({ ...custom, customInterviewType: label }, row.id), /custom interview type/i);
+    }
+    await store.saveApplication({ ...custom, customInterviewType: "Panel" }, row.id);
+    const decline = { company: "Example", status: "Declined" };
+    assert.equal((await store.saveApplication(decline, row.id)).declinedFrom, "Custom");
+    await store.open(file);
+    const again = await store.saveApplication(decline, row.id);
+    assert.equal(again.declinedFrom, "Custom");
+    assert.equal(again.customInterviewType, "Panel");
+    assert.ok(store.applicationChart().some(item => item.status === "Declined" && item.declinedFrom === "Custom"));
+    assert.equal((await store.saveApplication({ ...scheduled, interviewType: "Custom" }, row.id)).declinedFrom, null);
+    const cleared = await store.saveApplication({ ...scheduled, interviewType: null, customInterviewType: null }, row.id);
+    assert.equal(cleared.status, "Interview scheduled");
+    assert.equal(cleared.customInterviewType, null);
+    assert.equal(cleared.interviewType, null);
+    for (const stage of ["Applied", "Heard back", "Assignment", "Offer received"]) {
+      await store.saveApplication(stage === "Assignment" ? { ...scheduled, interviewType: stage } : { company: "Example", status: stage }, row.id);
+      assert.equal((await store.saveApplication(decline, row.id)).declinedFrom, stage);
+    }
+    await store.deleteApplication(row.id);
     await assert.rejects(store.saveApplication({ ...scheduled, interviewType: "Unknown" }, interview.id), /interview type/);
     assert.equal(activity.at(-1), false, "rollback releases the write indicator");
     const stages = ["After application", "After recruiter screen", "After pre-loop", "After full loop"];

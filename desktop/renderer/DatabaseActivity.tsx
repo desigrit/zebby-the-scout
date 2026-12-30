@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import type { Application } from "../../lib/application-types";
 
-export type ChartRow = Pick<Application, "appliedDate" | "status" | "matchStrength" | "interviewType" | "rejectionStage">;
+export type ChartRow = Pick<Application, "appliedDate" | "status" | "matchStrength" | "interviewType" | "rejectionStage" | "declinedFrom">;
 
 // Warm only chart inputs, never resume or job text. Scope them to this opening
 // of the workspace, even if the user reopens the very same file.
