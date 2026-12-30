@@ -181,6 +181,12 @@ try {
     assert.equal(updates.available, null); assert.equal(updates.checkedAt, ""); assert.equal(updates.download.phase, "idle");
     await nav.getByRole("button", { name: "Settings", exact: true }).click();
     await openSettingsSection(page, "Preferences");
+    const startupTask = await app.evaluate(async () => {
+      const run = process.getBuiltinModule("node:util").promisify(process.getBuiltinModule("node:child_process").execFile);
+      const helper = process.getBuiltinModule("node:path").join(process.resourcesPath, "ZebbyStartup.exe");
+      return (await run(helper, ["get"], { windowsHide: true, timeout: 10000 })).stdout.trim();
+    });
+    assert.equal(startupTask, "Disabled");
     const login = page.getByRole("switch", { name: "Start Zebby when I sign in" });
     await page.locator('.startup-options [role="switch"]:last-of-type:enabled').waitFor();
     assert.equal(await login.isChecked(), false);

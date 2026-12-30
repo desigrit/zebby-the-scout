@@ -5,7 +5,7 @@ import type { AccentColor } from "./accent-colors";
 // notes, and the credit, account and file pickers.
 let windowContext = { tab: "plan", section: "data", dirty: false };
 ipcRenderer.on("desktop:release-if-idle", (_event, generation: number) => {
-  if (windowContext.dirty || document.querySelector('dialog[open], [aria-modal="true"]')) return;
+  if (windowContext.dirty || document.querySelector('dialog[open], [aria-modal="true"], [data-keep-draft]')) return;
   ipcRenderer.send("desktop:release-window", generation, windowContext.tab, windowContext.section);
 });
 

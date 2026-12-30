@@ -37,6 +37,16 @@ try {
   let page = await instance.firstWindow();
   await preferences(page);
   assert.equal(await setting(page).isChecked(), true);
+  if (process.platform === "win32") {
+    // Exercise the actual registry-backed API on a disposable runner.
+    assert.equal(await page.evaluate(() => window.desktop.loginStartup()), false);
+    try {
+      assert.equal(await page.evaluate(() => window.desktop.loginStartup(true)), true);
+      assert.equal(await page.evaluate(() => window.desktop.loginStartup()), true);
+    } finally {
+      assert.equal(await page.evaluate(() => window.desktop.loginStartup(false)), false);
+    }
+  }
   // Capture the actual menu supplied to Electron when re-enabling the tray.
   await instance.evaluate(({ Tray }) => {
     const original = Tray.prototype.setContextMenu;

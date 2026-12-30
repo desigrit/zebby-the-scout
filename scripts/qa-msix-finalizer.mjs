@@ -130,6 +130,7 @@ try {
     const archive = await JSZip.loadAsync(bytes);
     assert.equal(archive.file("AppxSignature.p7x"), null);
     assert.ok(archive.file("resources.pri"));
+    assert.ok(archive.file("app/resources/ZebbyStartup.exe"), "The re-finalized payload must include its startup helper");
     const manifestText = await archive.file("AppxManifest.xml").async("string");
     const manifest = load(manifestText, { xmlMode: true });
     const declaration = manifest("Package > Identity");

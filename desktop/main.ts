@@ -666,7 +666,9 @@ async function handleApi(request: Request, pathname: string): Promise<Response> 
   }
 }
 
+let protocolRegistered = false;
 function registerProtocol() {
+  if (protocolRegistered) return;
   protocol.handle("tracker", async (request) => {
     const url = new URL(request.url);
     if (url.host !== "app") return new Response("Not found", { status: 404 });
@@ -682,6 +684,7 @@ function registerProtocol() {
       headers: { "Content-Type": mime[path.extname(target)] || "application/octet-stream", "X-Content-Type-Options": "nosniff" },
     });
   });
+  protocolRegistered = true;
 }
 
 function registerIpc() {
@@ -1206,6 +1209,8 @@ function openWindow() {
 }
 
 function createWindow() {
+  // Accessing the default session prewarms a renderer. Defer it until a window is requested.
+  registerProtocol();
   const workArea = screen.getPrimaryDisplay().workAreaSize;
   mainWindow = new BrowserWindow({
     show: !(process.env.PM_TRACKER_TEST_USER_DATA && process.env.PM_TRACKER_TEST_HIDE_WINDOW),
@@ -1397,7 +1402,6 @@ else {
       workerPath: path.join(appRoot, "local-runtime-worker.cjs") });
     if (!storeEdition) selfUpdater = new SelfUpdater({ folder: path.join(path.dirname(modelsFolder), "Updates"), platform: process.platform,
       executable: app.getPath("exe"), onChange: (download) => updates.setDownload(download) });
-    registerProtocol();
     registerIpc();
     createMenu();
     initialized = true;

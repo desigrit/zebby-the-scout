@@ -59,6 +59,18 @@ async function sdkDirectory() {
   throw new Error("Install the Windows 10/11 SDK, including MakeAppx and MakePri, or pass --sdk.");
 }
 
+const sdk = await sdkDirectory();
+const makeappx = path.join(sdk, "makeappx.exe"), makepri = path.join(sdk, "makepri.exe");
+const work = path.join(repo, "work/msix/staging"); await mkdir(work, { recursive: true });
+const buildRoot = await mkdtemp(path.join(work, "package-"));
+// The package owns its Windows startup task. Compile one AnyCPU helper for both payloads.
+const framework = path.join(process.env.WINDIR, "Microsoft.NET", "Framework64", "v4.0.30319");
+const metadata = path.resolve(sdk, "../../..", "UnionMetadata", path.basename(path.dirname(sdk)), "Windows.winmd");
+const startup = path.join(buildRoot, "ZebbyStartup.exe");
+await run(path.join(framework, "csc.exe"), ["/nologo", "/target:exe", "/platform:anycpu", "/optimize+",
+  "/out:" + startup, "/r:" + metadata, "/r:" + path.join(framework, "System.Runtime.WindowsRuntime.dll"),
+  "/r:" + path.join(framework, "System.Runtime.dll"), path.join(repo, "build", "ZebbyStartup.cs")], "Compile startup preference");
+
 if (!values["reuse-payloads"]) {
   await run(process.execPath, ["scripts/build-desktop.mjs"], "Compile Store edition");
   for (const arch of architectures) {
@@ -69,6 +81,7 @@ if (!values["reuse-payloads"]) {
     // silently mixed with a different executable or renderer revision.
     const destination = await mkdtemp(path.join(payloads, `${arch}-`));
     await cp(source, destination, { recursive: true });
+    await cp(startup, path.join(destination, "resources", "ZebbyStartup.exe"));
     assertPayloadArchitecture(await readFile(path.join(destination, "Zebby.exe")), arch, "Zebby.exe");
     await writeFile(path.join(payloads, `${arch}.json`), JSON.stringify({ version, architecture: arch,
       folder: path.basename(destination), asarSha256: createHash("sha256").update(await readFile(path.join(destination, "resources", "app.asar"))).digest("hex") }, null, 2));
@@ -82,17 +95,6 @@ if (values["prepare-only"]) {
   process.exit(0);
 }
 
-const sdk = await sdkDirectory();
-const makeappx = path.join(sdk, "makeappx.exe"), makepri = path.join(sdk, "makepri.exe");
-const work = path.join(repo, "work/msix/staging"); await mkdir(work, { recursive: true });
-const buildRoot = await mkdtemp(path.join(work, "package-"));
-// The package owns its Windows startup task. Compile one AnyCPU helper for both payloads.
-const framework = path.join(process.env.WINDIR, "Microsoft.NET", "Framework64", "v4.0.30319");
-const metadata = path.resolve(sdk, "../../..", "UnionMetadata", path.basename(path.dirname(sdk)), "Windows.winmd");
-const startup = path.join(buildRoot, "ZebbyStartup.exe");
-await run(path.join(framework, "csc.exe"), ["/nologo", "/target:exe", "/platform:anycpu", "/optimize+",
-  "/out:" + startup, "/r:" + metadata, "/r:" + path.join(framework, "System.Runtime.WindowsRuntime.dll"),
-  "/r:" + path.join(framework, "System.Runtime.dll"), path.join(repo, "build", "ZebbyStartup.cs")], "Compile startup preference");
 const packageFolder = path.join(output, "Packages", "Individual architectures");
 await mkdir(packageFolder, { recursive: true });
 const generated = [];
@@ -126,7 +128,7 @@ for (const arch of architectures) {
   assertPayloadArchitecture(await readFile(path.join(payload, "Zebby.exe")), arch, "Zebby.exe");
   const stage = path.join(buildRoot, arch); await mkdir(stage);
   await cp(payload, path.join(stage, "app"), { recursive: true });
-  await cp(startup, path.join(stage, "app/resources/ZebbyStartup.exe"));
+  await stat(path.join(stage, "app/resources/ZebbyStartup.exe"));
   await writeFile(path.join(stage, "app/resources/store-identity.json"), JSON.stringify({ ...identity, version, architecture: arch, distributionChannel: "store" }, null, 2));
   const runtime = JSON.parse(await readFile(path.join(stage, "app/resources/local-runtime/runtime.json"), "utf8"));
   assertPayloadArchitecture(await readFile(path.join(stage, "app/resources/local-runtime", runtime.executable)), arch, "llama-server");

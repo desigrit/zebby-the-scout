@@ -104,7 +104,7 @@ export default function BoardDigestSettings() {
         <Info size={15} strokeWidth={1.7} aria-hidden="true" />
       </BoardTooltipButton>
     </div>
-    <form className="settings-content digest-settings" onSubmit={submit}>
+    <form className="settings-content digest-settings" onSubmit={submit} data-keep-draft={changed || undefined}>
       <SettingsSwitch checked={draft.enabled} disabled={busy} controls="digest-options" onChange={toggle}>Automatically check all boards</SettingsSwitch>
       <fieldset id="digest-options" hidden={!draft.enabled} disabled={busy || !draft.enabled}>
         <div className="digest-grid">
