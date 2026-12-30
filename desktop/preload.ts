@@ -1,6 +1,14 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { AccentColor } from "./accent-colors";
 
+// Ask the live renderer before releasing it. Dialogs include application drafts,
+// notes, and the credit, account and file pickers.
+let windowContext = { tab: "plan", section: "data", dirty: false };
+ipcRenderer.on("desktop:release-if-idle", (_event, generation: number) => {
+  if (windowContext.dirty || document.querySelector('dialog[open], [aria-modal="true"]')) return;
+  ipcRenderer.send("desktop:release-window", generation, windowContext.tab, windowContext.section);
+});
+
 contextBridge.exposeInMainWorld("desktop", {
     connectChatGPT: (account?: string) => ipcRenderer.invoke("chatgpt:connect", account),
     cancelChatGPTConnect: () => ipcRenderer.invoke("chatgpt:cancel-connect"),
@@ -95,6 +103,9 @@ contextBridge.exposeInMainWorld("desktop", {
   deleteLocalModel: (id: string) => ipcRenderer.invoke("desktop:delete-local-model", id),
   openModelFolder: () => ipcRenderer.invoke("desktop:open-model-folder"),
   setAppearance: (value: "auto" | "dark" | "light") => ipcRenderer.invoke("desktop:set-appearance", value),
+  setKeepInTray: (value: boolean) => ipcRenderer.invoke("desktop:set-keep-in-tray", value),
+  loginStartup: (value?: boolean) => ipcRenderer.invoke("desktop:login-startup", value),
+  setWindowContext: (tab: string, section: string, dirty: boolean) => { windowContext = { tab, section, dirty }; },
   setAccentColor: (value: AccentColor) => ipcRenderer.invoke("desktop:set-accent-color", value),
   setSidebarCollapsed: (value: boolean) => ipcRenderer.invoke("desktop:set-sidebar-collapsed", value),
   openLogs: () => ipcRenderer.invoke("desktop:open-logs"),

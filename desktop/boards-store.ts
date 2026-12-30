@@ -316,6 +316,7 @@ export class BoardsStore {
     });
     this.queue = run.catch(() => undefined); return run;
   }
+  hasBoards() { return Boolean(this.db?.prepare("SELECT 1 FROM boards LIMIT 1").get()); }
   list(): Board[] {
     if (!this.db) return [];
     return (this.db.prepare(`SELECT b.*, (SELECT COUNT(*) FROM board_jobs j WHERE j.board_id=b.id AND j.revision=b.revision

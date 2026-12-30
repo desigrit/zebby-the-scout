@@ -171,6 +171,9 @@ jobs:
       - run: npm run test:chatgpt
       - run: npx tsc --noEmit
       - run: npm run desktop:build
+      - name: Verify tray lifecycle and measure idle memory on Mac
+        if: runner.os == 'macOS'
+        run: node scripts/qa-tray.mjs
       - run: npm run test:resume-files
       - run: node node_modules/playwright-core/cli.js install chromium
       - run: npm run test:renderer

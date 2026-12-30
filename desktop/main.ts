@@ -1,7 +1,8 @@
 import { planInstructions, planSchema, matchInstructions, matchSchema } from "./analysis-contracts";
 import { CHATGPT_USAGE_URL } from "../shared/chatgpt-plan";
 import type { ChatGPTService } from "./chatgpt/chatgpt-service";
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, powerMonitor, protocol, safeStorage, screen, shell } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, nativeTheme, powerMonitor, protocol, safeStorage, screen, shell, Tray } from "electron";
+import { keepsRunning, loginFlag, loginStartup } from "./launch-preferences";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fetchJobPosting } from "../lib/job-fetch";
@@ -100,7 +101,7 @@ const analysisRequests = new AnalysisRequests((progress) => {
 const updates = new ReleaseUpdates({ version: app.getVersion(), platform: process.platform, arch: process.arch, channel: distributionChannel,
   onChange: (value) => mainWindow?.webContents.send("desktop:updates-changed", value),
   onError: (error) => logDiagnostic("Could not check for updates", error) });
-let settings: { databasePath?: string; encryptedApiKey?: string; appearance?: Appearance; accentColor?: AccentColor; sidebarCollapsed?: boolean;
+let settings: { databasePath?: string; encryptedApiKey?: string; appearance?: Appearance; accentColor?: AccentColor; sidebarCollapsed?: boolean; keepInTray?: boolean;
   analysisProvider?: AnalysisProvider; ollamaUrl?: string; ollamaModel?: string; builtInModelId?: string;
   encryptedAnthropicKey?: string; encryptedCreditSession?: string; openaiModel?: string; anthropicModel?: string; creditModel?: string;
   thinkingLevels?: ThinkingPreferences;
@@ -236,6 +237,7 @@ function state() {
     totalMemory: totalmem(), availableMemory: freemem(),
     canSaveApiKey: safeStorage.isEncryptionAvailable(),
     appearance: settings.appearance || "auto", sidebarCollapsed: settings.sidebarCollapsed === true,
+    keepInTray: keepsRunning(settings.keepInTray),
     accentColor: settings.accentColor ?? DEFAULT_ACCENT,
     logsPath: logsPath(),
     platform: process.platform,
@@ -659,6 +661,7 @@ async function handleApi(request: Request, pathname: string): Promise<Response> 
     return jsonError(message, /changed outside|changed while/.test(message) ? 409 : 400);
   } finally {
     activeApiRequests--;
+    scheduleRelease();
     if (method !== "GET") logEvent(`Request finished (${method} ${pathname}, ${Date.now() - started} ms)`);
   }
 }
@@ -709,6 +712,7 @@ function registerIpc() {
       }
       finally {
         if (changing) activeSettingsRequests--;
+        if (changing) { refreshTray(); scheduleRelease(); }
         if (trace) logEvent(`Setting request finished (${channel}, ${Date.now() - started} ms)`);
       }
     });
@@ -948,6 +952,28 @@ function registerIpc() {
   });
   handle("desktop:choose-database", (_event, kind: "open" | "create") => chooseDatabase(kind));
   handle("desktop:retry-sync", () => store.retrySync());
+  handle("desktop:login-startup", (_event, value?: boolean) => loginStartup(app, process.platform, storeEdition, value));
+  handle("desktop:set-keep-in-tray", async (_event, value: boolean) => {
+    if (typeof value !== "boolean") throw new Error("Choose a valid closing action.");
+    if (value && !ensureTray()) throw new Error("Zebby couldn’t create the system tray icon.");
+    try { await persistSettings({ keepInTray: value }); }
+    finally {
+      if (!keepsRunning(settings.keepInTray)) {
+        if (background) openWindow();
+        removeTray();
+      }
+    }
+    return state();
+  });
+  ipcMain.on("desktop:release-window", (event, generation, tab, section) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents || generation !== windowGeneration ||
+        !canReleaseWindow() || mainWindow.isVisible()) return;
+    if (typeof tab === "string" && typeof section === "string" && /^[a-z]{1,16}$/.test(tab) && /^[a-z]{1,16}$/.test(section))
+      lastLocation = "#" + tab + "/" + section;
+    lastBounds = mainWindow.getNormalBounds();
+    lastMaximized = mainWindow.isMaximized();
+    mainWindow.destroy();
+  });
   handle("desktop:set-appearance", async (_event, value: Appearance) => {
     if (value !== "auto" && value !== "dark" && value !== "light") throw new Error("Choose an appearance option.");
     settings.appearance = value;
@@ -1077,11 +1103,116 @@ function updateWindowAppearance() {
   }
 }
 
+let tray: Tray | null = null;
+let trayStatus = "";
+let background = false;
+let initialized = false;
+let sessionEnding = false;
+let windowGeneration = 0;
+let lastLocation = "";
+let lastBounds: Electron.Rectangle | undefined;
+let lastMaximized = false;
+let releaseTimer: ReturnType<typeof setTimeout> | undefined;
+
+function canReleaseWindow() {
+  return background && !shuttingDown && !installingUpdate && !switchingWorkspace &&
+    !activeApiRequests && !activeSettingsRequests && !analysisRequests.busy && !databaseWrites;
+}
+
+// Board checks and email delivery run in the main process. Drop the Chromium
+// renderer between visits, and keep the model only while work needs it.
+function scheduleRelease() {
+  if (!background || shuttingDown || installingUpdate || (!mainWindow && !modelEngine?.modelId)) return;
+  clearTimeout(releaseTimer);
+  releaseTimer = setTimeout(() => {
+    if (!canReleaseWindow()) return;
+    if (modelEngine?.modelId && !modelEngine.busy && !boards.busy)
+      void modelEngine.stop().catch(error => logDiagnostic("Could not unload the background model", error));
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoadingMainFrame())
+      mainWindow.webContents.send("desktop:release-if-idle", windowGeneration);
+  }, 750);
+  releaseTimer.unref();
+}
+
+function boardCheckAvailable() {
+  return !shuttingDown && !installingUpdate && !switchingWorkspace && !activeSettingsRequests &&
+    !analysisRequests.busy && !boards.busy && !digest.status.running && !boardsStore.status.dirty &&
+    !boardsStore.status.fileMissing && Boolean(boardsStore.status.filePath) && boardsStore.hasBoards();
+}
+
+function checkFromTray() {
+  if (!boardCheckAvailable()) return;
+  try {
+    if (settings.analysisProvider === "chatgpt") chatgpt?.resume();
+    boards.check();
+  } catch (error) {
+    logDiagnostic("Could not check boards from the tray", error);
+    void dialog.showMessageBox({ type: "warning", title: APP_NAME, message: "Couldn’t check boards",
+      detail: error instanceof Error ? error.message : "Open Boards and try again." });
+  }
+  refreshTray();
+}
+
+function refreshTray() {
+  if (!tray || tray.isDestroyed() || shuttingDown || installingUpdate) return;
+  const status = boards.busy || digest.status.running ? "checking" : boardCheckAvailable() ? "ready" : "unavailable";
+  if (status === trayStatus) return;
+  trayStatus = status;
+  tray.setToolTip(status === "checking" ? "Zebby · Checking boards" : "Zebby");
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: "Open Zebby", click: openWindow },
+    { label: status === "checking" ? "Checking boards…" : "Check all boards", enabled: status === "ready", click: checkFromTray },
+    { type: "separator" },
+    { label: "Quit Zebby", click: () => app.quit() },
+  ]));
+}
+
+function removeTray() {
+  tray?.destroy();
+  tray = null;
+  trayStatus = "";
+}
+
+function ensureTray() {
+  if (tray && !tray.isDestroyed()) return true;
+  try {
+    const icon = nativeImage.createFromPath(path.join(rendererRoot, "icon.png"));
+    if (icon.isEmpty()) throw new Error("Missing tray icon");
+    const size = process.platform === "darwin" ? 18 : 32;
+    tray = new Tray(icon.resize({ width: size, height: size, quality: "best" }));
+    if (process.platform !== "darwin") tray.on("click", openWindow);
+    refreshTray();
+    return true;
+  } catch (error) {
+    removeTray();
+    logDiagnostic("Could not create the system tray icon", error);
+    return false;
+  }
+}
+
+function openWindow() {
+  if (!initialized || shuttingDown || installingUpdate) return;
+  background = false;
+  windowGeneration++;
+  clearTimeout(releaseTimer);
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow();
+    void modelEngine.detectHardware();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
 function createWindow() {
   const workArea = screen.getPrimaryDisplay().workAreaSize;
   mainWindow = new BrowserWindow({
     show: !(process.env.PM_TRACKER_TEST_USER_DATA && process.env.PM_TRACKER_TEST_HIDE_WINDOW),
     width: Math.min(1550, workArea.width), height: Math.min(850, workArea.height),
+    ...(lastBounds && screen.getAllDisplays().some(({ workArea: area }) =>
+      lastBounds!.x + 60 < area.x + area.width && lastBounds!.x + lastBounds!.width - 60 > area.x &&
+      lastBounds!.y >= area.y && lastBounds!.y < area.y + area.height - 32) ? lastBounds : {}),
     minWidth: Math.min(790, workArea.width), minHeight: Math.min(620, workArea.height),
     ...nativeWindowShell(process.platform, settings.appearance, nativeTheme.shouldUseDarkColors, settings.accentColor),
     title: APP_NAME, autoHideMenuBar: true,
@@ -1123,8 +1254,22 @@ function createWindow() {
   });
   mainWindow.webContents.on("render-process-gone", (_event, details) =>
     logDiagnostic("Renderer process stopped", `${details.reason}, exit code ${details.exitCode}`));
-  void mainWindow.loadURL("tracker://app/");
-  mainWindow.on("closed", () => { mainWindow = null; void boards?.stop(); });
+  if (lastMaximized) mainWindow.maximize();
+  mainWindow.webContents.on("did-finish-load", scheduleRelease);
+  void mainWindow.loadURL("tracker://app/" + lastLocation);
+  mainWindow.on("session-end", () => { sessionEnding = true; });
+  mainWindow.on("close", event => {
+    if (shuttingDown || installingUpdate || sessionEnding) return;
+    event.preventDefault();
+    if (!keepsRunning(settings.keepInTray) || !ensureTray()) {
+      setImmediate(() => app.quit());
+      return;
+    }
+    background = true;
+    mainWindow?.hide();
+    scheduleRelease();
+  });
+  mainWindow.on("closed", () => { mainWindow = null; });
   mainWindow.on("focus", () => { if (!storeEdition) void updates.check(); });
 }
 
@@ -1147,7 +1292,9 @@ else {
     try { profile = configureApplicationProfile(app, process.env.PM_TRACKER_TEST_USER_DATA); }
     catch (error) { profileError = error; }
   }
-  app.on("second-instance", () => { mainWindow?.show(); mainWindow?.focus(); });
+  app.on("second-instance", (_event, argv) => { if (!argv.includes(loginFlag)) openWindow(); });
+  app.on("window-all-closed", () => { if (!background && !shuttingDown && initialized) app.quit(); });
+  app.on("will-quit", removeTray);
   app.whenReady().then(async () => {
     if (!profile) throw profileError || new Error("The Zebby data folder could not be created.");
     if (!storeEdition) await migrateApplicationProfile(profile);
@@ -1168,7 +1315,11 @@ else {
       createUsageBatch: (selection, count) => chatgpt?.jobs.createBoardBatch(selection.model, selection.thinkingLevel, count),
       canUseVision: (selected, signal) => selected.provider === "chatgpt" ? Promise.resolve(chatgpt?.supportsVision() === true) : selected.provider === "ollama" ? ollamaSupportsVision(selected.ollamaUrl, selected.model, signal)
         : Promise.resolve(selected.provider !== "builtin"),
-      changed: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("boards:changed", boards.state); },
+      changed: () => {
+        refreshTray();
+        if (!boards.busy) scheduleRelease();
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("boards:changed", boards.state);
+      },
       acknowledgeCached: async (selected, input, sourceId, context) => {
         if (selected.provider === "credits") await creditsClient.acknowledgeCachedSource({ kind: "board_extract", id: sourceId }, input);
         if (selected.provider === "chatgpt" && context) {
@@ -1208,6 +1359,7 @@ else {
       },
       requestCode, verify: verifyCode, send: sendDigest, revoke: revokeDelivery, checkSubscription,
       changed: () => {
+        refreshTray();
         if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("boards:schedule-changed", digest.status);
       },
     });
@@ -1216,6 +1368,7 @@ else {
     nativeTheme.on("updated", updateWindowAppearance);
     const downloadErrors = new Map<string, string>();
     const modelsChanged = () => {
+      if (modelEngine?.modelId && !modelEngine.busy && !boards.busy) scheduleRelease();
       for (const model of modelDownloads?.list() || []) {
         if (model.status === "error" && model.error) {
           if (downloadErrors.get(model.id) !== model.error) logDiagnostic(`Model download failed (${model.id})`, model.error);
@@ -1247,8 +1400,10 @@ else {
     registerProtocol();
     registerIpc();
     createMenu();
-    createWindow();
-    void modelEngine.detectHardware();
+    initialized = true;
+    const atLogin = process.argv.includes(loginFlag) || (process.platform === "darwin" && app.getLoginItemSettings().wasOpenedAtLogin);
+    background = keepsRunning(settings.keepInTray) && ensureTray() && atLogin;
+    if (!background) openWindow();
     // Keep scheduling in the main process, independent of renderer throttling,
     // Settings navigation and the currently selected tab.
     const checkSchedule = () => { if (digest.enabled && !shuttingDown && !installingUpdate && !switchingWorkspace) void digest.tick(); };
@@ -1260,25 +1415,27 @@ else {
       logEvent("System sleeping; releasing local inference memory");
       void modelEngine.stop(true).catch((error) => logDiagnostic("Could not release local model memory", error));
     });
-    if (!storeEdition) void updates.check();
-    app.on("activate", () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
+    if (!background && !storeEdition) void updates.check();
+    app.on("activate", openWindow);
   }).catch((error) => { console.error("Could not start Zebby", error);
     logDiagnostic("Could not start the app", error);
     dialog.showErrorBox("Could not start Zebby", String(error)); app.quit(); });
   app.on("before-quit", (event) => {
-    if (store?.status.dirty) {
+    if (store?.status.dirty || boardsStore?.status.dirty) {
       event.preventDefault();
+      if (background) openWindow();
       logEvent("Close deferred because database changes have not reached the selected file");
       dialog.showMessageBoxSync({ type: "warning", title: "Changes have not synced",
         message: "The latest changes are still on this computer.",
         detail: "Open Settings and use Retry save before closing the app.", buttons: ["Keep app open"] });
     } else if (!shuttingDown) {
       event.preventDefault(); shuttingDown = true;
+      clearTimeout(releaseTimer);
       logEvent("Zebby closing; stopping model workers and flushing logs");
       analysisRequests.cancelAll();
       chatgpt?.stop();
       clearInterval(digestTimer);
-      void Promise.all([boards?.stop(), digest?.stop(), modelDownloads?.pause(), modelEngine?.shutdown(), selfUpdater?.cancel()])
+      void Promise.all([boards?.stop(), digest?.stop(), modelDownloads?.pause(), modelEngine?.shutdown(), selfUpdater?.cancel(), settingsWrites.catch(() => undefined)])
         .catch((error) => logDiagnostic("Could not stop the local model", error))
         .then(async () => { store?.close(); await boardsStore?.close(); await diagnosticLog.flush(); })
         .finally(() => app.quit());

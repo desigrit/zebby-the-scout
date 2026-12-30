@@ -40,6 +40,7 @@ export type DesktopState = {
   appearance: "auto" | "dark" | "light";
   accentColor: AccentColor;
   sidebarCollapsed: boolean;
+  keepInTray: boolean;
   logsPath: string;
   platform: string;
   distributionChannel: "direct" | "store";
@@ -116,6 +117,9 @@ export type DesktopBridge = {
   deleteLocalModel(id: string): Promise<DesktopState>;
   openModelFolder(): Promise<string>;
   setAppearance(value: DesktopState["appearance"]): Promise<DesktopState>;
+  setKeepInTray(value: boolean): Promise<DesktopState>;
+  loginStartup(value?: boolean): Promise<boolean>;
+  setWindowContext(tab: string, section: string, dirty: boolean): void;
   setAccentColor(value: AccentColor): Promise<void>;
   setSidebarCollapsed(value: boolean): Promise<DesktopState>;
   openLogs(): Promise<void>;

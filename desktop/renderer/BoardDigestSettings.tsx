@@ -15,11 +15,13 @@ function message(error: unknown) {
   return error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "") : "Couldn’t save the schedule.";
 }
 
-function DigestSwitch({ checked, disabled, onChange }: { checked: boolean; disabled: boolean; onChange(): void }) {
+export function SettingsSwitch({ checked, disabled, onChange, controls, children }: {
+  checked: boolean; disabled: boolean; onChange(): void; controls?: string; children: string;
+}) {
   return <button type="button" className="digest-toggle" role="switch" aria-checked={checked}
-    aria-controls="digest-options" disabled={disabled} onClick={onChange}>
+    aria-controls={controls} disabled={disabled} onClick={onChange}>
     <span className="thinking-switch" aria-hidden="true" aria-checked={checked} />
-    Automatically check all boards
+    {children}
   </button>;
 }
 
@@ -98,12 +100,12 @@ export default function BoardDigestSettings() {
   return <section className="settings-section" aria-labelledby="digest-heading">
     <div className="settings-section-heading digest-heading"><h2 id="digest-heading">Boards</h2>
       <BoardTooltipButton label="About scheduled checks" className="digest-info"
-        content="Your PC must be awake and Zebby must be running. You can minimize Zebby.">
+        content="Your PC must be awake. Zebby can run in the system tray.">
         <Info size={15} strokeWidth={1.7} aria-hidden="true" />
       </BoardTooltipButton>
     </div>
     <form className="settings-content digest-settings" onSubmit={submit}>
-      <DigestSwitch checked={draft.enabled} disabled={busy} onChange={toggle} />
+      <SettingsSwitch checked={draft.enabled} disabled={busy} controls="digest-options" onChange={toggle}>Automatically check all boards</SettingsSwitch>
       <fieldset id="digest-options" hidden={!draft.enabled} disabled={busy || !draft.enabled}>
         <div className="digest-grid">
           <label className="field"><span>Frequency</span><select value={draft.frequency} onChange={event => {

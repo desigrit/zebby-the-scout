@@ -91,6 +91,8 @@ jobs:
       - run: npm ci
       - run: node node_modules/electron/install.js
       - run: npm run desktop:build
+      - name: Verify tray lifecycle and measure idle memory
+        run: node scripts/qa-tray.mjs
       - run: npm run credits:build
       - name: Verify all native Boards regressions
         run: node scripts/qa-boards-ci.mjs

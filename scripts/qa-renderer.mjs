@@ -474,6 +474,12 @@ try {
         initialState.hasAnthropicKey = Boolean(key); initialState.anthropicKeyHint = key ? "sk-ant-••••••••" + key.slice(-4) : ""; return snapshot();
       },
       setAppearance: async (appearance) => { initialState.appearance = appearance; return snapshot(); },
+      loginStartup: async value => {
+        if (value !== undefined) window.modelQA.login = value;
+        return window.modelQA.login ?? false;
+      },
+      setKeepInTray: async value => { initialState.keepInTray = value; return snapshot(); },
+      setWindowContext() {},
       setAccentColor: async (color) => {
         if (window.modelQA.rejectAccentSave) throw new Error("Could not save the theme.");
         initialState.accentColor = color;
@@ -1478,7 +1484,7 @@ try {
   await page.getByRole("main", { name: "Settings", exact: true }).waitFor();
   assert.equal(await page.getByRole("heading", { name: "Settings", exact: true }).count(), 1);
   const sections = settingsSections(page);
-  const sectionNames = ["Your data", "Analysis", "Credits", "Boards", "Appearance", "Updates", "Logs"];
+  const sectionNames = ["Your data", "Analysis", "Credits", "Boards", "Preferences", "Updates", "Logs"];
   assert.deepEqual(await sections.getByRole("button").evaluateAll(buttons => buttons.map(button => button.textContent.trim())), sectionNames);
   assert.equal(await sections.getByRole("button", { name: "Your data", exact: true }).getAttribute("aria-current"), "page");
   assert.equal(await provider.isVisible(), false);
@@ -1692,7 +1698,21 @@ try {
   await page.getByText("Installed", { exact: true }).waitFor();
   assert.equal(await page.getByText("Installed", { exact: true }).count(), 1);
   await captureSettings("settings-windows-ready.png");
-  await openSettingsSection(page, "Appearance");
+  await openSettingsSection(page, "Preferences");
+  const traySwitch = page.getByRole("switch", { name: "Keep Zebby running in the system tray when I close it", exact: true });
+  const loginSwitch = page.getByRole("switch", { name: "Start Zebby when I sign in", exact: true });
+  assert.equal(await traySwitch.isChecked(), true);
+  assert.equal(await loginSwitch.isChecked(), false);
+  await traySwitch.click();
+  await loginSwitch.click();
+  await openSettingsSection(page, "Your data");
+  await openSettingsSection(page, "Preferences");
+  await page.locator('#settings-appearance [role="switch"][aria-checked="true"]:enabled').waitFor();
+  assert.equal(await traySwitch.isChecked(), false);
+  assert.equal(await loginSwitch.isChecked(), true);
+  await loginSwitch.click();
+  await traySwitch.click();
+  await captureSettings("preferences.png");
   const palette = page.getByRole("radiogroup", { name: "Theme", exact: true });
   const colors = await palette.getByRole("radio").evaluateAll(radios => radios.map(radio => radio.value));
   assert.deepEqual(colors, ["ember", "ochre", "pine", "harbor", "plum"]);
@@ -1770,7 +1790,7 @@ try {
   await jobTab();
   await page.getByText("Compact mode uses basic keyword coverage and limited overview suggestions.").waitFor();
   await nav.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsSection(page, "Appearance");
+  await openSettingsSection(page, "Preferences");
   await page.getByRole("radio", { name: "Dark", exact: true }).check();
   await captureSettings("settings-windows-dark.png");
   await openSettingsSection(page, "Analysis");
@@ -1787,7 +1807,7 @@ try {
   assert.equal(await page.getByRole('button', { name: 'Remove SmolLM2 360M', exact: true }).count(), 0);
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.evaluate(() => { window.modelQA.setPlatform("darwin"); });
-  await openSettingsSection(page, "Appearance");
+  await openSettingsSection(page, "Preferences");
   await page.getByRole("radio", { name: "Light", exact: true }).check();
   await openSettingsSection(page, "Analysis");
   if (process.env.ZEBBY_CAPTURE_DOCS) await captureSettings("readme-settings.png", false);
@@ -1804,7 +1824,7 @@ try {
   await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
   await page.getByRole("button", { name: "Collapse navigation", exact: true }).waitFor();
   await page.setViewportSize({ width: 790, height: 850 });
-  await openSettingsSection(page, "Appearance");
+  await openSettingsSection(page, "Preferences");
   await page.getByRole("radio", { name: "Dark", exact: true }).check();
   await openSettingsSection(page, "Analysis");
   await captureSettings("settings-mac-compact-dark.png");
@@ -1814,7 +1834,7 @@ try {
   for (const id of ["lfm25-350m", "gemma3-270m"]) {
     await page.evaluate((platform) => window.modelQA.setPlatform(platform), id === "lfm25-350m" ? "win32" : "darwin");
     await page.setViewportSize(id === "lfm25-350m" ? { width: 1440, height: 960 } : { width: 790, height: 850 });
-    await openSettingsSection(page, "Appearance");
+    await openSettingsSection(page, "Preferences");
     await page.getByRole("radio", { name: id === "lfm25-350m" ? "Light" : "Dark", exact: true }).check();
     await openSettingsSection(page, "Analysis");
     await localModel.selectOption(id);
@@ -1845,7 +1865,7 @@ try {
   await page.setViewportSize({ width: 1550, height: 850 });
   await page.evaluate(() => window.modelQA.setPlatform("darwin"));
   await provider.selectOption("ollama");
-  await openSettingsSection(page, "Appearance");
+  await openSettingsSection(page, "Preferences");
   await page.getByRole("radio", { name: "Light", exact: true }).check();
   await nav.getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("textbox", { name: "Core ATS keyword 1", exact: true }).waitFor();
