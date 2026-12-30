@@ -9,6 +9,9 @@ import { defaultSchedule } from "../shared/board-digest.ts";
 import { boardEmailService, resendDelivery } from "../credits-service/board-email.ts";
 import { unsubscribeResponse } from "../credits-service/board-unsubscribe.ts";
 import { emailArtwork } from "../scripts/build-board-email.mjs";
+import { emailRenderer } from "../credits-service/board-email-template.ts";
+import cities from "../credits-service/cities/catalog.json" with { type: "json" };
+import { firstCity } from "../credits-service/cities/match.ts";
 
 const art = await emailArtwork();
 const email = "reader@example.com", schedule = { ...defaultSchedule, enabled:true, email };
@@ -113,20 +116,71 @@ test("provider retries share one idempotency key and successful deliveries survi
   for (const datum of [email,job.url,job.title,token,key]) assert.ok(!stored.includes(datum));
 });
 
-test("digest marks are opaque PNGs with paper-colored corners, including light-on-dark artwork",async t=>{
+test("the city library contains 200 distinct inline illustrations with round-tripping aliases",async ()=>{
+  assert.equal(cities.length,200);
+  assert.equal(new Set(Object.values(art.cities)).size,200);
+  for (const {id,name,aliases=[]} of cities) {
+    for (const location of [name,...aliases]) assert.equal(firstCity([{location}]),id,location);
+    const png=Buffer.from(art.cities[id],"base64");
+    assert.ok(png.length<25000,id);
+    const meta=await sharp(png).metadata();
+    assert.deepEqual([meta.format,meta.width,meta.hasAlpha],["png",440,true],id);
+  }
+});
+
+test("the first known city wins in listing order and then in location order",()=>{
+  const match=(...locations)=>firstCity(locations.map(location=>({location})));
+  assert.equal(match("Remote, US","Unknown | Berlin, DE / Paris","San Francisco"),"berlin");
+  assert.equal(match("Remote - Zürich; NYC"),"zurich");
+  assert.equal(match("South San Francisco, CA | SF"),"south-san-francisco");
+  assert.equal(match("San José, Costa Rica / Seattle"),"san-jose-costa-rica");
+  assert.equal(match("SÃO PAULO, BR"),"sao-paulo");
+  assert.equal(match("Cambridge, United Kingdom"),"cambridge-uk");
+  assert.equal(match("Greater London • Singapore"),"london");
+  assert.equal(match("New York State | Vancouver, WA | 東京"),"tokyo");
+  assert.equal(match("London, Ontario","Paris, TX","Parisian","New Yorker","Washington state",""),undefined);
+});
+
+test("a single role leads, with no unrelated artwork when the location is absent",()=>{
+  const single={...job,company:"Google - Accessibility, App Store",title:"Learn more about Group Product Manager",location:""};
+  const mail=emailRenderer(art)(schedule,{...digest,listings:[single]},"https://example.org/unsubscribe");
+  assert.equal(mail.subject,"1 new opening at Google");
+  assert.match(mail.html,/<h1[^>]*>Group Product Manager<\/h1>/);
+  assert.match(mail.html,/Google · Accessibility, App Store/);
+  assert.match(mail.html,/View opening/);
+  assert.doesNotMatch(mail.html,/Georgia|Learn more about|city-|bay\.png|<body[^>]*background/i);
+  assert.equal(mail.attachments.length,2);
+  const noCity=emailRenderer(art)(schedule,{...digest,listings:[{...single,title:"London analyst",company:"Paris",location:"Remote"}]},"https://example.org/unsubscribe");
+  assert.ok(!noCity.attachments.some(a=>a.filename.startsWith("city-")));
+});
+
+test("mixed boards preserve role order, reuse marks and embed only the first matching city",()=>{
+  const listings=[{...job,location:"Remote",title:"First job"},{...job,company:"Lyft",location:"Toronto; Seattle",title:"Second job"},
+    {...job,title:"Third job"}];
+  const mail=emailRenderer(art)(schedule,{...digest,listings},"https://example.org/unsubscribe");
+  for(const body of [mail.text,mail.html.slice(mail.html.indexOf("<h1"))]) {
+    assert.match(body,/First job[\s\S]+Second job[\s\S]+Third job/);
+  }
+  assert.deepEqual(mail.attachments.filter(a=>a.filename.startsWith("city-")).map(a=>a.filename),["city-toronto.png"]);
+  assert.equal(mail.attachments.length,4);
+  assert.doesNotMatch(mail.html,/<img[^>]*src="(?!cid:)/);
+});
+
+test("the brand and company marks have transparent PNG corners, including light-on-dark artwork",async t=>{
   const {verify,call,mails}=fixture(t);
   const listings=["Figma","Lyft","Reddit","Activeloop"].map((company,i)=>({...job,company,url:job.url+i}));
   await call("send",{schedule,digest:{...digest,listings}},await verify());
   const marks=mails.at(-1).attachments.filter(a=>a.filename.startsWith("mark-"));
   assert.equal(marks.length,4);
-  for (const part of marks) {
+  for (const part of [mails.at(-1).attachments[0],...marks]) {
     assert.equal(part.content_type,"image/png");
     const image=sharp(Buffer.from(part.content,"base64"));
     assert.equal((await image.metadata()).format,"png");
     const {data,info}=await image.raw().toBuffer({resolveWithObject:true});
-    assert.deepEqual([info.width,info.height,info.channels],[42,42,3]);
-    assert.deepEqual([...data.subarray(0,3)],[255,254,252]);
-    assert.ok(data.some(x=>x<200));
+    const side=part.filename==="zebby.png"?96:42;
+    assert.deepEqual([info.width,info.height,info.channels],[side,side,4]);
+    assert.equal(data[3],0,part.filename);
+    assert.ok(data.some((value,i)=>i%4===3 && value===255));
   }
 });
 

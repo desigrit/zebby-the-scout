@@ -44,7 +44,9 @@ Enter your email address, choose **Send code**, then enter the six digits and ch
 
 If you set up email in 2.12.0, turn scheduled checks back on and verify your address. Zebby keeps your days and time and removes the old mail password when you open the workspace.
 
-Scheduled checks use your normal analysis settings and allowance. Zebby emails new matches grouped by company. It skips the first index of each board and sends nothing when there are no new matches. If delivery fails, Zebby retries the email without repeating the check.
+Scheduled checks use your normal analysis settings and allowance. Zebby skips the first index of each board and sends nothing when there are no new matches. If delivery fails, Zebby retries the email without repeating the check.
+
+Each opening leads with the job title and links directly to the posting. Zebby reads the locations in order and includes one illustration for the first city it recognizes. If none of the locations match, the email skips the illustration.
 
 Turn the switch off to pause this computer. Choose **Remove schedule** to delete its saved mail settings.
 

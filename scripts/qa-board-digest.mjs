@@ -71,7 +71,8 @@ export async function checkDigestRenderer(page, nav, output) {
     for (const key of ["boardSchedule","requestBoardCode","onBoardSchedule","saveBoardSchedule","removeBoardSchedule"]) delete window.desktop[key];
   });
 
-  const mail = emailRenderer(await emailArtwork())({ ...saved.schedule, frequency: "weekdays" }, {
+  const render = emailRenderer(await emailArtwork());
+  const sample = {
     id: "preview", date: "2026-12-21", checked: 14,
     listings: [
       ["Figma", "Product Manager, Design Systems", "San Francisco, CA"],
@@ -79,20 +80,32 @@ export async function checkDigestRenderer(page, nav, output) {
       ["Lyft", "Product Manager, Core Rider", "San Francisco, CA"],
       ["Reddit", "Product Manager, Developer Ecosystem", "Remote, US"],
     ].map(([company, title, location], i) => ({ company, title, location, url: "https://example.org/job/" + i })),
-  }, "https://example.org/unsubscribe");
-  let html = mail.html;
-  for (const part of mail.attachments) html = html.replace("cid:" + part.content_id, "data:" + part.content_type + ";base64," + part.content);
+  };
   const view = await page.context().browser().newPage();
   try {
-    for (const width of [720, 375]) {
+    const role = {company:"Google - Accessibility, App Store", title:"Learn more about Group Product Manager, Commerce, Shopping Core Quality Lead",
+      location:"Toronto, ON", url:"https://example.org/job/5"};
+    for (const [width, theme, listings, name] of [
+      [720, "light", sample.listings, "720"],
+      [375, "dark", sample.listings, "375"],
+      [720, "light", [role], "single"],
+      [375, "dark", [role], "single-dark"],
+      [320, "light", [{...role, location:"Remote"}], "remote"],
+    ]) {
+      const mail = render({ ...saved.schedule, frequency: "weekdays" }, { ...sample, listings }, "https://example.org/unsubscribe");
+      let html = mail.html;
+      for (const part of mail.attachments) html = html.replaceAll("cid:" + part.content_id, "data:" + part.content_type + ";base64," + part.content);
+      await view.emulateMedia({colorScheme: theme});
       await view.setViewportSize({ width, height: 820 });
       await view.setContent(html);
-      assert.equal(await view.locator("a[href^='https://example.org/job/']").count(), 4);
+      assert.equal(await view.locator("a[href^='https://example.org/job/']").count(), listings.length);
+      assert.equal(await view.locator(".art").count(), name === "remote" ? 0 : 1);
+      assert.equal(await view.locator("h1").innerText(),listings.length === 1 ? role.title.slice("Learn more about ".length) : "4 new openings");
       assert.equal(await view.getByRole("link", { name: "Unsubscribe" }).getAttribute("href"), "https://example.org/unsubscribe");
       assert.equal(await view.locator(".small").innerText(), "Monday, December 21");
       assert.ok(await view.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
         Array.from(document.images).every(image => image.complete && image.naturalWidth > 0)));
-      if (output) await view.screenshot({ path: path.join(output, "boards-digest-" + width + ".png"), fullPage: true });
+      if (output) await view.screenshot({ path: path.join(output, "boards-digest-" + name + ".png"), fullPage: true });
     }
   } finally { await view.close(); }
 }
