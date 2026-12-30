@@ -42,6 +42,27 @@ class StoreTest {
         store.save(store.get(false, job.id)!!.with("status", JobStatus.Rejected.label))
         assertNull(store.get(false, job.id)!!.rejectionStage)
     }
+    @Test fun customInterviewsStayLocalAndDeclinesRememberTheirStage() {
+        val a = store.save(Job.fresh(false).withCustomInterviewType("  Panel  "))
+        val b = store.save(Job.fresh(false))
+        fun read() = store.get(false, a.id)!!
+        assertEquals("Interview scheduled · Panel", read().statusLabel)
+        store.save(read().withCustomInterviewType("Team chat"))
+        store.save(read().withStatus(JobStatus.Declined))
+        assertEquals("Custom", read()["declined_from"])
+        assertEquals("Team chat", read().customInterviewType)
+        assertEquals("", store.get(false, b.id)!!.customInterviewType)
+        store.save(read().withStatus(JobStatus.Interview, interview = InterviewType.Custom))
+        store.save(read().withCustomInterviewType(""))
+        assertNull(read().interviewType)
+        assertEquals("", read().customInterviewType)
+        assertEquals("", read()["declined_from"])
+        store.save(read().withStatus(JobStatus.Interview, interview = InterviewType.Assignment))
+        store.save(read().withStatus(JobStatus.Declined))
+        assertEquals("Assignment", Store(context).get(false, a.id)!!["declined_from"])
+        store.save(read().withStatus(JobStatus.Offer).withStatus(JobStatus.Declined))
+        assertEquals("Offer received", read()["declined_from"])
+    }
     @Test fun movingPlanPreservesScoreExplanationResumeAndOriginalPlan() {
         val resume=store.addResume("resume.txt","text/plain","A synthetic candidate resume with enough readable text.".toByteArray())
         val plan=store.save(Job.fresh(true).with("company","Example").with("title","Product Manager").with("listing_url","https://example.com/jobs/1")

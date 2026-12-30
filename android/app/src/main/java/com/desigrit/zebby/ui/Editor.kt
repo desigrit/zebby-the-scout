@@ -85,8 +85,7 @@ import org.json.JSONArray
                     fill = { if (draft.description.isNotBlank()) replaceDescription = true else fill() },
                     upload = { resumePicker.launch(arrayOf("application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain")) },
                     change = ::change, status = { selected ->
-                        serialized = Job.fromJson(serialized).withStatus(
-                            selected.status, selected.rejectionStage, selected.interviewType).toJson()
+                        serialized = selected.toJson()
                     })
             }
             if (!draft.plan || !results) {

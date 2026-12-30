@@ -150,6 +150,7 @@ internal fun planGroups(rows: List<Job>, today: LocalDate, zone: ZoneId): List<P
         JobStatus.Interview -> when (job.interviewType) {
             null -> "Interview"
             InterviewType.Recruiter -> "Recruiter"
+            InterviewType.Custom -> job.customInterviewType
             else -> job.interviewType!!.label
         }
         JobStatus.Offer -> "Offer"
@@ -167,7 +168,7 @@ internal fun planGroups(rows: List<Job>, today: LocalDate, zone: ZoneId): List<P
         }
         DropdownMenu(expanded = show, onDismissRequest = { show = false },
             shape = RoundedCornerShape(16.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            StatusChoices(job) { show = false; if (it.statusLabel != job.statusLabel) save(it) }
+            StatusChoices(job) { show = false; if (it != job) save(it) }
         }
     }
 }
@@ -317,7 +318,7 @@ internal fun applicationRows(rows: List<Job>, query: String, status: String, com
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                             StatusChoices(job) { next ->
                                 open = false
-                                if (next.statusLabel != job.statusLabel) vm.updateStatus(next) {
+                                if (next != job) vm.updateStatus(next) {
                                     if (next.status == JobStatus.Offer && job.status != JobStatus.Offer) celebrate = true
                                 }
                             }
