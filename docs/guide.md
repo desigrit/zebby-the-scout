@@ -26,7 +26,9 @@ Then open Zebby from Applications. This clears the download quarantine attribute
 
 ### Database setup
 
-On first launch, choose **Create database** or **Open existing database**. Choose one folder and name. For `Job Search.sqlite` or `Job Search.db`, Zebby pairs it with `Job Search-boards.sqlite`. Opening an existing workspace adopts a valid Boards companion or creates it on first open. Settings switches both together. To move a workspace, close Zebby, copy both files, let them sync, then open the Applications file. Use one computer at a time.
+On first launch, choose **Create file** to save `My job search.sqlite` in Documents / Zebby. Use the pencil to change its name or folder first. If you already use Zebby, choose **Open existing file** and select the Applications file. Next, choose how to run AI and select a model, or choose **Skip for now**. You can set up AI later in Settings under Analysis.
+
+For `Job Search.sqlite` or `Job Search.db`, Zebby pairs it with `Job Search-boards.sqlite`. Opening an existing workspace adopts a valid Boards companion or creates it on first open. Settings switches both together. To move a workspace, close Zebby, copy both files, let them sync, then open the Applications file. Use one computer at a time.
 
 To bring in an existing beta Boards file, finish any save in the beta and close it. Copy that file to the companion name before opening your Applications file. If the companion has already been created and is empty, choose **Import Boards history** in Settings.
 

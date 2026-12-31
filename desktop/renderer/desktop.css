@@ -722,12 +722,6 @@ html:not([data-theme="dark"]) .company-logo img[data-background="dark"] { paddin
 .model-storage-help p { margin-bottom: 0; }
 .model-library-empty { margin-top: 0; }
 
-.welcome-page { max-width: 710px; min-height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; margin: 0 auto; padding: 60px 28px 90px; }
-.welcome-graphic { width: 96px; height: 96px; margin-bottom: 26px; border-radius: 50%; }
-.welcome-copy h1 { margin: 0; font-size: 36px; line-height: 1.2; letter-spacing: -.02em; }
-.welcome-copy p { max-width: 60ch; margin: 14px 0 0; font-size: 16px; color: var(--ink-soft); }
-.welcome-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
-.welcome-foot { max-width: 65ch; font-size: 12px; color: var(--ink-soft); }
 .tailored-resume-section { display: grid; gap: 14px; padding: 20px 0 4px; border-top: 1px solid var(--line); }
 .tailored-resume-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
 .tailored-resume-files { display: grid; gap: 4px; max-width: 100%; }

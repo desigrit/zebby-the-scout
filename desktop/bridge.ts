@@ -14,6 +14,7 @@ import type { ChatGPTState } from "../shared/chatgpt-plan";
 export type DesktopState = {
   chatgpt?: ChatGPTState;
   filePath: string;
+  welcomeFilePath: string;
   filename: string;
   dirty: boolean;
   startupError: string;
@@ -87,7 +88,8 @@ export type DesktopBridge = {
   installUpdate(): Promise<void>;
   confirmUpdateLoaded(): Promise<void>;
   onUpdatesChanged(callback: (updates: UpdateState) => void): () => void;
-  chooseDatabase(kind: "open" | "create"): Promise<DesktopState | null>;
+  pickWelcomeFile(): Promise<string | null>;
+  chooseDatabase(kind: "open" | "create", welcomeFile?: string): Promise<DesktopState | null>;
   retrySync(): Promise<DesktopState>;
   setApiKey(value: string): Promise<DesktopState>;
   setAnthropicKey(value: string): Promise<DesktopState>;

@@ -1,0 +1,86 @@
+/* The postcard fills the window below the native title bar. */
+.desktop-shell.first-run {
+  --sidebar-width: 0px;
+  --postcard: light-dark(#fcf2e5, #302621);
+  background: var(--postcard);
+  transition: none;
+}
+.first-run .desktop-titlebar { background: var(--postcard); transition: none; }
+.first-run .titlebar-caption { visibility: hidden; }
+.first-run .desktop-workspace { scrollbar-gutter: auto; }
+.welcome-page {
+  --inset: clamp(36px, 8vw, 182px);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  min-height: 100%;
+  color: var(--ink);
+  background: var(--postcard) url("../../credits-service/cities/seattle.svg") no-repeat right bottom;
+  background-size: min(58vw, 110vh) auto;
+}
+.welcome-page.welcome-ai { background-size: min(45vw, 95vh) auto; }
+.welcome-top, .welcome-top ol, .welcome-top li, .welcome-logo, .welcome-top li span, .welcome-actions,
+.welcome-path, .welcome-secondary, .welcome-back, .welcome-hint { display: flex; align-items: center; }
+.welcome-top { padding: 0 4.3vw 20px; justify-content: space-between; gap: 16px; }
+.welcome-logo { gap: 10px; font-size: 22px; font-weight: 680; letter-spacing: -.035em; }
+.welcome-logo img { width: 36px; height: 36px; border-radius: 50%; }
+.welcome-top ol { list-style: none; padding: 0; margin: 0; color: var(--ink-soft); font-size: 13px; gap: 11px; }
+.welcome-top li { gap: 8px; }
+.welcome-top li + li::before { content: ""; width: 29px; height: 1px; background: var(--line-strong); margin-right: 3px; }
+.welcome-top li span { width: 24px; height: 24px; justify-content: center; border: 1px solid var(--line-strong); border-radius: 50%; font-size: 12px; font-weight: 620; }
+.welcome-top li[aria-current] { color: var(--ink); font-weight: 620; }
+.welcome-top li[aria-current] span { border-color: transparent; background: var(--accent); color: var(--button-ink); }
+.welcome-content { margin: 32px 0 62px var(--inset); width: min(47vw, 516px); min-width: 0; outline: none; }
+.welcome-content h1 { margin: 0; font-size: clamp(44px, 5.3vw, 68px); font-weight: 635; line-height: 1.045; letter-spacing: -.04em; max-width: 8.7em; text-wrap: balance; }
+.welcome-lead { margin: 14px 0 0; font-size: clamp(16px, 1.48vw, 18px); max-width: 36ch; line-height: 1.5; color: var(--ink-soft); text-wrap: pretty; }
+.welcome-path, .welcome-secondary, .welcome-back { border: 0; color: var(--ink-soft); font-size: 14px; background: transparent; gap: 9px; border-radius: 7px; padding: 9px 0; min-height: 42px; font-weight: 540; }
+.welcome-path { margin: 17px 0 0 -9px; padding-inline: 9px; font-size: 13px; max-width: 100%; }
+.welcome-path span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
+.welcome-path svg { color: var(--accent); flex: none; }
+.welcome-path:hover:enabled { background: var(--accent-wash); }
+.welcome-secondary:hover:enabled, .welcome-back:hover:enabled { color: var(--accent); }
+.welcome-actions { margin-top: 20px; gap: 7px 22px; flex-wrap: wrap; }
+.welcome-actions .button { min-height: 45px; padding-inline: 21px; font-weight: 620; font-size: 14px; gap: 10px; }
+.welcome-signature { display: flex; align-items: center; gap: 12px; min-height: 34px; margin: 0 0 24px 4.3vw; color: var(--ink-soft); font-size: 12px; }
+.welcome-signature button { display: grid; place-items: center; width: 34px; height: 34px; background: transparent; color: inherit; border: none; border-radius: 7px; }
+.welcome-signature button:hover { background: var(--accent-wash); color: var(--accent); }
+.welcome-ai .welcome-content { width: min(46vw, 462px); margin-block: 12px 38px; }
+.welcome-ai h1 { font-size: clamp(30px, 3.4vw, 41px); max-width: 15em; line-height: 1.12; letter-spacing: -.033em; }
+.welcome-back { margin-bottom: 12px; font-size: 13px; }
+.welcome-model { margin-top: 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 15px; }
+.welcome-model > .field { grid-column: auto; }
+.welcome-model .field { margin: 0; }
+.welcome-model .analysis-settings-group { border: none; background: transparent; border-radius: 0; display: grid; gap: 15px; }
+.welcome-model .analysis-setting-row { padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); border: 0; gap: 7px; }
+.welcome-model .analysis-setting-label, .welcome-model > .field > span { font-size: 13px; font-weight: 600; color: var(--ink); }
+.welcome-model .analysis-configuration { gap: 12px; }
+.welcome-model .field :is(input,select) { height: 42px; text-overflow: ellipsis; }
+.welcome-model .local-model-library, .welcome-model .analysis-model-control > .settings-help { display: none; }
+.welcome-model .analysis-guide-link { justify-self: start; }
+.welcome-hint { flex-wrap: wrap; gap: 5px 12px; color: var(--ink-soft); font-size: 13px; }
+.welcome-content .form-error { margin-top: 12px; }
+@media (min-width: 851px) and (max-height: 650px) {
+  .welcome-top { padding-bottom: 10px; }
+  .welcome-content { margin-block: 15px 30px; }
+  .welcome-back { margin-bottom: 2px; }
+}
+@media (max-width: 850px) {
+  .welcome-page { --inset: 6vw; background-size: 52vw auto; }
+  .welcome-content, .welcome-ai .welcome-content { width: min(58vw, 425px); }
+  .welcome-page.welcome-ai { background-size: 36vw auto; }
+}
+@media (max-width: 660px) {
+  .welcome-top { padding-inline: var(--inset); }
+  .welcome-logo { font-size: 0; gap: 0; }
+  .welcome-top ol { gap: 6px; font-size: 12px; }
+  .welcome-top li + li::before { width: 12px; }
+  .welcome-page, .welcome-page.welcome-ai { background-size: min(65vw, 365px) auto; }
+  .welcome-content, .welcome-ai .welcome-content { width: calc(100% - 2 * var(--inset)); margin-bottom: min(26vw, 142px); }
+  .welcome-actions { gap: 6px 14px; }
+  .welcome-actions .button { padding-inline: 15px; }
+  .welcome-signature { margin-left: var(--inset); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-content { animation: postcard-arrive 265ms cubic-bezier(.14,.85,.26,1); }
+  @keyframes postcard-arrive { from { opacity: 0; transform: translateY(12px); } 75% { opacity: 1; } to { transform: none; } }
+}

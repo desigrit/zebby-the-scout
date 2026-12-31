@@ -308,6 +308,11 @@ try {
   app = await electron.launch({ executablePath, args: [path.resolve(".")],
     cwd: path.resolve("."), env: { ...process.env, PM_TRACKER_TEST_USER_DATA: path.join(root, "fresh-profile") } });
   const freshPage = await app.firstWindow();
+  await freshPage.getByRole("main", { name: "Welcome", exact: true }).waitFor();
+  await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, path.join(root, "fresh-profile", "Welcome.sqlite"));
+  await freshPage.getByRole("button", { name: "Change file name or folder" }).click();
+  await freshPage.getByRole("button", { name: "Create file", exact: true }).click();
+  await freshPage.getByRole("button", { name: "Skip for now" }).click();
   await freshPage.getByRole("main", { name: "Plan", exact: true }).waitFor();
   assert.equal((await app.evaluate(({ app }) => app.getPath("userData"))).endsWith("fresh-profile"), true);
   await freshPage.getByRole("navigation", { name: "Workspace" }).getByRole("button", { name: "Applications", exact: true }).click();
@@ -316,7 +321,7 @@ try {
   await freshPage.getByText("Application added.").waitFor();
   await freshPage.getByText("Untitled role").waitFor();
   await freshPage.getByText("Not scored").last().waitFor();
-  assert.ok((await readFile(path.join(root, "fresh-profile", "PM Applications.sqlite"))).length > 0);
+  assert.ok((await readFile(path.join(root, "fresh-profile", "Welcome.sqlite"))).length > 0);
   console.log(`Desktop UI smoke test passed. Screenshots: ${output}`);
 } finally {
   await app?.close();

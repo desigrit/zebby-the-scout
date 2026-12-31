@@ -215,6 +215,7 @@ async function loadSettings() {
 
 function state() {
   return {
+    welcomeFilePath: defaultWelcomeFile(),
     chatgpt: chatgpt?.state,
     ...(switchingWorkspace?.previous ?? store.status), startupError, hasApiKey: Boolean(apiKey), hasAnthropicKey: Boolean(anthropicKey),
     apiKeyHint: maskedApiKey(apiKey, "openai"), anthropicKeyHint: maskedApiKey(anthropicKey, "anthropic"),
@@ -263,13 +264,36 @@ async function openPairedBoards() {
   await digest.open(boardsStore.status.filePath);
 }
 
-async function chooseDatabase(kind: "open" | "create") {
+function defaultWelcomeFile() {
+  return path.join(app.getPath("documents"), "Zebby", "My job search.sqlite");
+}
+
+// Only the suggested destination or one chosen through the native picker
+// can be used for one-click creation. The renderer cannot supply arbitrary paths.
+let pickedWelcomeFile = "";
+async function pickWelcomeFile() {
+  const result = await dialog.showSaveDialog(mainWindow!, {
+    title: "Choose a name and folder", buttonLabel: "Choose",
+    defaultPath: pickedWelcomeFile || defaultWelcomeFile(),
+    filters: [{ name: "Zebby file", extensions: ["sqlite"] }],
+  });
+  if (result.canceled || !result.filePath) return null;
+  pickedWelcomeFile = /\.(sqlite|db)$/i.test(result.filePath) ? result.filePath : result.filePath + ".sqlite";
+  return pickedWelcomeFile;
+}
+
+async function chooseDatabase(kind: "open" | "create", welcomeFile?: string) {
   if (activeApiRequests || analysisRequests.busy) throw new Error("Finish or cancel analysis and saving before switching databases.");
   if (kind !== "open" && kind !== "create") throw new Error("Choose whether to open or create a database.");
   const parent = mainWindow || undefined;
   const defaultPath = settings.databasePath ? path.dirname(settings.databasePath) : app.getPath("documents");
   let filePath = "";
-  if (kind === "open") {
+  if (welcomeFile !== undefined) {
+    if (kind !== "create" || !welcomeFile || (welcomeFile !== defaultWelcomeFile() && welcomeFile !== pickedWelcomeFile)) {
+      throw new Error("Choose the file name and folder again.");
+    }
+    filePath = welcomeFile;
+  } else if (kind === "open") {
     const result = await dialog.showOpenDialog(parent!, {
       title: "Open application database", defaultPath,
       properties: ["openFile"],
@@ -294,6 +318,7 @@ async function chooseDatabase(kind: "open" | "create") {
       await boardsStore.readyToSwitch();
       checkDatabaseLocation(filePath);
       if (kind === "create") await store.create(filePath); else await store.open(filePath);
+      pickedWelcomeFile = "";
       settings.databasePath = filePath;
       startupError = "";
       await openPairedBoards();
@@ -958,7 +983,8 @@ function registerIpc() {
       setImmediate(() => app.quit());
     } catch (error) { installingUpdate = false; throw error; }
   });
-  handle("desktop:choose-database", (_event, kind: "open" | "create") => chooseDatabase(kind));
+  handle("desktop:pick-welcome-file", pickWelcomeFile);
+  handle("desktop:choose-database", (_event, kind: "open" | "create", welcomeFile?: string) => chooseDatabase(kind, welcomeFile));
   handle("desktop:retry-sync", () => store.retrySync());
   handle("desktop:login-startup", (_event, value?: boolean) => loginStartup(app, process.platform, storeEdition, value));
   handle("desktop:set-keep-in-tray", async (_event, value: boolean) => {

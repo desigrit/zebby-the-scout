@@ -6,7 +6,7 @@ Permissions
 This is a full-trust Electron desktop application. Desktop access is used to open and save the user's SQLite database, read selected PDF or Word resumes, use operating-system protected storage, and run the bundled local inference engine. Downloaded model weights are data files. The Microsoft Store edition sends update management to Microsoft Store.
 
 First run and records
-1. Launch Zebby. Use the default database or Create new database to choose a new file.
+1. Launch Zebby. Choose Create file, then Skip for now to continue without configuring AI.
 2. Open Plan and choose New plan.
 3. Set the job listing link to https://example.org/careers/senior-product-manager. Fill company Northstar, title Senior Product Manager, and location Seattle, WA. This URL is only a record field for the following test; paste the supplied job description instead of using Fill from link.
 4. Paste Review job description.txt into Job description and Review current summary.txt into Current summary.

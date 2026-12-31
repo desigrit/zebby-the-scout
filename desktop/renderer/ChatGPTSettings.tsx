@@ -6,7 +6,7 @@ import { ErrorBanner } from "./WorkspaceFeedback";
 import { thinkingLabel } from "../../shared/thinking";
 import ChatGPTUsage from "./ChatGPTUsage";
 
-export default function ChatGPTSettings({ state, onState, onBusy }: { state: DesktopState; onState: (state: DesktopState) => void | Promise<void>; onBusy: (busy: boolean) => void }) {
+export default function ChatGPTSettings({ state, onState, onBusy, firstRun = false }: { state: DesktopState; onState: (state: DesktopState) => void | Promise<void>; onBusy: (busy: boolean) => void; firstRun?: boolean }) {
   const connection = state.chatgpt;
   const [working, setWorking] = useState(false), [error, setError] = useState("");
   const [usageOpen, setUsageOpen] = useState(() => {
@@ -87,20 +87,20 @@ export default function ChatGPTSettings({ state, onState, onBusy }: { state: Des
         {connection.model && !chosen && <p className="settings-help">Your saved model is unavailable. Refresh models or choose another.</p>}
         {errorAt("model")}
       </div></div>
-      {chosen && chosen.thinking.length > 0 && <div className="analysis-setting-row"><span className="analysis-setting-label">Thinking</span>
+      {!firstRun && chosen && chosen.thinking.length > 0 && <div className="analysis-setting-row"><span className="analysis-setting-label">Thinking</span>
         <div><label className="field"><span>ChatGPT thinking level</span><select aria-label="ChatGPT thinking level" value={connection.thinking} disabled={working}
           onChange={event => void action(() => window.desktop!.configureChatGPT(connection.model, event.target.value), "thinking")}>
           <option value="">Model default</option>{chosen.thinking.map(level => <option key={level} value={level}>{thinkingLabel(level)}</option>)}
         </select></label>{errorAt("thinking")}</div></div>}
-      <div className="analysis-setting-row"><span className="analysis-setting-label">Connection</span><div className="chatgpt-settings">
+      {!firstRun && <div className="analysis-setting-row"><span className="analysis-setting-label">Connection</span><div className="chatgpt-settings">
         <button type="button" className="settings-link" disabled={working || !chosen} aria-busy={busySection === "connection" || undefined}
           onClick={() => void action(() => window.desktop!.testChatGPT(), "connection")}>{busySection === "connection" && <LoaderCircle size={14} className="spin" aria-hidden="true" />}Test connection</button>
         <p className="settings-help">Checks text and image analysis using your plan allowance.</p>
         {connection.notice && <p className="server-connection-status" role="status">{connection.notice}</p>}
         {errorAt("connection")}
-      </div></div>
+      </div></div>}
     </>}
-    <div className="analysis-setting-row chatgpt-usage-row">
+    {!firstRun && <div className="analysis-setting-row chatgpt-usage-row">
       <button className="analysis-setting-label chatgpt-usage-toggle" id="chatgpt-usage-heading" type="button"
         aria-expanded={usageOpen} aria-controls="chatgpt-usage-history" onClick={toggleUsage}>
         Usage <ChevronDown size={14} strokeWidth={1.6} aria-hidden="true" /></button>
@@ -114,7 +114,7 @@ export default function ChatGPTSettings({ state, onState, onBusy }: { state: Des
           viewJob={id => void action(() => window.desktop!.openChatGPTJobs(id), "jobs", true)} />
         {errorAt("jobs")}
       </div>
-    </div></div>
+    </div></div>}
     <dialog ref={dialog} className="analysis-dialog" aria-labelledby="chatgpt-welcome-title" onCancel={event => { event.preventDefault(); finishWelcome(); }}>
       <header className="analysis-dialog-header"><h2 id="chatgpt-welcome-title">You&apos;re using your ChatGPT plan</h2></header>
       <div className="analysis-dialog-body"><p>Eligible analyses in Zebby use your ChatGPT plan. Review this app&apos;s allowance and credit access in ChatGPT settings.</p>

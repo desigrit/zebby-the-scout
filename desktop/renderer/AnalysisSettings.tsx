@@ -19,9 +19,9 @@ export function providerReady(state: DesktopState, provider = state.analysisProv
   return Boolean(state.localModels.some((item) => item.id === state.builtInModelId && item.status === "ready" &&
     (!LOCAL_MODELS.find((model) => model.id === item.id)?.license || state.acceptedModelTerms.includes(item.id))));
 }
-export function AnalysisSettings({ state, onState, provider: suppliedProvider, openCredits, onPendingChange }: {
+export function AnalysisSettings({ state, onState, provider: suppliedProvider, openCredits, onPendingChange, firstRun = false }: {
   state: DesktopState; onState: ChangeAnalysisState; provider?: AnalysisProvider; openCredits: (pack?: "regular") => void;
-  onPendingChange?: (pending: boolean) => void }) {
+  onPendingChange?: (pending: boolean) => void; firstRun?: boolean }) {
   const provider = suppliedProvider || state.analysisProvider;
   const [url, setUrl] = useState(state.ollamaUrl), [model, setModel] = useState(state.ollamaModel), [models, setModels] = useState<string[]>([]);
   const [working, setWorking] = useState(false), [finding, setFinding] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
@@ -81,7 +81,7 @@ export function AnalysisSettings({ state, onState, provider: suppliedProvider, o
         {connection && <p className="server-connection-status" role="status">{connection}</p>}
         <ErrorBanner message={connectionError} retry={() => void findModels(true)} busy={finding || working} />
       </div></div>}
-      {provider === "chatgpt" && <ChatGPTSettings state={state} onState={onState} onBusy={setWorking} />}
+      {provider === "chatgpt" && <ChatGPTSettings state={state} onState={onState} onBusy={setWorking} firstRun={firstRun} />}
       {provider !== "chatgpt" && <div className="analysis-setting-row"><span className="analysis-setting-label">Model</span>
       {provider === "ollama" ? <div className="analysis-server-model"><div className="ollama-model-row"><label className="field"><span>Model</span>
         <select value={models.includes(model) ? model : "custom"} disabled={working || finding}
@@ -99,14 +99,14 @@ export function AnalysisSettings({ state, onState, provider: suppliedProvider, o
           onLockedModel={() => openCredits("regular")} />}
       </div>}
       {keyed && <div className="analysis-setting-row"><span className="analysis-setting-label">API key</span><ApiKeyField key={provider} state={state} onState={onState} provider={provider} disabled={working} onBusy={setWorking} onPendingChange={setKeyPending} /></div>}
-      {provider !== "chatgpt" && <ThinkingSelect key={`${provider}:${provider === "builtin" ? state.builtInModelId : provider === "ollama" ? `${state.ollamaUrl}:${state.ollamaModel}` : onlineId}`}
+      {!firstRun && provider !== "chatgpt" && <ThinkingSelect key={`${provider}:${provider === "builtin" ? state.builtInModelId : provider === "ollama" ? `${state.ollamaUrl}:${state.ollamaModel}` : onlineId}`}
         state={state} onState={onState} provider={provider} model={provider === "builtin" ? state.builtInModelId : provider === "ollama" ? state.ollamaModel : onlineId}
         disabled={working || provider === "ollama" && serverModelChanged} onBusy={setWorking} quiet />}
     </div>
     {provider === "builtin" && <LocalModelsSettings state={state} onState={onState} hideSelector />}
-    {provider === "credits" && <div className="settings-actions"><SettingsAction variant="primary" icon={CreditCard} onClick={() => openCredits()}
+    {!firstRun && provider === "credits" && <div className="settings-actions"><SettingsAction variant="primary" icon={CreditCard} onClick={() => openCredits()}
       disabled={working || !state.canSaveApiKey}>Buy credits</SettingsAction></div>}
     <ErrorBanner message={error} retry={() => retryAction.current()} busy={working} />
-    {(keyed || provider === "credits") && <p className="settings-help analysis-billing">{keyed ? "Billed to your API account." : "Pay only for the tokens used."}</p>}
+    {!firstRun && (keyed || provider === "credits") && <p className="settings-help analysis-billing">{keyed ? "Billed to your API account." : "Pay only for the tokens used."}</p>}
   </div>;
 }
