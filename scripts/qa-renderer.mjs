@@ -1390,6 +1390,9 @@ try {
   assert.equal(await interviewMenu.getByText('Portfolio review').count(), 0);
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Escape');
+  // Radix restores trigger focus after unmount. Wait before opening the other
+  // row so the previous menu cannot steal the next keyboard interaction.
+  await firstStatus.and(page.locator(':focus')).waitFor();
   interviewMenu = await openInterviewMenu(interviewStatus);
   await captureSettings('custom-interview.png', false);
   await interviewMenu.getByRole('menuitem', { name: 'Edit custom type' }).press('Enter');
