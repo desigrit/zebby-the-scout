@@ -82,7 +82,7 @@
       <stop stop-color="#ffce99" stop-opacity=".68"/><stop offset=".69" stop-color="#ffa576" stop-opacity=".19"/><stop offset="1" stop-color="#ffd3ab" stop-opacity="0"/>
     </radialGradient>
   </defs>
-  <ellipse id="sk-glow" opacity="0" cx="223" cy="102" rx="170" ry="145" fill="url(#sk-light)"/>
+  <ellipse id="sk-glow" opacity="0" cx="219" cy="116" rx="170" ry="114" fill="url(#sk-light)"/>
   <circle cx="218" cy="206" r="126" fill="#ffbb70"/>
   <use href="#sk-peak" color="#de926d" transform="translate(333 87) scale(.93 1)"/>
   <path fill="#edac7d" d="M34 334L120 285 166 267 224 255 280 220 321 213 380 178 511 217 614 193 692 223 764 182 802 181V334Z"/>
