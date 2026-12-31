@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { ArrowRight, ArrowUpRight, Check, FileText, FolderOpen,
   LoaderCircle, Monitor, Moon, Pencil, Plus, RefreshCw, RotateCw, Search, Sparkles, Sun, Trash2, WandSparkles } from "lucide-react";
 import ApplicationDashboard from "./ApplicationDashboard";
+import Welcome from "./Welcome";
 import { DatabaseFilename, useChartPreview } from "./DatabaseActivity";
 import BoardsView, { BoardReaderSettings, BoardsDatabaseSettings, useBoards } from "./BoardsView";
 import BoardDigestSettings, { SettingsSwitch } from "./BoardDigestSettings";
@@ -855,29 +856,6 @@ function SettingsView({ state, onState, accentColor, onAccentChange, onUpdate, o
   </main></ErrorStyleProvider>;
 }
 
-function Welcome({ state, onState }: { state: DesktopState; onState: (value: DesktopState) => void }) {
-  const [error, setError] = useState(state.startupError);
-  const retryAction = useRef<(() => void) | null>(null);
-  const [working, setWorking] = useState(false);
-  async function choose(kind: "open" | "create") {
-    retryAction.current = () => void choose(kind);
-    setWorking(true); setError("");
-    try { const result = await window.desktop!.chooseDatabase(kind); if (result) onState(result); }
-    catch (cause) { setError(errorText(cause)); }
-    finally { setWorking(false); }
-  }
-  return <main className="welcome-page" aria-label="Welcome"><img className="welcome-graphic" src="./icon.png" alt="" />
-    <div className="welcome-copy"><h1>Your search, in one place.</h1>
-      <p>Plan for the roles you want, then track every application and resume you send.</p></div>
-    <ErrorBanner message={error} retry={() => retryAction.current ? retryAction.current() : void choose("open")} busy={working} />
-    <div className="welcome-actions"><button className="button button-primary" onClick={() => void choose("create")} disabled={working}>
-      <Plus size={18} aria-hidden="true" /> Create database</button>
-      <button className="button button-secondary" onClick={() => void choose("open")} disabled={working}>
-      <FolderOpen size={18} aria-hidden="true" /> Open existing database</button></div>
-    <p className="welcome-foot">Choose one name and folder. Zebby keeps your applications and Boards history in two files together.</p>
-  </main>;
-}
-
 export default function App() {
   useInteractiveScrollbars();
   const [state, setState] = useState<DesktopState | null>(null);
@@ -899,6 +877,8 @@ export default function App() {
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [applicationSelection, setApplicationSelection] = useState<{ id: string; notice: string } | null>(null);
   const [databaseVersion, setDatabaseVersion] = useState(0);
+  // The native database-changed event remounts the workspace before the picker resolves.
+  const [settingUp, setSettingUp] = useState(false);
   const chartPreview = useChartPreview(state?.filePath, databaseVersion);
   const [sidebarSaving, setSidebarSaving] = useState(false);
   const [shellError, setShellError] = useState("");
@@ -1010,12 +990,13 @@ export default function App() {
   }, [appearance]);
 
   if (!state) return <div className="desktop-loading"><LoaderCircle className="spin" size={24} /> Opening workspace...</div>;
-  return <SavedFeedbackProvider><AnalysisFlowProvider state={state} onState={setState} onOpenSettings={openAnalysisSettings}><BackgroundAnalysisProvider key={databaseVersion}><div className={`desktop-shell ${state.platform === "darwin" ? "platform-mac" : "platform-windows"}${state.sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
+  const welcome = settingUp || (!state.filePath && tab !== "settings");
+  return <SavedFeedbackProvider><AnalysisFlowProvider state={state} onState={setState} onOpenSettings={openAnalysisSettings}><BackgroundAnalysisProvider key={databaseVersion}><div className={`desktop-shell ${state.platform === "darwin" ? "platform-mac" : "platform-windows"}${state.sidebarCollapsed ? " sidebar-collapsed" : ""}${welcome ? " first-run" : ""}`}>
     <header className="desktop-titlebar" aria-label="Window title bar">
       <div className="titlebar-sidebar" aria-hidden="true" />
       <div className="titlebar-caption">Zebby</div>
     </header>
-    <aside className="desktop-sidebar" inert={updateWorking && state.updates.download.phase === "ready" || state.updates.download.phase === "installing"}>
+    {!welcome && <aside className="desktop-sidebar" inert={updateWorking && state.updates.download.phase === "ready" || state.updates.download.phase === "installing"}>
       <div className="sidebar-brand"><button className="sidebar-toggle" type="button" onClick={() => void toggleSidebar()}
         disabled={sidebarSaving} aria-expanded={!state.sidebarCollapsed} aria-controls="desktop-navigation"
         aria-label={state.sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
@@ -1035,7 +1016,7 @@ export default function App() {
         {state.dirty && <small>Save pending</small>}
         </div>}
       </div>}
-    </aside>
+    </aside>}
     <div className="desktop-workspace" inert={updateWorking && state.updates.download.phase === "ready" || state.updates.download.phase === "installing"}>
       <ErrorBanner message={shellError} className="workspace-warning" variant={tab === "settings" ? "inline" : "banner"}
         retry={() => shellRetry.current()} busy={updateWorking || sidebarSaving} />
@@ -1043,7 +1024,8 @@ export default function App() {
         <button type="button" onClick={() => navigate("settings")}>Retry save in Settings</button></div>}
       {state.startupError && tab === "settings" && <ErrorBanner variant="inline"
         message="The previous database could not be opened. Choose a database to continue." />}
-      {!state.filePath ? (tab === "settings" ? <SettingsView section={settingsSection} onSection={setSettingsSection} state={state} onState={setState} accentColor={accentColor} onAccentChange={saveAccentColor} onUpdate={() => void applyUpdate()} onCheckUpdates={checkUpdates} updateWorking={updateWorking} /> : <Welcome state={state} onState={setState} />)
+      {welcome ? <Welcome state={state} onSetup={setSettingUp} onSettings={() => navigate("settings")}
+        onFinish={() => { setSettingUp(false); setTab("plan"); }} />
       : tab === "boards" ? <BoardsView key={databaseVersion} onDirtyChange={setDirtyBoard} />
       : tab === "plan" ? <PlanView key={databaseVersion}
         analysisProvider={state.analysisProvider} ollamaModel={state.ollamaModel}

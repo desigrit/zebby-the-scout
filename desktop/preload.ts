@@ -69,7 +69,8 @@ contextBridge.exposeInMainWorld("desktop", {
     ipcRenderer.on("desktop:updates-changed", listener);
     return () => ipcRenderer.removeListener("desktop:updates-changed", listener);
   },
-  chooseDatabase: (kind: "open" | "create") => ipcRenderer.invoke("desktop:choose-database", kind),
+  pickWelcomeFile: () => ipcRenderer.invoke("desktop:pick-welcome-file"),
+  chooseDatabase: (kind: "open" | "create", welcomeFile?: string) => ipcRenderer.invoke("desktop:choose-database", kind, welcomeFile),
   retrySync: () => ipcRenderer.invoke("desktop:retry-sync"),
   setApiKey: (value: string) => ipcRenderer.invoke("desktop:set-api-key", value),
   setAnthropicKey: (value: string) => ipcRenderer.invoke("desktop:set-anthropic-key", value),

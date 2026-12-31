@@ -452,11 +452,14 @@ try {
       },
       downloadResume: async () => true,
       revealTailoredResume: async (id, format) => { window.controlsQA.revealed.push({ id, format }); },
-      chooseDatabase: async (kind) => {
+      pickWelcomeFile: async () => null,
+      chooseDatabase: async (kind, welcomeFile) => {
         window.modelQA.databaseRequests.push(kind);
         if (window.modelQA.databaseResult === "error") throw new Error("The selected database could not be opened.");
         if (window.modelQA.databaseResult === "cancel") return null;
-        Object.assign(initialState, { filePath: "/fixture/Applications.sqlite", filename: "Applications.sqlite", startupError: "" });
+        const firstRun = !initialState.filePath;
+        Object.assign(initialState, { filePath: welcomeFile || "/fixture/Applications.sqlite", filename: welcomeFile ? "My job search.sqlite" : "Applications.sqlite", startupError: "" });
+        if (firstRun) for (const listener of databaseListeners) listener(snapshot());
         return snapshot();
       },
       openLogs: async () => { if (window.modelQA.failLogOpen) throw new Error("Synthetic logs folder error"); window.modelQA.logOpens++; },
@@ -618,22 +621,43 @@ try {
   for (const platform of ["win32", "darwin"]) {
     await page.evaluate(platform => {
       document.documentElement.dataset.platform = platform;
-      window.modelQA.setDatabase({ platform, filePath: "", filename: "", startupError: "" });
+      window.modelQA.setDatabase({ platform, filePath: "", filename: "", startupError: "", welcomeFilePath: "/fixture/My job search.sqlite" });
     }, platform);
     const welcome = page.getByRole("main", { name: "Welcome", exact: true });
-    await welcome.getByRole("heading", { name: "Your search, in one place.", exact: true }).waitFor();
-    for (const label of ["Create database", "Open existing database"]) {
+    await welcome.getByRole("heading", { name: "Your search starts here.", exact: true }).waitFor();
+    await welcome.getByText("Built in Seattle", { exact: true }).waitFor();
+    assert.equal(await welcome.getByRole("button", { name: "Skip for now" }).count(), 0);
+    for (const label of ["Change file name or folder", "Open existing file"]) {
       await welcome.getByRole("button", { name: label, exact: true }).click();
       assert.equal(await welcome.isVisible(), true, "Canceling the file picker keeps the welcome screen");
     }
     await captureSettings(`welcome-${platform === "win32" ? "windows" : "mac"}.png`, false);
   }
   await page.evaluate(() => { window.modelQA.databaseResult = "error"; });
-  await page.getByRole("button", { name: "Open existing database", exact: true }).click();
+  await page.getByRole("button", { name: "Open existing file", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "The selected database could not be opened." }).waitFor();
   await page.evaluate(() => { window.modelQA.databaseResult = "success"; });
   await page.getByRole("button", { name: "Try again", exact: true }).click();
+  const setup = page.getByRole("main", { name: "Welcome", exact: true });
+  await setup.getByRole("heading", { name: "How would you like to use AI?" }).waitFor();
+  await setup.getByRole("button", { name: "Skip for now" }).click();
   await page.getByRole("main", { name: "Plan", exact: true }).waitFor();
+  assert.equal((await page.evaluate(() => window.desktop.state())).analysisProvider, originalDatabase.analysisProvider);
+  await page.evaluate(() => window.modelQA.setDatabase({ filePath: "", filename: "", appearance: "dark", ollamaModel: "" }));
+  await captureSettings("welcome-dark.png", false);
+  await setup.getByRole("button", { name: "Create file", exact: true }).click();
+  const chooseProvider = setup.getByRole("combobox", { name: "Choose what suits you" });
+  await chooseProvider.selectOption("credits");
+  await captureSettings("welcome-model-dark.png", false);
+  await setup.getByRole("button", { name: "Back", exact: true }).click();
+  await setup.getByRole("button", { name: "Continue", exact: true }).click();
+  await chooseProvider.selectOption("credits");
+  await setup.getByRole("combobox", { name: "Model", exact: true }).selectOption("gpt-6-luna");
+  await setup.getByRole("button", { name: "Finish setup" }).click();
+  await page.getByRole("main", { name: "Plan", exact: true }).waitFor();
+  const completed = await page.evaluate(() => window.desktop.state());
+  assert.equal(completed.analysisProvider, "credits");
+  assert.equal(completed.credits.model, "gpt-6-luna");
   await page.evaluate(original => {
     window.modelQA.databaseResult = "cancel"; window.modelQA.databaseRequests = [];
     document.documentElement.dataset.platform = original.platform;

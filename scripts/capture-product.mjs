@@ -104,7 +104,7 @@ async function prepare(page, scene) {
   const visit = name => nav.getByRole("button", { name, exact: true }).click();
   const button = name => page.getByRole("button", { name, exact: true });
   if (scene.startup) {
-    await button("Create database").waitFor();
+    await button("Create file").waitFor();
   } else if (scene.section) {
     await visit("Settings");
     await openSettingsSection(page, scene.section);
