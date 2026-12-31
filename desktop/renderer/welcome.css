@@ -11,7 +11,7 @@
 .welcome-page {
   --inset: clamp(36px, 8vw, 182px);
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto 1fr 58px;
   align-items: center;
   min-height: 100%;
   color: var(--ink);
@@ -41,9 +41,9 @@
 .welcome-secondary:hover:enabled, .welcome-back:hover:enabled { color: var(--accent); }
 .welcome-actions { margin-top: 20px; gap: 7px 22px; flex-wrap: wrap; }
 .welcome-actions .button { min-height: 45px; padding-inline: 21px; font-weight: 620; font-size: 14px; gap: 10px; }
-.welcome-signature { display: flex; align-items: center; gap: 12px; min-height: 34px; margin: 0 0 24px 4.3vw; color: var(--ink-soft); font-size: 12px; }
-.welcome-signature button { display: grid; place-items: center; width: 34px; height: 34px; background: transparent; color: inherit; border: none; border-radius: 7px; }
-.welcome-signature button:hover { background: var(--accent-wash); color: var(--accent); }
+.welcome-settings { justify-self: start; margin: 0 0 24px 4.3vw; color: var(--ink-soft); }
+.welcome-settings button { display: grid; place-items: center; width: 34px; height: 34px; background: transparent; color: inherit; border: none; border-radius: 7px; }
+.welcome-settings button:hover { background: var(--accent-wash); color: var(--accent); }
 .welcome-ai .welcome-content { width: min(46vw, 462px); margin-block: 12px 38px; }
 .welcome-ai h1 { font-size: clamp(30px, 3.4vw, 41px); max-width: 15em; line-height: 1.12; letter-spacing: -.033em; }
 .welcome-back { margin-bottom: 12px; font-size: 13px; }
@@ -78,7 +78,7 @@
   .welcome-content, .welcome-ai .welcome-content { width: calc(100% - 2 * var(--inset)); margin-bottom: min(26vw, 142px); }
   .welcome-actions { gap: 6px 14px; }
   .welcome-actions .button { padding-inline: 15px; }
-  .welcome-signature { margin-left: var(--inset); }
+  .welcome-settings { margin-left: var(--inset); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .welcome-content { animation: postcard-arrive 265ms cubic-bezier(.14,.85,.26,1); }

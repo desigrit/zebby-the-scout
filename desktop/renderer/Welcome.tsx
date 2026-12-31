@@ -148,10 +148,8 @@ export default function Welcome({ state, onSetup, onFinish, onSettings }: {
       {model ? <WelcomeModel state={state} onBack={() => setReviewFile(true)} onFinish={onFinish} />
         : <WelcomeFile state={state} onSetup={onSetup} onContinue={() => setReviewFile(false)} />}
     </div>
-    <div className="welcome-signature">Built in Seattle
-      {!state.filePath && <nav aria-label="Workspace">
-        <button type="button" onClick={onSettings} aria-label="Settings" title="Settings"><SlidersHorizontal size={16} aria-hidden="true" /></button>
-      </nav>}
-    </div>
+    {!state.filePath && <nav className="welcome-settings" aria-label="Workspace">
+      <button type="button" onClick={onSettings} aria-label="Settings" title="Settings"><SlidersHorizontal size={16} aria-hidden="true" /></button>
+    </nav>}
   </main>;
 }
