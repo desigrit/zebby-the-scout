@@ -625,7 +625,9 @@ try {
     }, platform);
     const welcome = page.getByRole("main", { name: "Welcome", exact: true });
     await welcome.getByRole("heading", { name: "Your search starts here.", exact: true }).waitFor();
-    await welcome.getByText("Built in Seattle", { exact: true }).waitFor();
+    await welcome.getByRole("button", { name: "Settings", exact: true }).waitFor();
+    assert.equal(await welcome.getByText(/built in seattle/i).count(), 0);
+    assert.match(await welcome.evaluate(el => getComputedStyle(el).backgroundImage), /^url\(/);
     assert.equal(await welcome.getByRole("button", { name: "Skip for now" }).count(), 0);
     for (const label of ["Change file name or folder", "Open existing file"]) {
       await welcome.getByRole("button", { name: label, exact: true }).click();
@@ -640,6 +642,8 @@ try {
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   const setup = page.getByRole("main", { name: "Welcome", exact: true });
   await setup.getByRole("heading", { name: "How would you like to use AI?" }).waitFor();
+  assert.equal(await setup.getByText(/built in seattle/i).count(), 0);
+  assert.match(await setup.evaluate(el => getComputedStyle(el).backgroundImage), /^url\(/);
   await setup.getByRole("button", { name: "Skip for now" }).click();
   await page.getByRole("main", { name: "Plan", exact: true }).waitFor();
   assert.equal((await page.evaluate(() => window.desktop.state())).analysisProvider, originalDatabase.analysisProvider);
