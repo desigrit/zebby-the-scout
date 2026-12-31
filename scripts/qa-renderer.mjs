@@ -618,6 +618,34 @@ try {
   await checkBoardsRenderer(page, nav);
   await checkDigestRenderer(page, nav, captureImages ? output : "");
   const originalDatabase = await page.evaluate(() => window.desktop.state());
+  const setup = page.getByRole("main", { name: "Welcome", exact: true });
+  async function checkSkyline() {
+    const initial = page.viewportSize();
+    const measurements = [];
+    try {
+      for (const viewport of [initial, { width: 1024, height: 720 }, { width: 790, height: 620 }, { width: 600, height: 720 }]) {
+        await page.setViewportSize(viewport);
+        const skyline = await setup.evaluate(async el => {
+          const style = getComputedStyle(el);
+          const image = new Image();
+          image.src = style.backgroundImage.slice(5, -2);
+          await image.decode();
+          const width = parseFloat(style.backgroundSize);
+          const text = el.querySelector(".welcome-content").getBoundingClientRect();
+          const gap = style.backgroundAttachment === "fixed"
+            ? innerWidth - width - text.right
+            : el.getBoundingClientRect().bottom - width * image.naturalHeight / image.naturalWidth - text.bottom;
+          return { width, gap, position: style.backgroundPosition, dimensions: [image.naturalWidth, image.naturalHeight] };
+        });
+        assert.deepEqual(skyline.dimensions, [800, 440], "The Kerry Park illustration loads");
+        assert.ok(skyline.width > 0 && skyline.gap > 0, `The skyline clears the setup form at ${viewport.width}px`);
+        measurements.push([skyline.width, skyline.position]);
+      }
+    } finally {
+      await page.setViewportSize(initial);
+    }
+    return measurements;
+  }
   for (const platform of ["win32", "darwin"]) {
     await page.evaluate(platform => {
       document.documentElement.dataset.platform = platform;
@@ -635,24 +663,26 @@ try {
     }
     await captureSettings(`welcome-${platform === "win32" ? "windows" : "mac"}.png`, false);
   }
+  const fileSkyline = await checkSkyline();
   await page.evaluate(() => { window.modelQA.databaseResult = "error"; });
   await page.getByRole("button", { name: "Open existing file", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "The selected database could not be opened." }).waitFor();
   await page.evaluate(() => { window.modelQA.databaseResult = "success"; });
   await page.getByRole("button", { name: "Try again", exact: true }).click();
-  const setup = page.getByRole("main", { name: "Welcome", exact: true });
   await setup.getByRole("heading", { name: "How would you like to use AI?" }).waitFor();
   assert.equal(await setup.getByText(/built in seattle/i).count(), 0);
-  assert.match(await setup.evaluate(el => getComputedStyle(el).backgroundImage), /^url\(/);
+  assert.deepEqual(await checkSkyline(), fileSkyline, "File and AI setup share one skyline size and position");
   await setup.getByRole("button", { name: "Skip for now" }).click();
   await page.getByRole("main", { name: "Plan", exact: true }).waitFor();
   assert.equal((await page.evaluate(() => window.desktop.state())).analysisProvider, originalDatabase.analysisProvider);
   await page.evaluate(() => window.modelQA.setDatabase({ filePath: "", filename: "", appearance: "dark", ollamaModel: "" }));
   await captureSettings("welcome-dark.png", false);
+  assert.deepEqual(await checkSkyline(), fileSkyline, "Dark file setup keeps the skyline in place");
   await setup.getByRole("button", { name: "Create file", exact: true }).click();
   const chooseProvider = setup.getByRole("combobox", { name: "Choose what suits you" });
   await chooseProvider.selectOption("credits");
   await captureSettings("welcome-model-dark.png", false);
+  assert.deepEqual(await checkSkyline(), fileSkyline, "Dark AI setup keeps the skyline in place");
   const chooseModel = setup.getByRole("combobox", { name: "Model", exact: true });
   const providerBox = await chooseProvider.boundingBox(), modelBox = await chooseModel.boundingBox();
   assert.ok(providerBox && modelBox && modelBox.y >= providerBox.y + providerBox.height &&
