@@ -321,7 +321,7 @@ try {
   await freshPage.getByText("Application added.").waitFor();
   await freshPage.getByText("Untitled role").waitFor();
   await freshPage.getByText("Not scored").last().waitFor();
-  assert.ok((await readFile(path.join(root, "fresh-profile", "PM Applications.sqlite"))).length > 0);
+  assert.ok((await readFile(path.join(root, "fresh-profile", "Welcome.sqlite"))).length > 0);
   console.log(`Desktop UI smoke test passed. Screenshots: ${output}`);
 } finally {
   await app?.close();

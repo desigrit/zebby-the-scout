@@ -649,10 +649,14 @@ try {
   const chooseProvider = setup.getByRole("combobox", { name: "Choose what suits you" });
   await chooseProvider.selectOption("credits");
   await captureSettings("welcome-model-dark.png", false);
+  const chooseModel = setup.getByRole("combobox", { name: "Model", exact: true });
+  const providerBox = await chooseProvider.boundingBox(), modelBox = await chooseModel.boundingBox();
+  assert.ok(providerBox && modelBox && modelBox.y >= providerBox.y + providerBox.height &&
+    Math.abs(providerBox.width - modelBox.width) <= 1, "The model and provider fields share a full-width column");
   await setup.getByRole("button", { name: "Back", exact: true }).click();
   await setup.getByRole("button", { name: "Continue", exact: true }).click();
   await chooseProvider.selectOption("credits");
-  await setup.getByRole("combobox", { name: "Model", exact: true }).selectOption("gpt-6-luna");
+  await chooseModel.selectOption("gpt-6-luna");
   await setup.getByRole("button", { name: "Finish setup" }).click();
   await page.getByRole("main", { name: "Plan", exact: true }).waitFor();
   const completed = await page.evaluate(() => window.desktop.state());
